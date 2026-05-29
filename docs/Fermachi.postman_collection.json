@@ -1,0 +1,461 @@
+{
+  "info": {
+    "name": "Fermachi API",
+    "description": "Hand-curated Postman collection for the Fermachi (Uber-for-tractors) backend.\n\nQuick start:\n1. Run the **Register Farmer** request — it auto-saves `farmer_token` + `farmer_id` to the collection variables.\n2. Run **Register Owner** — saves `owner_token`, `owner_id`.\n3. Use the **Farmer Flow** folder requests in order: Create Farm → Browse Tractors → Create Booking.\n4. Switch to **Owner Flow** to accept, start, and complete the booking.\n5. Run **Pay** and **Review** from Farmer Flow.\n6. Admin endpoints assume a separately-promoted admin user (e.g. `admin@fermachi.test` from the DemoDataSeeder).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:8000/api" },
+    { "key": "farmer_token", "value": "" },
+    { "key": "farmer_id", "value": "" },
+    { "key": "owner_token", "value": "" },
+    { "key": "owner_id", "value": "" },
+    { "key": "admin_token", "value": "" },
+    { "key": "farm_id", "value": "" },
+    { "key": "tractor_id", "value": "" },
+    { "key": "service_id", "value": "" },
+    { "key": "booking_id", "value": "" },
+    { "key": "payment_id", "value": "" },
+    { "key": "conversation_id", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Register Farmer",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/auth/register", "host": ["{{base_url}}"], "path": ["auth", "register"] },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"name\": \"Postman Farmer\",\n  \"email\": \"postman.farmer@fermachi.test\",\n  \"password\": \"password\",\n  \"password_confirmation\": \"password\",\n  \"role\": \"farmer\",\n  \"country\": \"AZ\",\n  \"region\": \"Şəki\",\n  \"home_lat\": 41.1975,\n  \"home_lng\": 47.1700\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.token) pm.collectionVariables.set('farmer_token', json.token);",
+                  "if (json.user && json.user.id) pm.collectionVariables.set('farmer_id', json.user.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register Owner",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/auth/register", "host": ["{{base_url}}"], "path": ["auth", "register"] },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"name\": \"Postman Owner\",\n  \"email\": \"postman.owner@fermachi.test\",\n  \"password\": \"password\",\n  \"password_confirmation\": \"password\",\n  \"role\": \"owner\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.token) pm.collectionVariables.set('owner_token', json.token);",
+                  "if (json.user && json.user.id) pm.collectionVariables.set('owner_id', json.user.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login (Admin demo seeded)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/auth/login", "host": ["{{base_url}}"], "path": ["auth", "login"] },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"email\": \"admin@fermachi.test\",\n  \"password\": \"password\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.token) pm.collectionVariables.set('admin_token', json.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Me",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{farmer_token}}" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": { "raw": "{{base_url}}/auth/me", "host": ["{{base_url}}"], "path": ["auth", "me"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Farmer Flow",
+      "item": [
+        {
+          "name": "List Services",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/services", "host": ["{{base_url}}"], "path": ["services"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const data = pm.response.json().data;",
+                  "if (Array.isArray(data) && data.length) pm.collectionVariables.set('service_id', data[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Farm",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{farmer_token}}" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": { "raw": "{{base_url}}/farms", "host": ["{{base_url}}"], "path": ["farms"] },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"name\": \"Postman Ailə Təsərrüfatı\",\n  \"latitude\": 41.1975,\n  \"longitude\": 47.1700,\n  \"size_hectares\": 8.5,\n  \"primary_crop\": \"buğda\",\n  \"region\": \"Şəki\",\n  \"country\": \"AZ\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const data = pm.response.json().data;",
+                  "if (data && data.id) pm.collectionVariables.set('farm_id', data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Browse Tractors",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{base_url}}/tractors?lat=40.6828&lng=46.3606&radius_km=150",
+              "host": ["{{base_url}}"],
+              "path": ["tractors"],
+              "query": [
+                { "key": "lat", "value": "40.6828" },
+                { "key": "lng", "value": "46.3606" },
+                { "key": "radius_km", "value": "150" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const data = pm.response.json().data;",
+                  "if (Array.isArray(data) && data.length) pm.collectionVariables.set('tractor_id', data[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Booking",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{farmer_token}}" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": { "raw": "{{base_url}}/bookings", "host": ["{{base_url}}"], "path": ["bookings"] },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"farm_id\": {{farm_id}},\n  \"service_id\": {{service_id}},\n  \"scheduled_for\": \"2026-08-01T08:00:00Z\",\n  \"estimated_hectares\": 5,\n  \"estimated_hours\": 6,\n  \"notes\": \"Need plowing before the rains.\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const data = pm.response.json().data;",
+                  "if (data && data.id) pm.collectionVariables.set('booking_id', data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pay for Booking",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{farmer_token}}" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/bookings/{{booking_id}}/payments",
+              "host": ["{{base_url}}"],
+              "path": ["bookings", "{{booking_id}}", "payments"]
+            },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"amount\": 360,\n  \"method\": \"mobile_money\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const data = pm.response.json().data;",
+                  "if (data && data.id) pm.collectionVariables.set('payment_id', data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Submit Review",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{farmer_token}}" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/bookings/{{booking_id}}/review",
+              "host": ["{{base_url}}"],
+              "path": ["bookings", "{{booking_id}}", "review"]
+            },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"rating\": 5,\n  \"comment\": \"Great job, finished early!\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Cancel Booking",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{farmer_token}}" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/bookings/{{booking_id}}/cancel",
+              "host": ["{{base_url}}"],
+              "path": ["bookings", "{{booking_id}}", "cancel"]
+            },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"reason\": \"Plans changed\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Owner Flow",
+      "item": [
+        {
+          "name": "Add Tractor",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{owner_token}}" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": { "raw": "{{base_url}}/owner/tractors", "host": ["{{base_url}}"], "path": ["owner", "tractors"] },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"name\": \"Postman Traktoru\",\n  \"make\": \"MTZ Belarus\",\n  \"model\": \"892\",\n  \"horsepower\": 90,\n  \"hourly_rate\": 65,\n  \"per_hectare_rate\": 85,\n  \"current_lat\": 40.6828,\n  \"current_lng\": 46.3606\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const data = pm.response.json().data;",
+                  "if (data && data.id) pm.collectionVariables.set('tractor_id', data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Accept Booking",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{owner_token}}" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/bookings/{{booking_id}}/accept",
+              "host": ["{{base_url}}"],
+              "path": ["bookings", "{{booking_id}}", "accept"]
+            },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"tractor_id\": {{tractor_id}},\n  \"quoted_price\": 350\n}"
+            }
+          }
+        },
+        {
+          "name": "Start Booking",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{owner_token}}" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/bookings/{{booking_id}}/start",
+              "host": ["{{base_url}}"],
+              "path": ["bookings", "{{booking_id}}", "start"]
+            }
+          }
+        },
+        {
+          "name": "Complete Booking",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{owner_token}}" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/bookings/{{booking_id}}/complete",
+              "host": ["{{base_url}}"],
+              "path": ["bookings", "{{booking_id}}", "complete"]
+            },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"final_price\": 360,\n  \"actual_hectares\": 5.2,\n  \"actual_hours\": 6,\n  \"completion_notes\": \"All done.\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Messaging",
+      "item": [
+        {
+          "name": "List Conversations",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{farmer_token}}" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": { "raw": "{{base_url}}/conversations", "host": ["{{base_url}}"], "path": ["conversations"] }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const data = pm.response.json().data;",
+                  "if (Array.isArray(data) && data.length) pm.collectionVariables.set('conversation_id', data[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Send Message",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{farmer_token}}" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/conversations/{{conversation_id}}/messages",
+              "host": ["{{base_url}}"],
+              "path": ["conversations", "{{conversation_id}}", "messages"]
+            },
+            "body": {
+              "mode": "raw",
+              "options": { "raw": { "language": "json" } },
+              "raw": "{\n  \"body\": \"Hello, when can you arrive?\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin",
+      "item": [
+        {
+          "name": "Stats",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{admin_token}}" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": { "raw": "{{base_url}}/admin/stats", "host": ["{{base_url}}"], "path": ["admin", "stats"] }
+          }
+        },
+        {
+          "name": "List Users",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{admin_token}}" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": { "raw": "{{base_url}}/admin/users", "host": ["{{base_url}}"], "path": ["admin", "users"] }
+          }
+        }
+      ]
+    }
+  ]
+}

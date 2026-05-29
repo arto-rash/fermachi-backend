@@ -1,0 +1,27 @@
+<?php
+
+namespace App\Http\Resources;
+
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+class PaymentResource extends JsonResource
+{
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->id,
+            'reference' => $this->reference,
+            'booking_id' => $this->booking_id,
+            'amount' => (float) $this->amount,
+            'currency' => $this->currency,
+            'method' => $this->method?->value,
+            'provider' => $this->provider,
+            'provider_reference' => $this->provider_reference,
+            'status' => $this->status?->value,
+            'processed_at' => $this->processed_at?->toIso8601String(),
+            'refunded_at' => $this->refunded_at?->toIso8601String(),
+            'refunded_amount' => $this->refunded_amount !== null ? (float) $this->refunded_amount : null,
+        ];
+    }
+}

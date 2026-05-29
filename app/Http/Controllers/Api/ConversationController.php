@@ -1,0 +1,78 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\StoreMessageRequest;
+use App\Http\Resources\ConversationResource;
+use App\Http\Resources\MessageResource;
+use App\Models\Conversation;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+
+/**
+ * @group Messaging
+ */
+class ConversationController extends Controller
+{
+    public function index(Request $request): AnonymousResourceCollection
+    {
+        $user = $request->user();
+
+        $conversations = Conversation::whereHas('participants', fn ($q) => $q->where('users.id', $user->id))
+            ->with('participants')
+            ->orderByDesc('last_message_at')
+            ->paginate(20);
+
+        return ConversationResource::collection($conversations);
+    }
+
+    public function show(Request $request, Conversation $conversation): ConversationResource
+    {
+        $this->authorize('view', $conversation);
+
+        $conversation->load(['participants', 'messages.sender']);
+
+        return ConversationResource::make($conversation);
+    }
+
+    public function messages(Request $request, Conversation $conversation): AnonymousResourceCollection
+    {
+        $this->authorize('view', $conversation);
+
+        return MessageResource::collection(
+            $conversation->messages()->with('sender')->latest()->paginate(50)
+        );
+    }
+
+    public function sendMessage(StoreMessageRequest $request, Conversation $conversation): MessageResource
+    {
+        $this->authorize('reply', $conversation);
+
+        $message = $conversation->messages()->create([
+            'sender_id' => $request->user()->id,
+            'body' => $request->input('body'),
+            'attachment_url' => $request->input('attachment_url'),
+        ]);
+
+        $conversation->update(['last_message_at' => now()]);
+        $conversation->participants()->updateExistingPivot(
+            $request->user()->id,
+            ['last_read_at' => now()]
+        );
+
+        return MessageResource::make($message->load('sender'));
+    }
+
+    public function markRead(Request $request, Conversation $conversation): ConversationResource
+    {
+        $this->authorize('view', $conversation);
+
+        $conversation->participants()->updateExistingPivot(
+            $request->user()->id,
+            ['last_read_at' => now()]
+        );
+
+        return ConversationResource::make($conversation->load('participants'));
+    }
+}
