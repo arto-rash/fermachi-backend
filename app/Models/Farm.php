@@ -21,6 +21,7 @@ class Farm extends Model
         'latitude',
         'longitude',
         'size_hectares',
+        'boundary',
         'primary_crop',
         'soil_type',
         'notes',
@@ -32,6 +33,7 @@ class Farm extends Model
             'latitude' => 'decimal:7',
             'longitude' => 'decimal:7',
             'size_hectares' => 'decimal:2',
+            'boundary' => 'array',
         ];
     }
 

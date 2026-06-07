@@ -1,0 +1,79 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Enums\ListingStatus;
+use App\Enums\ListingType;
+use App\Http\Controllers\Controller;
+use App\Http\Resources\ListingResource;
+use App\Models\Listing;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Validation\Rule;
+
+/**
+ * @group Listings (discovery)
+ *
+ * Public discovery / search of available listings across every category
+ * (equipment rental, services, goods).
+ */
+class ListingDiscoveryController extends Controller
+{
+    public function index(Request $request): AnonymousResourceCollection
+    {
+        $request->validate([
+            'type' => ['nullable', Rule::in(ListingType::values())],
+            'category_id' => ['nullable', 'integer', 'exists:categories,id'],
+            'q' => ['nullable', 'string', 'max:120'],
+            'lat' => ['nullable', 'numeric', 'between:-90,90', 'required_with:lng'],
+            'lng' => ['nullable', 'numeric', 'between:-180,180', 'required_with:lat'],
+            'radius_km' => ['nullable', 'numeric', 'between:1,500'],
+            'min_hp' => ['nullable', 'integer', 'min:1'],
+            'per_page' => ['nullable', 'integer', 'between:1,100'],
+        ]);
+
+        $query = Listing::query()
+            ->with(['provider', 'operator', 'category'])
+            ->where('status', ListingStatus::Available->value);
+
+        if ($request->filled('type')) {
+            $query->ofType($request->string('type')->toString());
+        }
+
+        if ($request->filled('category_id')) {
+            $query->ofCategory($request->integer('category_id'));
+        }
+
+        if ($request->filled('q')) {
+            $term = $request->string('q');
+            $query->where('title', 'ilike', "%{$term}%");
+        }
+
+        if ($request->filled('min_hp')) {
+            // horsepower lives in the JSONB attributes bag (rental machinery only).
+            $query->whereRaw("(attributes->>'horsepower')::int >= ?", [$request->integer('min_hp')]);
+        }
+
+        if ($request->filled('lat') && $request->filled('lng')) {
+            // Located listings only; goods (null coords) drop out naturally.
+            $query->withinRadius(
+                (float) $request->input('lat'),
+                (float) $request->input('lng'),
+                (float) $request->input('radius_km', 50),
+            );
+        } else {
+            $query->latest();
+        }
+
+        return ListingResource::collection(
+            $query->paginate($request->integer('per_page', 20))
+        );
+    }
+
+    public function show(Listing $listing): ListingResource
+    {
+        return ListingResource::make(
+            $listing->load(['provider', 'operator', 'category'])
+        );
+    }
+}

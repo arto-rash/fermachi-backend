@@ -19,7 +19,7 @@ class ReviewFactory extends Factory
             'reviewee_id' => User::factory(),
             'rating' => fake()->numberBetween(3, 5),
             'comment' => fake()->sentence(),
-            'direction' => fake()->randomElement(['farmer_to_owner', 'owner_to_farmer']),
+            'direction' => fake()->randomElement(['customer_to_provider', 'provider_to_customer']),
         ];
     }
 }

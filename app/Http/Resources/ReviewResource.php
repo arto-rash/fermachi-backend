@@ -17,7 +17,7 @@ class ReviewResource extends JsonResource
             'direction' => $this->direction,
             'reviewer' => UserResource::make($this->whenLoaded('reviewer')),
             'reviewee' => UserResource::make($this->whenLoaded('reviewee')),
-            'tractor_id' => $this->tractor_id,
+            'listing_id' => $this->listing_id,
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }

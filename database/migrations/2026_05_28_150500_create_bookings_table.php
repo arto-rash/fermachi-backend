@@ -8,16 +8,19 @@ return new class extends Migration
 {
     public function up(): void
     {
+        // Unified transaction record. `kind=booking` is a scheduled rental/service
+        // job; `kind=order` is a goods purchase (quantity-based, no scheduling/operator).
         Schema::create('bookings', function (Blueprint $table) {
             $table->id();
             $table->string('reference', 16)->unique();
-            $table->foreignId('farmer_id')->constrained('users')->cascadeOnDelete();
-            $table->foreignId('farm_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('service_id')->constrained()->restrictOnDelete();
-            $table->foreignId('tractor_id')->nullable()->constrained()->nullOnDelete();
-            $table->foreignId('owner_id')->nullable()->constrained('users')->nullOnDelete();
+            $table->string('kind')->default('booking'); // App\Enums\BookingKind
+
+            $table->foreignId('customer_id')->constrained('users')->cascadeOnDelete();
+            $table->foreignId('provider_id')->nullable()->constrained('users')->nullOnDelete();
             $table->foreignId('operator_id')->nullable()->constrained('users')->nullOnDelete();
-            $table->foreignId('implement_id')->nullable()->constrained()->nullOnDelete();
+            $table->foreignId('listing_id')->nullable()->constrained()->nullOnDelete();
+            $table->foreignId('category_id')->nullable()->constrained()->nullOnDelete();
+            $table->foreignId('farm_id')->nullable()->constrained()->nullOnDelete();
 
             $table->string('status')->default('pending');
             // pending | accepted | declined | scheduled | in_progress | completed | cancelled
@@ -28,17 +31,24 @@ return new class extends Migration
             $table->timestamp('completed_at')->nullable();
             $table->timestamp('cancelled_at')->nullable();
 
+            // Scheduled-job measures (rental/service).
             $table->decimal('estimated_hectares', 10, 2)->nullable();
             $table->decimal('actual_hectares', 10, 2)->nullable();
             $table->unsignedSmallInteger('estimated_hours')->nullable();
             $table->unsignedSmallInteger('actual_hours')->nullable();
 
+            // Goods-order measures.
+            $table->decimal('quantity', 12, 2)->nullable();
+            $table->decimal('unit_price', 12, 2)->nullable(); // snapshot of listing price
+
             $table->decimal('quoted_price', 12, 2)->nullable();
             $table->decimal('final_price', 12, 2)->nullable();
             $table->string('currency', 3)->default('AZN');
 
-            $table->decimal('pickup_lat', 10, 7)->nullable();
-            $table->decimal('pickup_lng', 10, 7)->nullable();
+            // Generic job/delivery location (defaults from farm when one is given).
+            $table->decimal('location_lat', 10, 7)->nullable();
+            $table->decimal('location_lng', 10, 7)->nullable();
+            $table->string('location_address')->nullable();
 
             $table->text('notes')->nullable();
             $table->text('completion_notes')->nullable();
@@ -48,9 +58,10 @@ return new class extends Migration
             $table->softDeletes();
 
             $table->index('status');
-            $table->index('farmer_id');
-            $table->index('owner_id');
-            $table->index('tractor_id');
+            $table->index('kind');
+            $table->index('customer_id');
+            $table->index('provider_id');
+            $table->index('listing_id');
             $table->index('scheduled_for');
         });
     }

@@ -17,7 +17,8 @@ return new class extends Migration
             $table->string('country', 2)->nullable();
             $table->decimal('latitude', 10, 7);
             $table->decimal('longitude', 10, 7);
-            $table->decimal('size_hectares', 10, 2);
+            $table->decimal('size_hectares', 10, 2)->nullable();
+            $table->jsonb('boundary')->nullable(); // GeoJSON Polygon traced on the map
             $table->string('primary_crop')->nullable();
             $table->string('soil_type')->nullable();
             $table->text('notes')->nullable();

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\LoginRequest;
 use App\Http\Requests\RegisterRequest;
@@ -20,8 +21,9 @@ class AuthController extends Controller
     /**
      * Register a new user.
      *
-     * Creates a user with one of the consumer-facing roles (farmer / owner / operator)
-     * and returns a Sanctum bearer token.
+     * Every user gets the base `member` capability — a single account can both
+     * buy (place bookings/orders) and sell (publish listings). Returns a Sanctum
+     * bearer token.
      */
     public function register(RegisterRequest $request): JsonResponse
     {
@@ -38,7 +40,7 @@ class AuthController extends Controller
             'home_lng' => $data['home_lng'] ?? null,
         ]);
 
-        $user->assignRole($data['role']);
+        $user->assignRole(UserRole::Member->value);
 
         $token = $user->createToken('api')->plainTextToken;
 

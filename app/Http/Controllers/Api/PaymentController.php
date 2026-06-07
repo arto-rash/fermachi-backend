@@ -25,9 +25,9 @@ class PaymentController extends Controller
         $payment = Payment::create([
             'booking_id' => $booking->id,
             'payer_id' => $request->user()->id,
-            'payee_id' => $booking->owner_id,
+            'payee_id' => $booking->provider_id,
             'amount' => $request->input('amount'),
-            'currency' => $request->input('currency', $booking->currency ?? 'USD'),
+            'currency' => $request->input('currency', $booking->currency ?? 'AZN'),
             'method' => $request->input('method'),
             'provider' => config('app.payment_provider', env('PAYMENT_PROVIDER', 'stub')),
             'provider_reference' => $request->input('provider_reference'),

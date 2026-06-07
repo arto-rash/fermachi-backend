@@ -4,13 +4,14 @@ namespace App\Http\Controllers\Api;
 
 use App\Enums\BookingStatus;
 use App\Enums\PaymentStatus;
+use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\BookingResource;
 use App\Http\Resources\PaymentResource;
 use App\Http\Resources\UserResource;
 use App\Models\Booking;
+use App\Models\Listing;
 use App\Models\Payment;
-use App\Models\Tractor;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -64,10 +65,13 @@ class AdminController extends Controller
 
     public function bookings(Request $request): AnonymousResourceCollection
     {
-        $query = Booking::query()->with(['farmer', 'owner', 'tractor', 'service']);
+        $query = Booking::query()->with(['customer', 'provider', 'listing', 'category']);
 
         if ($request->filled('status')) {
             $query->where('status', $request->string('status'));
+        }
+        if ($request->filled('kind')) {
+            $query->where('kind', $request->string('kind'));
         }
 
         return BookingResource::collection($query->latest()->paginate(25));
@@ -89,14 +93,18 @@ class AdminController extends Controller
         return response()->json([
             'users' => [
                 'total' => User::count(),
-                'farmers' => User::role('farmer')->count(),
-                'owners' => User::role('owner')->count(),
-                'operators' => User::role('operator')->count(),
+                'members' => User::role(UserRole::Member->value)->count(),
+                'operators' => User::role(UserRole::Operator->value)->count(),
+                'providers' => Listing::query()->distinct('provider_id')->count('provider_id'),
                 'suspended' => User::whereNotNull('suspended_at')->count(),
             ],
-            'tractors' => [
-                'total' => Tractor::count(),
-                'available' => Tractor::available()->count(),
+            'listings' => [
+                'total' => Listing::count(),
+                'available' => Listing::available()->count(),
+                'by_type' => Listing::query()
+                    ->selectRaw('type, COUNT(*) as count')
+                    ->groupBy('type')
+                    ->pluck('count', 'type'),
             ],
             'bookings' => [
                 'total' => Booking::count(),
@@ -104,6 +112,10 @@ class AdminController extends Controller
                 'in_progress' => Booking::where('status', BookingStatus::InProgress->value)->count(),
                 'completed' => Booking::where('status', BookingStatus::Completed->value)->count(),
                 'cancelled' => Booking::where('status', BookingStatus::Cancelled->value)->count(),
+                'by_kind' => Booking::query()
+                    ->selectRaw('kind, COUNT(*) as count')
+                    ->groupBy('kind')
+                    ->pluck('count', 'kind'),
             ],
             'payments' => [
                 'completed_total' => (float) Payment::where('status', PaymentStatus::Completed->value)->sum('amount'),

@@ -5,11 +5,11 @@ namespace App\Providers;
 use App\Models\Booking;
 use App\Models\Conversation;
 use App\Models\Farm;
-use App\Models\Tractor;
+use App\Models\Listing;
 use App\Policies\BookingPolicy;
 use App\Policies\ConversationPolicy;
 use App\Policies\FarmPolicy;
-use App\Policies\TractorPolicy;
+use App\Policies\ListingPolicy;
 use App\Services\Payment\PaymentGateway;
 use App\Services\Payment\StubPaymentGateway;
 use Illuminate\Support\Facades\Gate;
@@ -29,7 +29,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Gate::policy(Farm::class, FarmPolicy::class);
-        Gate::policy(Tractor::class, TractorPolicy::class);
+        Gate::policy(Listing::class, ListingPolicy::class);
         Gate::policy(Booking::class, BookingPolicy::class);
         Gate::policy(Conversation::class, ConversationPolicy::class);
     }

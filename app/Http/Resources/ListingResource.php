@@ -1,0 +1,39 @@
+<?php
+
+namespace App\Http\Resources;
+
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+class ListingResource extends JsonResource
+{
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->id,
+            'type' => $this->type?->value,
+            'category_id' => $this->category_id,
+            'category' => CategoryResource::make($this->whenLoaded('category')),
+            'title' => $this->title,
+            'description' => $this->description,
+            'status' => $this->status?->value,
+            'price' => $this->price !== null ? (float) $this->price : null,
+            'price_unit' => $this->price_unit?->value,
+            'currency' => $this->currency,
+            'unit' => $this->unit,
+            'quantity_available' => $this->quantity_available !== null ? (float) $this->quantity_available : null,
+            'location' => [
+                'lat' => $this->current_lat !== null ? (float) $this->current_lat : null,
+                'lng' => $this->current_lng !== null ? (float) $this->current_lng : null,
+                'service_radius_km' => $this->service_radius_km !== null ? (float) $this->service_radius_km : null,
+            ],
+            'distance_km' => isset($this->distance_km) ? round((float) $this->distance_km, 2) : null,
+            'attributes' => $this->resource->getAttribute('attributes') ?? [],
+            'rating_avg' => (float) $this->rating_avg,
+            'rating_count' => $this->rating_count,
+            'photo_url' => $this->photo_url,
+            'provider' => UserResource::make($this->whenLoaded('provider')),
+            'operator' => UserResource::make($this->whenLoaded('operator')),
+        ];
+    }
+}

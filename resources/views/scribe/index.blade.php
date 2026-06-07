@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta content="IE=edge,chrome=1" http-equiv="X-UA-Compatible">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-    <title>Fermachi API Documentation</title>
+    <title>Hello Farmer API Documentation</title>
 
     <link href="https://fonts.googleapis.com/css?family=Open+Sans&display=swap" rel="stylesheet">
 
@@ -26,7 +26,7 @@
             </style>
 
     <script>
-        var tryItOutBaseUrl = "http://localhost:8000";
+        var tryItOutBaseUrl = "https://api.fermachi.com";
         var useCsrf = Boolean();
         var csrfUrl = "/sanctum/csrf-cookie";
     </script>
@@ -149,14 +149,11 @@
                     <a href="#catalog">Catalog</a>
                 </li>
                                     <ul id="tocify-subheader-catalog" class="tocify-subheader">
-                                                    <li class="tocify-item level-2" data-unique="catalog-GETapi-services">
-                                <a href="#catalog-GETapi-services">GET api/services</a>
+                                                    <li class="tocify-item level-2" data-unique="catalog-GETapi-categories">
+                                <a href="#catalog-GETapi-categories">GET api/categories</a>
                             </li>
-                                                                                <li class="tocify-item level-2" data-unique="catalog-GETapi-services--service_id-">
-                                <a href="#catalog-GETapi-services--service_id-">GET api/services/{service_id}</a>
-                            </li>
-                                                                                <li class="tocify-item level-2" data-unique="catalog-GETapi-implements">
-                                <a href="#catalog-GETapi-implements">GET api/implements</a>
+                                                                                <li class="tocify-item level-2" data-unique="catalog-GETapi-categories--category_id-">
+                                <a href="#catalog-GETapi-categories--category_id-">GET api/categories/{category_id}</a>
                             </li>
                                                                         </ul>
                             </ul>
@@ -179,6 +176,19 @@
                             </li>
                                                                                 <li class="tocify-item level-2" data-unique="farms-DELETEapi-farms--id-">
                                 <a href="#farms-DELETEapi-farms--id-">DELETE api/farms/{id}</a>
+                            </li>
+                                                                        </ul>
+                            </ul>
+                    <ul id="tocify-header-listings-discovery" class="tocify-header">
+                <li class="tocify-item level-1" data-unique="listings-discovery">
+                    <a href="#listings-discovery">Listings (discovery)</a>
+                </li>
+                                    <ul id="tocify-subheader-listings-discovery" class="tocify-subheader">
+                                                    <li class="tocify-item level-2" data-unique="listings-discovery-GETapi-listings">
+                                <a href="#listings-discovery-GETapi-listings">GET api/listings</a>
+                            </li>
+                                                                                <li class="tocify-item level-2" data-unique="listings-discovery-GETapi-listings--listing_id-">
+                                <a href="#listings-discovery-GETapi-listings--listing_id-">GET api/listings/{listing_id}</a>
                             </li>
                                                                         </ul>
                             </ul>
@@ -226,28 +236,6 @@
                             </li>
                                                                         </ul>
                             </ul>
-                    <ul id="tocify-header-owner-tractors" class="tocify-header">
-                <li class="tocify-item level-1" data-unique="owner-tractors">
-                    <a href="#owner-tractors">Owner: Tractors</a>
-                </li>
-                                    <ul id="tocify-subheader-owner-tractors" class="tocify-subheader">
-                                                    <li class="tocify-item level-2" data-unique="owner-tractors-GETapi-owner-tractors">
-                                <a href="#owner-tractors-GETapi-owner-tractors">GET api/owner/tractors</a>
-                            </li>
-                                                                                <li class="tocify-item level-2" data-unique="owner-tractors-POSTapi-owner-tractors">
-                                <a href="#owner-tractors-POSTapi-owner-tractors">POST api/owner/tractors</a>
-                            </li>
-                                                                                <li class="tocify-item level-2" data-unique="owner-tractors-GETapi-owner-tractors--id-">
-                                <a href="#owner-tractors-GETapi-owner-tractors--id-">GET api/owner/tractors/{id}</a>
-                            </li>
-                                                                                <li class="tocify-item level-2" data-unique="owner-tractors-PUTapi-owner-tractors--id-">
-                                <a href="#owner-tractors-PUTapi-owner-tractors--id-">PUT api/owner/tractors/{id}</a>
-                            </li>
-                                                                                <li class="tocify-item level-2" data-unique="owner-tractors-DELETEapi-owner-tractors--id-">
-                                <a href="#owner-tractors-DELETEapi-owner-tractors--id-">DELETE api/owner/tractors/{id}</a>
-                            </li>
-                                                                        </ul>
-                            </ul>
                     <ul id="tocify-header-payments" class="tocify-header">
                 <li class="tocify-item level-1" data-unique="payments">
                     <a href="#payments">Payments</a>
@@ -264,16 +252,25 @@
                             </li>
                                                                         </ul>
                             </ul>
-                    <ul id="tocify-header-tractors-discovery" class="tocify-header">
-                <li class="tocify-item level-1" data-unique="tractors-discovery">
-                    <a href="#tractors-discovery">Tractors (discovery)</a>
+                    <ul id="tocify-header-provider-listings" class="tocify-header">
+                <li class="tocify-item level-1" data-unique="provider-listings">
+                    <a href="#provider-listings">Provider: Listings</a>
                 </li>
-                                    <ul id="tocify-subheader-tractors-discovery" class="tocify-subheader">
-                                                    <li class="tocify-item level-2" data-unique="tractors-discovery-GETapi-tractors">
-                                <a href="#tractors-discovery-GETapi-tractors">GET api/tractors</a>
+                                    <ul id="tocify-subheader-provider-listings" class="tocify-subheader">
+                                                    <li class="tocify-item level-2" data-unique="provider-listings-GETapi-provider-listings">
+                                <a href="#provider-listings-GETapi-provider-listings">GET api/provider/listings</a>
                             </li>
-                                                                                <li class="tocify-item level-2" data-unique="tractors-discovery-GETapi-tractors--tractor_id-">
-                                <a href="#tractors-discovery-GETapi-tractors--tractor_id-">GET api/tractors/{tractor_id}</a>
+                                                                                <li class="tocify-item level-2" data-unique="provider-listings-POSTapi-provider-listings">
+                                <a href="#provider-listings-POSTapi-provider-listings">POST api/provider/listings</a>
+                            </li>
+                                                                                <li class="tocify-item level-2" data-unique="provider-listings-GETapi-provider-listings--id-">
+                                <a href="#provider-listings-GETapi-provider-listings--id-">GET api/provider/listings/{id}</a>
+                            </li>
+                                                                                <li class="tocify-item level-2" data-unique="provider-listings-PUTapi-provider-listings--id-">
+                                <a href="#provider-listings-PUTapi-provider-listings--id-">PUT api/provider/listings/{id}</a>
+                            </li>
+                                                                                <li class="tocify-item level-2" data-unique="provider-listings-DELETEapi-provider-listings--id-">
+                                <a href="#provider-listings-DELETEapi-provider-listings--id-">DELETE api/provider/listings/{id}</a>
                             </li>
                                                                         </ul>
                             </ul>
@@ -286,7 +283,7 @@
     </ul>
 
     <ul class="toc-footer" id="last-updated">
-        <li>Last updated: May 28, 2026</li>
+        <li>Last updated: June 7, 2026</li>
     </ul>
 </div>
 
@@ -296,7 +293,7 @@
         <h1 id="introduction">Introduction</h1>
 <p>REST API powering the Fermachi mobile app — an Uber-for-tractors marketplace connecting smallholder farmers with tractor owners and operators.</p>
 <aside>
-    <strong>Base URL</strong>: <code>http://localhost:8000</code>
+    <strong>Base URL</strong>: <code>https://api.fermachi.com</code>
 </aside>
 <pre><code>This documentation aims to provide all the information you need to work with our API.
 
@@ -326,7 +323,7 @@ You can switch the language used with the tabs at the top right (or from the nav
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request GET \
-    --get "http://localhost:8000/api/admin/users" \
+    --get "https://api.fermachi.com/api/admin/users" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json"</code></pre></div>
@@ -334,7 +331,7 @@ You can switch the language used with the tabs at the top right (or from the nav
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/admin/users"
+    "https://api.fermachi.com/api/admin/users"
 );
 
 const headers = {
@@ -361,7 +358,7 @@ fetch(url, {
             </summary>
             <pre><code class="language-http">cache-control: no-cache, private
 content-type: application/json
-access-control-allow-origin: *
+access-control-allow-origin: http://localhost:3000
  </code></pre></details>         <pre>
 
 <code class="language-json" style="max-height: 300px;">{
@@ -468,7 +465,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request PATCH \
-    "http://localhost:8000/api/admin/users/1/suspend" \
+    "https://api.fermachi.com/api/admin/users/1/suspend" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json"</code></pre></div>
@@ -476,7 +473,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/admin/users/1/suspend"
+    "https://api.fermachi.com/api/admin/users/1/suspend"
 );
 
 const headers = {
@@ -607,7 +604,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request PATCH \
-    "http://localhost:8000/api/admin/users/1/reactivate" \
+    "https://api.fermachi.com/api/admin/users/1/reactivate" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json"</code></pre></div>
@@ -615,7 +612,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/admin/users/1/reactivate"
+    "https://api.fermachi.com/api/admin/users/1/reactivate"
 );
 
 const headers = {
@@ -746,7 +743,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request GET \
-    --get "http://localhost:8000/api/admin/bookings" \
+    --get "https://api.fermachi.com/api/admin/bookings" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json"</code></pre></div>
@@ -754,7 +751,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/admin/bookings"
+    "https://api.fermachi.com/api/admin/bookings"
 );
 
 const headers = {
@@ -781,7 +778,7 @@ fetch(url, {
             </summary>
             <pre><code class="language-http">cache-control: no-cache, private
 content-type: application/json
-access-control-allow-origin: *
+access-control-allow-origin: http://localhost:3000
  </code></pre></details>         <pre>
 
 <code class="language-json" style="max-height: 300px;">{
@@ -888,7 +885,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request GET \
-    --get "http://localhost:8000/api/admin/payments" \
+    --get "https://api.fermachi.com/api/admin/payments" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json"</code></pre></div>
@@ -896,7 +893,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/admin/payments"
+    "https://api.fermachi.com/api/admin/payments"
 );
 
 const headers = {
@@ -923,7 +920,7 @@ fetch(url, {
             </summary>
             <pre><code class="language-http">cache-control: no-cache, private
 content-type: application/json
-access-control-allow-origin: *
+access-control-allow-origin: http://localhost:3000
  </code></pre></details>         <pre>
 
 <code class="language-json" style="max-height: 300px;">{
@@ -1030,7 +1027,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request GET \
-    --get "http://localhost:8000/api/admin/stats" \
+    --get "https://api.fermachi.com/api/admin/stats" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json"</code></pre></div>
@@ -1038,7 +1035,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/admin/stats"
+    "https://api.fermachi.com/api/admin/stats"
 );
 
 const headers = {
@@ -1065,7 +1062,7 @@ fetch(url, {
             </summary>
             <pre><code class="language-http">cache-control: no-cache, private
 content-type: application/json
-access-control-allow-origin: *
+access-control-allow-origin: http://localhost:3000
  </code></pre></details>         <pre>
 
 <code class="language-json" style="max-height: 300px;">{
@@ -1168,8 +1165,9 @@ You can check the Dev Tools console for debugging information.</code></pre>
 <small class="badge badge-darkred">requires authentication</small>
 </p>
 
-<p>Creates a user with one of the consumer-facing roles (farmer / owner / operator)
-and returns a Sanctum bearer token.</p>
+<p>Every user gets the base <code>member</code> capability — a single account can both
+buy (place bookings/orders) and sell (publish listings). Returns a Sanctum
+bearer token.</p>
 
 <span id="example-requests-POSTapi-auth-register">
 <blockquote>Example request:</blockquote>
@@ -1177,7 +1175,7 @@ and returns a Sanctum bearer token.</p>
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request POST \
-    "http://localhost:8000/api/auth/register" \
+    "https://api.fermachi.com/api/auth/register" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json" \
@@ -1186,7 +1184,6 @@ and returns a Sanctum bearer token.</p>
     \"email\": \"zbailey@example.net\",
     \"phone\": \"i\",
     \"password\": \"architecto\",
-    \"role\": \"farmer\",
     \"country\": \"ng\",
     \"region\": \"z\",
     \"home_lat\": -90,
@@ -1197,7 +1194,7 @@ and returns a Sanctum bearer token.</p>
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/auth/register"
+    "https://api.fermachi.com/api/auth/register"
 );
 
 const headers = {
@@ -1211,7 +1208,6 @@ let body = {
     "email": "zbailey@example.net",
     "phone": "i",
     "password": "architecto",
-    "role": "farmer",
     "country": "ng",
     "region": "z",
     "home_lat": -90,
@@ -1361,20 +1357,6 @@ You can check the Dev Tools console for debugging information.</code></pre>
 <p>Example: <code>architecto</code></p>
         </div>
                 <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>role</code></b>&nbsp;&nbsp;
-<small>string</small>&nbsp;
- &nbsp;
- &nbsp;
-                <input type="text" style="display: none"
-                              name="role"                data-endpoint="POSTapi-auth-register"
-               value="farmer"
-               data-component="body">
-    <br>
-<p>Example: <code>farmer</code></p>
-Must be one of:
-<ul style="list-style-type: square;"><li><code>farmer</code></li> <li><code>owner</code></li> <li><code>operator</code></li></ul>
-        </div>
-                <div style=" padding-left: 28px;  clear: unset;">
             <b style="line-height: 2;"><code>country</code></b>&nbsp;&nbsp;
 <small>string</small>&nbsp;
 <i>optional</i> &nbsp;
@@ -1438,7 +1420,7 @@ Must be one of:
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request POST \
-    "http://localhost:8000/api/auth/login" \
+    "https://api.fermachi.com/api/auth/login" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json" \
@@ -1452,7 +1434,7 @@ Must be one of:
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/auth/login"
+    "https://api.fermachi.com/api/auth/login"
 );
 
 const headers = {
@@ -1613,7 +1595,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request GET \
-    --get "http://localhost:8000/api/auth/me" \
+    --get "https://api.fermachi.com/api/auth/me" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json"</code></pre></div>
@@ -1621,7 +1603,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/auth/me"
+    "https://api.fermachi.com/api/auth/me"
 );
 
 const headers = {
@@ -1648,7 +1630,7 @@ fetch(url, {
             </summary>
             <pre><code class="language-http">cache-control: no-cache, private
 content-type: application/json
-access-control-allow-origin: *
+access-control-allow-origin: http://localhost:3000
  </code></pre></details>         <pre>
 
 <code class="language-json" style="max-height: 300px;">{
@@ -1755,7 +1737,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request POST \
-    "http://localhost:8000/api/auth/logout" \
+    "https://api.fermachi.com/api/auth/logout" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json"</code></pre></div>
@@ -1763,7 +1745,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/auth/logout"
+    "https://api.fermachi.com/api/auth/logout"
 );
 
 const headers = {
@@ -1869,7 +1851,8 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
                 <h1 id="bookings">Bookings</h1>
 
-    
+    <p>Bookings cover scheduled rental/service jobs (<code>kind=booking</code>) and goods
+purchases (<code>kind=order</code>).</p>
 
                                 <h2 id="bookings-GETapi-bookings">GET api/bookings</h2>
 
@@ -1885,7 +1868,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request GET \
-    --get "http://localhost:8000/api/bookings" \
+    --get "https://api.fermachi.com/api/bookings" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json"</code></pre></div>
@@ -1893,7 +1876,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/bookings"
+    "https://api.fermachi.com/api/bookings"
 );
 
 const headers = {
@@ -1920,7 +1903,7 @@ fetch(url, {
             </summary>
             <pre><code class="language-http">cache-control: no-cache, private
 content-type: application/json
-access-control-allow-origin: *
+access-control-allow-origin: http://localhost:3000
  </code></pre></details>         <pre>
 
 <code class="language-json" style="max-height: 300px;">{
@@ -2027,28 +2010,28 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request POST \
-    "http://localhost:8000/api/bookings" \
+    "https://api.fermachi.com/api/bookings" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json" \
     --data "{
+    \"listing_id\": 16,
     \"farm_id\": 16,
-    \"service_id\": 16,
-    \"tractor_id\": 16,
-    \"implement_id\": 16,
-    \"scheduled_for\": \"2052-06-21\",
+    \"scheduled_for\": \"2052-06-30\",
     \"estimated_hectares\": 39,
     \"estimated_hours\": 7,
-    \"pickup_lat\": -89,
-    \"pickup_lng\": -180,
-    \"notes\": \"i\"
+    \"quantity\": 12,
+    \"location_lat\": -90,
+    \"location_lng\": -180,
+    \"location_address\": \"y\",
+    \"notes\": \"v\"
 }"
 </code></pre></div>
 
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/bookings"
+    "https://api.fermachi.com/api/bookings"
 );
 
 const headers = {
@@ -2058,16 +2041,16 @@ const headers = {
 };
 
 let body = {
+    "listing_id": 16,
     "farm_id": 16,
-    "service_id": 16,
-    "tractor_id": 16,
-    "implement_id": 16,
-    "scheduled_for": "2052-06-21",
+    "scheduled_for": "2052-06-30",
     "estimated_hectares": 39,
     "estimated_hours": 7,
-    "pickup_lat": -89,
-    "pickup_lng": -180,
-    "notes": "i"
+    "quantity": 12,
+    "location_lat": -90,
+    "location_lng": -180,
+    "location_address": "y",
+    "notes": "v"
 };
 
 fetch(url, {
@@ -2165,9 +2148,21 @@ You can check the Dev Tools console for debugging information.</code></pre>
             </div>
                                 <h4 class="fancy-heading-panel"><b>Body Parameters</b></h4>
         <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>farm_id</code></b>&nbsp;&nbsp;
+            <b style="line-height: 2;"><code>listing_id</code></b>&nbsp;&nbsp;
 <small>integer</small>&nbsp;
  &nbsp;
+ &nbsp;
+                <input type="number" style="display: none"
+               step="any"               name="listing_id"                data-endpoint="POSTapi-bookings"
+               value="16"
+               data-component="body">
+    <br>
+<p>The <code>id</code> of an existing record in the listings table. Example: <code>16</code></p>
+        </div>
+                <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>farm_id</code></b>&nbsp;&nbsp;
+<small>integer</small>&nbsp;
+<i>optional</i> &nbsp;
  &nbsp;
                 <input type="number" style="display: none"
                step="any"               name="farm_id"                data-endpoint="POSTapi-bookings"
@@ -2177,52 +2172,16 @@ You can check the Dev Tools console for debugging information.</code></pre>
 <p>Example: <code>16</code></p>
         </div>
                 <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>service_id</code></b>&nbsp;&nbsp;
-<small>integer</small>&nbsp;
- &nbsp;
- &nbsp;
-                <input type="number" style="display: none"
-               step="any"               name="service_id"                data-endpoint="POSTapi-bookings"
-               value="16"
-               data-component="body">
-    <br>
-<p>The <code>id</code> of an existing record in the services table. Example: <code>16</code></p>
-        </div>
-                <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>tractor_id</code></b>&nbsp;&nbsp;
-<small>integer</small>&nbsp;
-<i>optional</i> &nbsp;
- &nbsp;
-                <input type="number" style="display: none"
-               step="any"               name="tractor_id"                data-endpoint="POSTapi-bookings"
-               value="16"
-               data-component="body">
-    <br>
-<p>The <code>id</code> of an existing record in the tractors table. Example: <code>16</code></p>
-        </div>
-                <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>implement_id</code></b>&nbsp;&nbsp;
-<small>integer</small>&nbsp;
-<i>optional</i> &nbsp;
- &nbsp;
-                <input type="number" style="display: none"
-               step="any"               name="implement_id"                data-endpoint="POSTapi-bookings"
-               value="16"
-               data-component="body">
-    <br>
-<p>The <code>id</code> of an existing record in the implements table. Example: <code>16</code></p>
-        </div>
-                <div style=" padding-left: 28px;  clear: unset;">
             <b style="line-height: 2;"><code>scheduled_for</code></b>&nbsp;&nbsp;
 <small>string</small>&nbsp;
- &nbsp;
+<i>optional</i> &nbsp;
  &nbsp;
                 <input type="text" style="display: none"
                               name="scheduled_for"                data-endpoint="POSTapi-bookings"
-               value="2052-06-21"
+               value="2052-06-30"
                data-component="body">
     <br>
-<p>Must be a valid date. Must be a date after <code>now</code>. Example: <code>2052-06-21</code></p>
+<p>Must be a valid date. Must be a date after <code>now</code>. Example: <code>2052-06-30</code></p>
         </div>
                 <div style=" padding-left: 28px;  clear: unset;">
             <b style="line-height: 2;"><code>estimated_hectares</code></b>&nbsp;&nbsp;
@@ -2249,28 +2208,52 @@ You can check the Dev Tools console for debugging information.</code></pre>
 <p>Must be at least 1. Must not be greater than 240. Example: <code>7</code></p>
         </div>
                 <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>pickup_lat</code></b>&nbsp;&nbsp;
+            <b style="line-height: 2;"><code>quantity</code></b>&nbsp;&nbsp;
 <small>number</small>&nbsp;
 <i>optional</i> &nbsp;
  &nbsp;
                 <input type="number" style="display: none"
-               step="any"               name="pickup_lat"                data-endpoint="POSTapi-bookings"
-               value="-89"
+               step="any"               name="quantity"                data-endpoint="POSTapi-bookings"
+               value="12"
                data-component="body">
     <br>
-<p>Must be between -90 and 90. Example: <code>-89</code></p>
+<p>Must be at least 0.01. Example: <code>12</code></p>
         </div>
                 <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>pickup_lng</code></b>&nbsp;&nbsp;
+            <b style="line-height: 2;"><code>location_lat</code></b>&nbsp;&nbsp;
 <small>number</small>&nbsp;
 <i>optional</i> &nbsp;
  &nbsp;
                 <input type="number" style="display: none"
-               step="any"               name="pickup_lng"                data-endpoint="POSTapi-bookings"
+               step="any"               name="location_lat"                data-endpoint="POSTapi-bookings"
+               value="-90"
+               data-component="body">
+    <br>
+<p>This field is required when <code>location_lng</code> is present. Must be between -90 and 90. Example: <code>-90</code></p>
+        </div>
+                <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>location_lng</code></b>&nbsp;&nbsp;
+<small>number</small>&nbsp;
+<i>optional</i> &nbsp;
+ &nbsp;
+                <input type="number" style="display: none"
+               step="any"               name="location_lng"                data-endpoint="POSTapi-bookings"
                value="-180"
                data-component="body">
     <br>
-<p>Must be between -180 and 180. Example: <code>-180</code></p>
+<p>This field is required when <code>location_lat</code> is present. Must be between -180 and 180. Example: <code>-180</code></p>
+        </div>
+                <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>location_address</code></b>&nbsp;&nbsp;
+<small>string</small>&nbsp;
+<i>optional</i> &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="location_address"                data-endpoint="POSTapi-bookings"
+               value="y"
+               data-component="body">
+    <br>
+<p>Must not be greater than 255 characters. Example: <code>y</code></p>
         </div>
                 <div style=" padding-left: 28px;  clear: unset;">
             <b style="line-height: 2;"><code>notes</code></b>&nbsp;&nbsp;
@@ -2279,10 +2262,10 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
                 <input type="text" style="display: none"
                               name="notes"                data-endpoint="POSTapi-bookings"
-               value="i"
+               value="v"
                data-component="body">
     <br>
-<p>Must not be greater than 2000 characters. Example: <code>i</code></p>
+<p>Must not be greater than 2000 characters. Example: <code>v</code></p>
         </div>
         </form>
 
@@ -2300,7 +2283,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request GET \
-    --get "http://localhost:8000/api/bookings/1" \
+    --get "https://api.fermachi.com/api/bookings/1" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json"</code></pre></div>
@@ -2308,7 +2291,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/bookings/1"
+    "https://api.fermachi.com/api/bookings/1"
 );
 
 const headers = {
@@ -2335,7 +2318,7 @@ fetch(url, {
             </summary>
             <pre><code class="language-http">cache-control: no-cache, private
 content-type: application/json
-access-control-allow-origin: *
+access-control-allow-origin: http://localhost:3000
  </code></pre></details>         <pre>
 
 <code class="language-json" style="max-height: 300px;">{
@@ -2455,7 +2438,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request PATCH \
-    "http://localhost:8000/api/bookings/1/cancel" \
+    "https://api.fermachi.com/api/bookings/1/cancel" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json"</code></pre></div>
@@ -2463,7 +2446,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/bookings/1/cancel"
+    "https://api.fermachi.com/api/bookings/1/cancel"
 );
 
 const headers = {
@@ -2594,22 +2577,21 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request PATCH \
-    "http://localhost:8000/api/bookings/1/accept" \
+    "https://api.fermachi.com/api/bookings/1/accept" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json" \
     --data "{
-    \"tractor_id\": 16,
     \"operator_id\": 16,
     \"quoted_price\": 39,
-    \"scheduled_for\": \"2052-06-21\"
+    \"scheduled_for\": \"2052-06-30\"
 }"
 </code></pre></div>
 
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/bookings/1/accept"
+    "https://api.fermachi.com/api/bookings/1/accept"
 );
 
 const headers = {
@@ -2619,10 +2601,9 @@ const headers = {
 };
 
 let body = {
-    "tractor_id": 16,
     "operator_id": 16,
     "quoted_price": 39,
-    "scheduled_for": "2052-06-21"
+    "scheduled_for": "2052-06-30"
 };
 
 fetch(url, {
@@ -2733,18 +2714,6 @@ You can check the Dev Tools console for debugging information.</code></pre>
             </div>
                             <h4 class="fancy-heading-panel"><b>Body Parameters</b></h4>
         <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>tractor_id</code></b>&nbsp;&nbsp;
-<small>integer</small>&nbsp;
- &nbsp;
- &nbsp;
-                <input type="number" style="display: none"
-               step="any"               name="tractor_id"                data-endpoint="PATCHapi-bookings--booking_id--accept"
-               value="16"
-               data-component="body">
-    <br>
-<p>The <code>id</code> of an existing record in the tractors table. Example: <code>16</code></p>
-        </div>
-                <div style=" padding-left: 28px;  clear: unset;">
             <b style="line-height: 2;"><code>operator_id</code></b>&nbsp;&nbsp;
 <small>integer</small>&nbsp;
 <i>optional</i> &nbsp;
@@ -2775,10 +2744,10 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
                 <input type="text" style="display: none"
                               name="scheduled_for"                data-endpoint="PATCHapi-bookings--booking_id--accept"
-               value="2052-06-21"
+               value="2052-06-30"
                data-component="body">
     <br>
-<p>Must be a valid date. Must be a date after <code>now</code>. Example: <code>2052-06-21</code></p>
+<p>Must be a valid date. Must be a date after <code>now</code>. Example: <code>2052-06-30</code></p>
         </div>
         </form>
 
@@ -2796,7 +2765,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request PATCH \
-    "http://localhost:8000/api/bookings/1/decline" \
+    "https://api.fermachi.com/api/bookings/1/decline" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json"</code></pre></div>
@@ -2804,7 +2773,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/bookings/1/decline"
+    "https://api.fermachi.com/api/bookings/1/decline"
 );
 
 const headers = {
@@ -2935,7 +2904,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request PATCH \
-    "http://localhost:8000/api/bookings/1/start" \
+    "https://api.fermachi.com/api/bookings/1/start" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json"</code></pre></div>
@@ -2943,7 +2912,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/bookings/1/start"
+    "https://api.fermachi.com/api/bookings/1/start"
 );
 
 const headers = {
@@ -3074,22 +3043,23 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request PATCH \
-    "http://localhost:8000/api/bookings/1/complete" \
+    "https://api.fermachi.com/api/bookings/1/complete" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json" \
     --data "{
     \"actual_hectares\": 27,
     \"actual_hours\": 22,
-    \"final_price\": 84,
-    \"completion_notes\": \"z\"
+    \"quantity\": 84,
+    \"final_price\": 12,
+    \"completion_notes\": \"m\"
 }"
 </code></pre></div>
 
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/bookings/1/complete"
+    "https://api.fermachi.com/api/bookings/1/complete"
 );
 
 const headers = {
@@ -3101,8 +3071,9 @@ const headers = {
 let body = {
     "actual_hectares": 27,
     "actual_hours": 22,
-    "final_price": 84,
-    "completion_notes": "z"
+    "quantity": 84,
+    "final_price": 12,
+    "completion_notes": "m"
 };
 
 fetch(url, {
@@ -3237,16 +3208,28 @@ You can check the Dev Tools console for debugging information.</code></pre>
 <p>Must be at least 0. Must not be greater than 240. Example: <code>22</code></p>
         </div>
                 <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>quantity</code></b>&nbsp;&nbsp;
+<small>number</small>&nbsp;
+<i>optional</i> &nbsp;
+ &nbsp;
+                <input type="number" style="display: none"
+               step="any"               name="quantity"                data-endpoint="PATCHapi-bookings--booking_id--complete"
+               value="84"
+               data-component="body">
+    <br>
+<p>Must be at least 0. Example: <code>84</code></p>
+        </div>
+                <div style=" padding-left: 28px;  clear: unset;">
             <b style="line-height: 2;"><code>final_price</code></b>&nbsp;&nbsp;
 <small>number</small>&nbsp;
  &nbsp;
  &nbsp;
                 <input type="number" style="display: none"
                step="any"               name="final_price"                data-endpoint="PATCHapi-bookings--booking_id--complete"
-               value="84"
+               value="12"
                data-component="body">
     <br>
-<p>Must be at least 0. Example: <code>84</code></p>
+<p>Must be at least 0. Example: <code>12</code></p>
         </div>
                 <div style=" padding-left: 28px;  clear: unset;">
             <b style="line-height: 2;"><code>completion_notes</code></b>&nbsp;&nbsp;
@@ -3255,10 +3238,10 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
                 <input type="text" style="display: none"
                               name="completion_notes"                data-endpoint="PATCHapi-bookings--booking_id--complete"
-               value="z"
+               value="m"
                data-component="body">
     <br>
-<p>Must not be greater than 2000 characters. Example: <code>z</code></p>
+<p>Must not be greater than 2000 characters. Example: <code>m</code></p>
         </div>
         </form>
 
@@ -3276,7 +3259,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request POST \
-    "http://localhost:8000/api/bookings/1/review" \
+    "https://api.fermachi.com/api/bookings/1/review" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json" \
@@ -3289,7 +3272,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/bookings/1/review"
+    "https://api.fermachi.com/api/bookings/1/review"
 );
 
 const headers = {
@@ -3438,9 +3421,10 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
                 <h1 id="catalog">Catalog</h1>
 
-    <p>Read-only lookup endpoints (services, implements).</p>
+    <p>Read-only category taxonomy that drives listing types, pricing units,
+and discovery filters.</p>
 
-                                <h2 id="catalog-GETapi-services">GET api/services</h2>
+                                <h2 id="catalog-GETapi-categories">GET api/categories</h2>
 
 <p>
 <small class="badge badge-darkred">requires authentication</small>
@@ -3448,21 +3432,22 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 
 
-<span id="example-requests-GETapi-services">
+<span id="example-requests-GETapi-categories">
 <blockquote>Example request:</blockquote>
 
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request GET \
-    --get "http://localhost:8000/api/services" \
+    --get "https://api.fermachi.com/api/categories" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
-    --header "Accept: application/json"</code></pre></div>
+    --header "Accept: application/json" \
+</code></pre></div>
 
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/services"
+    "https://api.fermachi.com/api/categories"
 );
 
 const headers = {
@@ -3479,7 +3464,7 @@ fetch(url, {
 
 </span>
 
-<span id="example-responses-GETapi-services">
+<span id="example-responses-GETapi-categories">
             <blockquote>
             <p>Example response (200):</p>
         </blockquote>
@@ -3489,122 +3474,283 @@ fetch(url, {
             </summary>
             <pre><code class="language-http">cache-control: no-cache, private
 content-type: application/json
-access-control-allow-origin: *
+access-control-allow-origin: http://localhost:3000
  </code></pre></details>         <pre>
 
 <code class="language-json" style="max-height: 300px;">{
     &quot;data&quot;: [
         {
-            &quot;id&quot;: 6,
-            &quot;name&quot;: &quot;Baling&quot;,
-            &quot;slug&quot;: &quot;baling&quot;,
-            &quot;description&quot;: &quot;Baling service for smallholder farms.&quot;,
-            &quot;billing_unit&quot;: &quot;per_hour&quot;,
-            &quot;suggested_rate&quot;: 40,
+            &quot;id&quot;: 3,
+            &quot;parent_id&quot;: null,
+            &quot;type&quot;: &quot;rental&quot;,
+            &quot;name&quot;: &quot;Aqro-dron&quot;,
+            &quot;slug&quot;: &quot;drone&quot;,
+            &quot;default_price_unit&quot;: &quot;per_hectare&quot;,
             &quot;icon&quot;: null,
+            &quot;description&quot;: &quot;&Ccedil;iləmə və monitorinq &uuml;&ccedil;&uuml;n dron.&quot;,
+            &quot;is_active&quot;: true
+        },
+        {
+            &quot;id&quot;: 13,
+            &quot;parent_id&quot;: null,
+            &quot;type&quot;: &quot;service&quot;,
+            &quot;name&quot;: &quot;Aqronom məsləhəti&quot;,
+            &quot;slug&quot;: &quot;agronomy&quot;,
+            &quot;default_price_unit&quot;: &quot;per_hour&quot;,
+            &quot;icon&quot;: null,
+            &quot;description&quot;: &quot;Aqronom tərəfindən sahə məsləhəti.&quot;,
+            &quot;is_active&quot;: true
+        },
+        {
+            &quot;id&quot;: 14,
+            &quot;parent_id&quot;: null,
+            &quot;type&quot;: &quot;service&quot;,
+            &quot;name&quot;: &quot;Baytar xidməti&quot;,
+            &quot;slug&quot;: &quot;veterinary&quot;,
+            &quot;default_price_unit&quot;: &quot;per_trip&quot;,
+            &quot;icon&quot;: null,
+            &quot;description&quot;: &quot;Heyvandarlıq &uuml;&ccedil;&uuml;n baytar xidməti.&quot;,
             &quot;is_active&quot;: true
         },
         {
             &quot;id&quot;: 2,
-            &quot;name&quot;: &quot;Harrowing&quot;,
-            &quot;slug&quot;: &quot;harrowing&quot;,
-            &quot;description&quot;: &quot;Harrowing service for smallholder farms.&quot;,
-            &quot;billing_unit&quot;: &quot;per_hectare&quot;,
-            &quot;suggested_rate&quot;: 30,
+            &quot;parent_id&quot;: null,
+            &quot;type&quot;: &quot;rental&quot;,
+            &quot;name&quot;: &quot;Bi&ccedil;ərd&ouml;yən&quot;,
+            &quot;slug&quot;: &quot;harvester&quot;,
+            &quot;default_price_unit&quot;: &quot;per_hour&quot;,
             &quot;icon&quot;: null,
+            &quot;description&quot;: &quot;Məhsul yığımı &uuml;&ccedil;&uuml;n bi&ccedil;ərd&ouml;yən.&quot;,
             &quot;is_active&quot;: true
         },
         {
-            &quot;id&quot;: 5,
-            &quot;name&quot;: &quot;Harvesting&quot;,
-            &quot;slug&quot;: &quot;harvesting&quot;,
-            &quot;description&quot;: &quot;Harvesting service for smallholder farms.&quot;,
-            &quot;billing_unit&quot;: &quot;per_hour&quot;,
-            &quot;suggested_rate&quot;: 55,
+            &quot;id&quot;: 12,
+            &quot;parent_id&quot;: null,
+            &quot;type&quot;: &quot;service&quot;,
+            &quot;name&quot;: &quot;Daşınma&quot;,
+            &quot;slug&quot;: &quot;transport&quot;,
+            &quot;default_price_unit&quot;: &quot;per_trip&quot;,
             &quot;icon&quot;: null,
+            &quot;description&quot;: &quot;Məhsulun nəql edilməsi.&quot;,
             &quot;is_active&quot;: true
         },
         {
-            &quot;id&quot;: 3,
-            &quot;name&quot;: &quot;Planting&quot;,
-            &quot;slug&quot;: &quot;planting&quot;,
-            &quot;description&quot;: &quot;Planting service for smallholder farms.&quot;,
-            &quot;billing_unit&quot;: &quot;per_hectare&quot;,
-            &quot;suggested_rate&quot;: 35,
+            &quot;id&quot;: 18,
+            &quot;parent_id&quot;: null,
+            &quot;type&quot;: &quot;goods&quot;,
+            &quot;name&quot;: &quot;G&uuml;brə&quot;,
+            &quot;slug&quot;: &quot;fertilizer&quot;,
+            &quot;default_price_unit&quot;: &quot;per_kg&quot;,
             &quot;icon&quot;: null,
+            &quot;description&quot;: &quot;&Uuml;zvi və mineral g&uuml;brələr.&quot;,
             &quot;is_active&quot;: true
         },
         {
-            &quot;id&quot;: 1,
-            &quot;name&quot;: &quot;Plowing&quot;,
-            &quot;slug&quot;: &quot;plowing&quot;,
-            &quot;description&quot;: &quot;Plowing service for smallholder farms.&quot;,
-            &quot;billing_unit&quot;: &quot;per_hectare&quot;,
-            &quot;suggested_rate&quot;: 45,
+            &quot;id&quot;: 19,
+            &quot;parent_id&quot;: null,
+            &quot;type&quot;: &quot;goods&quot;,
+            &quot;name&quot;: &quot;Heyvan yemi&quot;,
+            &quot;slug&quot;: &quot;feed&quot;,
+            &quot;default_price_unit&quot;: &quot;per_kg&quot;,
             &quot;icon&quot;: null,
+            &quot;description&quot;: &quot;Mal-qara və quş yemi.&quot;,
             &quot;is_active&quot;: true
         },
         {
-            &quot;id&quot;: 4,
-            &quot;name&quot;: &quot;Spraying&quot;,
-            &quot;slug&quot;: &quot;spraying&quot;,
-            &quot;description&quot;: &quot;Spraying service for smallholder farms.&quot;,
-            &quot;billing_unit&quot;: &quot;per_hectare&quot;,
-            &quot;suggested_rate&quot;: 20,
+            &quot;id&quot;: 21,
+            &quot;parent_id&quot;: null,
+            &quot;type&quot;: &quot;goods&quot;,
+            &quot;name&quot;: &quot;Mal-qara&quot;,
+            &quot;slug&quot;: &quot;livestock&quot;,
+            &quot;default_price_unit&quot;: &quot;per_item&quot;,
             &quot;icon&quot;: null,
+            &quot;description&quot;: &quot;Heyvan satışı.&quot;,
             &quot;is_active&quot;: true
         },
         {
             &quot;id&quot;: 7,
-            &quot;name&quot;: &quot;Transport&quot;,
-            &quot;slug&quot;: &quot;transport&quot;,
-            &quot;description&quot;: &quot;Transport service for smallholder farms.&quot;,
-            &quot;billing_unit&quot;: &quot;per_trip&quot;,
-            &quot;suggested_rate&quot;: 25,
+            &quot;parent_id&quot;: null,
+            &quot;type&quot;: &quot;service&quot;,
+            &quot;name&quot;: &quot;Malalama&quot;,
+            &quot;slug&quot;: &quot;harrowing&quot;,
+            &quot;default_price_unit&quot;: &quot;per_hectare&quot;,
             &quot;icon&quot;: null,
+            &quot;description&quot;: &quot;Şumdan sonra torpağın hamarlanması.&quot;,
+            &quot;is_active&quot;: true
+        },
+        {
+            &quot;id&quot;: 10,
+            &quot;parent_id&quot;: null,
+            &quot;type&quot;: &quot;service&quot;,
+            &quot;name&quot;: &quot;Məhsul yığımı&quot;,
+            &quot;slug&quot;: &quot;harvesting&quot;,
+            &quot;default_price_unit&quot;: &quot;per_hour&quot;,
+            &quot;icon&quot;: null,
+            &quot;description&quot;: &quot;Bi&ccedil;ərd&ouml;yənlə məhsul yığımı.&quot;,
+            &quot;is_active&quot;: true
+        },
+        {
+            &quot;id&quot;: 5,
+            &quot;parent_id&quot;: null,
+            &quot;type&quot;: &quot;rental&quot;,
+            &quot;name&quot;: &quot;Suvarma avadanlığı&quot;,
+            &quot;slug&quot;: &quot;irrigation&quot;,
+            &quot;default_price_unit&quot;: &quot;per_day&quot;,
+            &quot;icon&quot;: null,
+            &quot;description&quot;: &quot;Suvarma sistemləri və nasoslar.&quot;,
+            &quot;is_active&quot;: true
+        },
+        {
+            &quot;id&quot;: 8,
+            &quot;parent_id&quot;: null,
+            &quot;type&quot;: &quot;service&quot;,
+            &quot;name&quot;: &quot;Səpin&quot;,
+            &quot;slug&quot;: &quot;planting&quot;,
+            &quot;default_price_unit&quot;: &quot;per_hectare&quot;,
+            &quot;icon&quot;: null,
+            &quot;description&quot;: &quot;Toxum səpini və əkin.&quot;,
+            &quot;is_active&quot;: true
+        },
+        {
+            &quot;id&quot;: 20,
+            &quot;parent_id&quot;: null,
+            &quot;type&quot;: &quot;goods&quot;,
+            &quot;name&quot;: &quot;Taxıl və məhsul&quot;,
+            &quot;slug&quot;: &quot;produce&quot;,
+            &quot;default_price_unit&quot;: &quot;per_kg&quot;,
+            &quot;icon&quot;: null,
+            &quot;description&quot;: &quot;Yığılmış məhsulun satışı.&quot;,
+            &quot;is_active&quot;: true
+        },
+        {
+            &quot;id&quot;: 11,
+            &quot;parent_id&quot;: null,
+            &quot;type&quot;: &quot;service&quot;,
+            &quot;name&quot;: &quot;Tayqayırma&quot;,
+            &quot;slug&quot;: &quot;baling&quot;,
+            &quot;default_price_unit&quot;: &quot;per_hour&quot;,
+            &quot;icon&quot;: null,
+            &quot;description&quot;: &quot;Ot və saman tayalarının hazırlanması.&quot;,
+            &quot;is_active&quot;: true
+        },
+        {
+            &quot;id&quot;: 15,
+            &quot;parent_id&quot;: null,
+            &quot;type&quot;: &quot;service&quot;,
+            &quot;name&quot;: &quot;Torpaq analizi&quot;,
+            &quot;slug&quot;: &quot;soil-testing&quot;,
+            &quot;default_price_unit&quot;: &quot;per_hectare&quot;,
+            &quot;icon&quot;: null,
+            &quot;description&quot;: &quot;Torpağın laboratoriya analizi.&quot;,
+            &quot;is_active&quot;: true
+        },
+        {
+            &quot;id&quot;: 17,
+            &quot;parent_id&quot;: null,
+            &quot;type&quot;: &quot;goods&quot;,
+            &quot;name&quot;: &quot;Toxum&quot;,
+            &quot;slug&quot;: &quot;seed&quot;,
+            &quot;default_price_unit&quot;: &quot;per_kg&quot;,
+            &quot;icon&quot;: null,
+            &quot;description&quot;: &quot;Dənli və tərəvəz toxumları.&quot;,
+            &quot;is_active&quot;: true
+        },
+        {
+            &quot;id&quot;: 1,
+            &quot;parent_id&quot;: null,
+            &quot;type&quot;: &quot;rental&quot;,
+            &quot;name&quot;: &quot;Traktor&quot;,
+            &quot;slug&quot;: &quot;tractor&quot;,
+            &quot;default_price_unit&quot;: &quot;per_hour&quot;,
+            &quot;icon&quot;: null,
+            &quot;description&quot;: &quot;S&uuml;r&uuml;c&uuml; ilə və ya s&uuml;r&uuml;c&uuml;s&uuml;z traktor icarəsi.&quot;,
+            &quot;is_active&quot;: true
+        },
+        {
+            &quot;id&quot;: 9,
+            &quot;parent_id&quot;: null,
+            &quot;type&quot;: &quot;service&quot;,
+            &quot;name&quot;: &quot;&Ccedil;iləmə&quot;,
+            &quot;slug&quot;: &quot;spraying&quot;,
+            &quot;default_price_unit&quot;: &quot;per_hectare&quot;,
+            &quot;icon&quot;: null,
+            &quot;description&quot;: &quot;G&uuml;brə və ya pestisidlərlə &ccedil;iləmə.&quot;,
+            &quot;is_active&quot;: true
+        },
+        {
+            &quot;id&quot;: 4,
+            &quot;parent_id&quot;: null,
+            &quot;type&quot;: &quot;rental&quot;,
+            &quot;name&quot;: &quot;&Ccedil;iləyici qurğu&quot;,
+            &quot;slug&quot;: &quot;sprayer-rig&quot;,
+            &quot;default_price_unit&quot;: &quot;per_hectare&quot;,
+            &quot;icon&quot;: null,
+            &quot;description&quot;: &quot;Geniş zolaqlı &ccedil;iləyici qurğu.&quot;,
+            &quot;is_active&quot;: true
+        },
+        {
+            &quot;id&quot;: 16,
+            &quot;parent_id&quot;: null,
+            &quot;type&quot;: &quot;service&quot;,
+            &quot;name&quot;: &quot;İş&ccedil;i briqadası&quot;,
+            &quot;slug&quot;: &quot;labor-crew&quot;,
+            &quot;default_price_unit&quot;: &quot;per_hour&quot;,
+            &quot;icon&quot;: null,
+            &quot;description&quot;: &quot;Əl əməyi &uuml;&ccedil;&uuml;n iş&ccedil;i briqadası.&quot;,
+            &quot;is_active&quot;: true
+        },
+        {
+            &quot;id&quot;: 6,
+            &quot;parent_id&quot;: null,
+            &quot;type&quot;: &quot;service&quot;,
+            &quot;name&quot;: &quot;Şumlama&quot;,
+            &quot;slug&quot;: &quot;plowing&quot;,
+            &quot;default_price_unit&quot;: &quot;per_hectare&quot;,
+            &quot;icon&quot;: null,
+            &quot;description&quot;: &quot;Torpağın əsas şumlanması.&quot;,
             &quot;is_active&quot;: true
         }
     ]
 }</code>
  </pre>
     </span>
-<span id="execution-results-GETapi-services" hidden>
+<span id="execution-results-GETapi-categories" hidden>
     <blockquote>Received response<span
-                id="execution-response-status-GETapi-services"></span>:
+                id="execution-response-status-GETapi-categories"></span>:
     </blockquote>
-    <pre class="json"><code id="execution-response-content-GETapi-services"
+    <pre class="json"><code id="execution-response-content-GETapi-categories"
       data-empty-response-text="<Empty response>" style="max-height: 400px;"></code></pre>
 </span>
-<span id="execution-error-GETapi-services" hidden>
+<span id="execution-error-GETapi-categories" hidden>
     <blockquote>Request failed with error:</blockquote>
-    <pre><code id="execution-error-message-GETapi-services">
+    <pre><code id="execution-error-message-GETapi-categories">
 
 Tip: Check that you&#039;re properly connected to the network.
 If you&#039;re a maintainer of ths API, verify that your API is running and you&#039;ve enabled CORS.
 You can check the Dev Tools console for debugging information.</code></pre>
 </span>
-<form id="form-GETapi-services" data-method="GET"
-      data-path="api/services"
+<form id="form-GETapi-categories" data-method="GET"
+      data-path="api/categories"
       data-authed="1"
       data-hasfiles="0"
       data-isarraybody="0"
       autocomplete="off"
-      onsubmit="event.preventDefault(); executeTryOut('GETapi-services', this);">
+      onsubmit="event.preventDefault(); executeTryOut('GETapi-categories', this);">
     <h3>
         Request&nbsp;&nbsp;&nbsp;
                     <button type="button"
                     style="background-color: #8fbcd4; padding: 5px 10px; border-radius: 5px; border-width: thin;"
-                    id="btn-tryout-GETapi-services"
-                    onclick="tryItOut('GETapi-services');">Try it out ⚡
+                    id="btn-tryout-GETapi-categories"
+                    onclick="tryItOut('GETapi-categories');">Try it out ⚡
             </button>
             <button type="button"
                     style="background-color: #c97a7e; padding: 5px 10px; border-radius: 5px; border-width: thin;"
-                    id="btn-canceltryout-GETapi-services"
-                    onclick="cancelTryOut('GETapi-services');" hidden>Cancel 🛑
+                    id="btn-canceltryout-GETapi-categories"
+                    onclick="cancelTryOut('GETapi-categories');" hidden>Cancel 🛑
             </button>&nbsp;&nbsp;
             <button type="submit"
                     style="background-color: #6ac174; padding: 5px 10px; border-radius: 5px; border-width: thin;"
-                    id="btn-executetryout-GETapi-services"
+                    id="btn-executetryout-GETapi-categories"
                     data-initial-text="Send Request 💥"
                     data-loading-text="⏱ Sending..."
                     hidden>Send Request 💥
@@ -3612,7 +3758,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
             </h3>
             <p>
             <small class="badge badge-green">GET</small>
-            <b><code>api/services</code></b>
+            <b><code>api/categories</code></b>
         </p>
                 <h4 class="fancy-heading-panel"><b>Headers</b></h4>
                                 <div style="padding-left: 28px; clear: unset;">
@@ -3621,7 +3767,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
  &nbsp;
                 <input type="text" style="display: none"
-                              name="Authorization" class="auth-value"               data-endpoint="GETapi-services"
+                              name="Authorization" class="auth-value"               data-endpoint="GETapi-categories"
                value="Bearer {YOUR_AUTH_KEY}"
                data-component="header">
     <br>
@@ -3633,7 +3779,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
  &nbsp;
                 <input type="text" style="display: none"
-                              name="Content-Type"                data-endpoint="GETapi-services"
+                              name="Content-Type"                data-endpoint="GETapi-categories"
                value="application/json"
                data-component="header">
     <br>
@@ -3645,15 +3791,28 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
  &nbsp;
                 <input type="text" style="display: none"
-                              name="Accept"                data-endpoint="GETapi-services"
+                              name="Accept"                data-endpoint="GETapi-categories"
                value="application/json"
                data-component="header">
     <br>
 <p>Example: <code>application/json</code></p>
             </div>
-                        </form>
+                                <h4 class="fancy-heading-panel"><b>Body Parameters</b></h4>
+        <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>type</code></b>&nbsp;&nbsp;
+<small>string</small>&nbsp;
+<i>optional</i> &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="type"                data-endpoint="GETapi-categories"
+               value=""
+               data-component="body">
+    <br>
 
-                    <h2 id="catalog-GETapi-services--service_id-">GET api/services/{service_id}</h2>
+        </div>
+        </form>
+
+                    <h2 id="catalog-GETapi-categories--category_id-">GET api/categories/{category_id}</h2>
 
 <p>
 <small class="badge badge-darkred">requires authentication</small>
@@ -3661,13 +3820,13 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 
 
-<span id="example-requests-GETapi-services--service_id-">
+<span id="example-requests-GETapi-categories--category_id-">
 <blockquote>Example request:</blockquote>
 
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request GET \
-    --get "http://localhost:8000/api/services/1" \
+    --get "https://api.fermachi.com/api/categories/1" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json"</code></pre></div>
@@ -3675,7 +3834,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/services/1"
+    "https://api.fermachi.com/api/categories/1"
 );
 
 const headers = {
@@ -3692,7 +3851,7 @@ fetch(url, {
 
 </span>
 
-<span id="example-responses-GETapi-services--service_id-">
+<span id="example-responses-GETapi-categories--category_id-">
             <blockquote>
             <p>Example response (200):</p>
         </blockquote>
@@ -3702,60 +3861,61 @@ fetch(url, {
             </summary>
             <pre><code class="language-http">cache-control: no-cache, private
 content-type: application/json
-access-control-allow-origin: *
+access-control-allow-origin: http://localhost:3000
  </code></pre></details>         <pre>
 
 <code class="language-json" style="max-height: 300px;">{
     &quot;data&quot;: {
         &quot;id&quot;: 1,
-        &quot;name&quot;: &quot;Plowing&quot;,
-        &quot;slug&quot;: &quot;plowing&quot;,
-        &quot;description&quot;: &quot;Plowing service for smallholder farms.&quot;,
-        &quot;billing_unit&quot;: &quot;per_hectare&quot;,
-        &quot;suggested_rate&quot;: 45,
+        &quot;parent_id&quot;: null,
+        &quot;type&quot;: &quot;rental&quot;,
+        &quot;name&quot;: &quot;Traktor&quot;,
+        &quot;slug&quot;: &quot;tractor&quot;,
+        &quot;default_price_unit&quot;: &quot;per_hour&quot;,
         &quot;icon&quot;: null,
+        &quot;description&quot;: &quot;S&uuml;r&uuml;c&uuml; ilə və ya s&uuml;r&uuml;c&uuml;s&uuml;z traktor icarəsi.&quot;,
         &quot;is_active&quot;: true
     }
 }</code>
  </pre>
     </span>
-<span id="execution-results-GETapi-services--service_id-" hidden>
+<span id="execution-results-GETapi-categories--category_id-" hidden>
     <blockquote>Received response<span
-                id="execution-response-status-GETapi-services--service_id-"></span>:
+                id="execution-response-status-GETapi-categories--category_id-"></span>:
     </blockquote>
-    <pre class="json"><code id="execution-response-content-GETapi-services--service_id-"
+    <pre class="json"><code id="execution-response-content-GETapi-categories--category_id-"
       data-empty-response-text="<Empty response>" style="max-height: 400px;"></code></pre>
 </span>
-<span id="execution-error-GETapi-services--service_id-" hidden>
+<span id="execution-error-GETapi-categories--category_id-" hidden>
     <blockquote>Request failed with error:</blockquote>
-    <pre><code id="execution-error-message-GETapi-services--service_id-">
+    <pre><code id="execution-error-message-GETapi-categories--category_id-">
 
 Tip: Check that you&#039;re properly connected to the network.
 If you&#039;re a maintainer of ths API, verify that your API is running and you&#039;ve enabled CORS.
 You can check the Dev Tools console for debugging information.</code></pre>
 </span>
-<form id="form-GETapi-services--service_id-" data-method="GET"
-      data-path="api/services/{service_id}"
+<form id="form-GETapi-categories--category_id-" data-method="GET"
+      data-path="api/categories/{category_id}"
       data-authed="1"
       data-hasfiles="0"
       data-isarraybody="0"
       autocomplete="off"
-      onsubmit="event.preventDefault(); executeTryOut('GETapi-services--service_id-', this);">
+      onsubmit="event.preventDefault(); executeTryOut('GETapi-categories--category_id-', this);">
     <h3>
         Request&nbsp;&nbsp;&nbsp;
                     <button type="button"
                     style="background-color: #8fbcd4; padding: 5px 10px; border-radius: 5px; border-width: thin;"
-                    id="btn-tryout-GETapi-services--service_id-"
-                    onclick="tryItOut('GETapi-services--service_id-');">Try it out ⚡
+                    id="btn-tryout-GETapi-categories--category_id-"
+                    onclick="tryItOut('GETapi-categories--category_id-');">Try it out ⚡
             </button>
             <button type="button"
                     style="background-color: #c97a7e; padding: 5px 10px; border-radius: 5px; border-width: thin;"
-                    id="btn-canceltryout-GETapi-services--service_id-"
-                    onclick="cancelTryOut('GETapi-services--service_id-');" hidden>Cancel 🛑
+                    id="btn-canceltryout-GETapi-categories--category_id-"
+                    onclick="cancelTryOut('GETapi-categories--category_id-');" hidden>Cancel 🛑
             </button>&nbsp;&nbsp;
             <button type="submit"
                     style="background-color: #6ac174; padding: 5px 10px; border-radius: 5px; border-width: thin;"
-                    id="btn-executetryout-GETapi-services--service_id-"
+                    id="btn-executetryout-GETapi-categories--category_id-"
                     data-initial-text="Send Request 💥"
                     data-loading-text="⏱ Sending..."
                     hidden>Send Request 💥
@@ -3763,7 +3923,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
             </h3>
             <p>
             <small class="badge badge-green">GET</small>
-            <b><code>api/services/{service_id}</code></b>
+            <b><code>api/categories/{category_id}</code></b>
         </p>
                 <h4 class="fancy-heading-panel"><b>Headers</b></h4>
                                 <div style="padding-left: 28px; clear: unset;">
@@ -3772,7 +3932,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
  &nbsp;
                 <input type="text" style="display: none"
-                              name="Authorization" class="auth-value"               data-endpoint="GETapi-services--service_id-"
+                              name="Authorization" class="auth-value"               data-endpoint="GETapi-categories--category_id-"
                value="Bearer {YOUR_AUTH_KEY}"
                data-component="header">
     <br>
@@ -3784,7 +3944,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
  &nbsp;
                 <input type="text" style="display: none"
-                              name="Content-Type"                data-endpoint="GETapi-services--service_id-"
+                              name="Content-Type"                data-endpoint="GETapi-categories--category_id-"
                value="application/json"
                data-component="header">
     <br>
@@ -3796,7 +3956,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
  &nbsp;
                 <input type="text" style="display: none"
-                              name="Accept"                data-endpoint="GETapi-services--service_id-"
+                              name="Accept"                data-endpoint="GETapi-categories--category_id-"
                value="application/json"
                data-component="header">
     <br>
@@ -3804,225 +3964,18 @@ You can check the Dev Tools console for debugging information.</code></pre>
             </div>
                         <h4 class="fancy-heading-panel"><b>URL Parameters</b></h4>
                     <div style="padding-left: 28px; clear: unset;">
-                <b style="line-height: 2;"><code>service_id</code></b>&nbsp;&nbsp;
+                <b style="line-height: 2;"><code>category_id</code></b>&nbsp;&nbsp;
 <small>integer</small>&nbsp;
  &nbsp;
  &nbsp;
                 <input type="number" style="display: none"
-               step="any"               name="service_id"                data-endpoint="GETapi-services--service_id-"
+               step="any"               name="category_id"                data-endpoint="GETapi-categories--category_id-"
                value="1"
                data-component="url">
     <br>
-<p>The ID of the service. Example: <code>1</code></p>
+<p>The ID of the category. Example: <code>1</code></p>
             </div>
                     </form>
-
-                    <h2 id="catalog-GETapi-implements">GET api/implements</h2>
-
-<p>
-<small class="badge badge-darkred">requires authentication</small>
-</p>
-
-
-
-<span id="example-requests-GETapi-implements">
-<blockquote>Example request:</blockquote>
-
-
-<div class="bash-example">
-    <pre><code class="language-bash">curl --request GET \
-    --get "http://localhost:8000/api/implements" \
-    --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
-    --header "Content-Type: application/json" \
-    --header "Accept: application/json"</code></pre></div>
-
-
-<div class="javascript-example">
-    <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/implements"
-);
-
-const headers = {
-    "Authorization": "Bearer {YOUR_AUTH_KEY}",
-    "Content-Type": "application/json",
-    "Accept": "application/json",
-};
-
-
-fetch(url, {
-    method: "GET",
-    headers,
-}).then(response =&gt; response.json());</code></pre></div>
-
-</span>
-
-<span id="example-responses-GETapi-implements">
-            <blockquote>
-            <p>Example response (200):</p>
-        </blockquote>
-                <details class="annotation">
-            <summary style="cursor: pointer;">
-                <small onclick="textContent = parentElement.parentElement.open ? 'Show headers' : 'Hide headers'">Show headers</small>
-            </summary>
-            <pre><code class="language-http">cache-control: no-cache, private
-content-type: application/json
-access-control-allow-origin: *
- </code></pre></details>         <pre>
-
-<code class="language-json" style="max-height: 300px;">{
-    &quot;data&quot;: [
-        {
-            &quot;id&quot;: 5,
-            &quot;name&quot;: &quot;Boom Sprayer&quot;,
-            &quot;slug&quot;: &quot;boom-sprayer&quot;,
-            &quot;category&quot;: &quot;spraying&quot;,
-            &quot;description&quot;: &quot;Boom Sprayer attachment.&quot;,
-            &quot;icon&quot;: null
-        },
-        {
-            &quot;id&quot;: 6,
-            &quot;name&quot;: &quot;Combine Header&quot;,
-            &quot;slug&quot;: &quot;combine-header&quot;,
-            &quot;category&quot;: &quot;harvest&quot;,
-            &quot;description&quot;: &quot;Combine Header attachment.&quot;,
-            &quot;icon&quot;: null
-        },
-        {
-            &quot;id&quot;: 2,
-            &quot;name&quot;: &quot;Disc Harrow&quot;,
-            &quot;slug&quot;: &quot;disc-harrow&quot;,
-            &quot;category&quot;: &quot;tillage&quot;,
-            &quot;description&quot;: &quot;Disc Harrow attachment.&quot;,
-            &quot;icon&quot;: null
-        },
-        {
-            &quot;id&quot;: 7,
-            &quot;name&quot;: &quot;Hay Baler&quot;,
-            &quot;slug&quot;: &quot;hay-baler&quot;,
-            &quot;category&quot;: &quot;harvest&quot;,
-            &quot;description&quot;: &quot;Hay Baler attachment.&quot;,
-            &quot;icon&quot;: null
-        },
-        {
-            &quot;id&quot;: 1,
-            &quot;name&quot;: &quot;Mouldboard Plow&quot;,
-            &quot;slug&quot;: &quot;mouldboard-plow&quot;,
-            &quot;category&quot;: &quot;tillage&quot;,
-            &quot;description&quot;: &quot;Mouldboard Plow attachment.&quot;,
-            &quot;icon&quot;: null
-        },
-        {
-            &quot;id&quot;: 4,
-            &quot;name&quot;: &quot;Planter&quot;,
-            &quot;slug&quot;: &quot;planter&quot;,
-            &quot;category&quot;: &quot;seeding&quot;,
-            &quot;description&quot;: &quot;Planter attachment.&quot;,
-            &quot;icon&quot;: null
-        },
-        {
-            &quot;id&quot;: 3,
-            &quot;name&quot;: &quot;Seed Drill&quot;,
-            &quot;slug&quot;: &quot;seed-drill&quot;,
-            &quot;category&quot;: &quot;seeding&quot;,
-            &quot;description&quot;: &quot;Seed Drill attachment.&quot;,
-            &quot;icon&quot;: null
-        },
-        {
-            &quot;id&quot;: 8,
-            &quot;name&quot;: &quot;Tipping Trailer&quot;,
-            &quot;slug&quot;: &quot;tipping-trailer&quot;,
-            &quot;category&quot;: &quot;transport&quot;,
-            &quot;description&quot;: &quot;Tipping Trailer attachment.&quot;,
-            &quot;icon&quot;: null
-        }
-    ]
-}</code>
- </pre>
-    </span>
-<span id="execution-results-GETapi-implements" hidden>
-    <blockquote>Received response<span
-                id="execution-response-status-GETapi-implements"></span>:
-    </blockquote>
-    <pre class="json"><code id="execution-response-content-GETapi-implements"
-      data-empty-response-text="<Empty response>" style="max-height: 400px;"></code></pre>
-</span>
-<span id="execution-error-GETapi-implements" hidden>
-    <blockquote>Request failed with error:</blockquote>
-    <pre><code id="execution-error-message-GETapi-implements">
-
-Tip: Check that you&#039;re properly connected to the network.
-If you&#039;re a maintainer of ths API, verify that your API is running and you&#039;ve enabled CORS.
-You can check the Dev Tools console for debugging information.</code></pre>
-</span>
-<form id="form-GETapi-implements" data-method="GET"
-      data-path="api/implements"
-      data-authed="1"
-      data-hasfiles="0"
-      data-isarraybody="0"
-      autocomplete="off"
-      onsubmit="event.preventDefault(); executeTryOut('GETapi-implements', this);">
-    <h3>
-        Request&nbsp;&nbsp;&nbsp;
-                    <button type="button"
-                    style="background-color: #8fbcd4; padding: 5px 10px; border-radius: 5px; border-width: thin;"
-                    id="btn-tryout-GETapi-implements"
-                    onclick="tryItOut('GETapi-implements');">Try it out ⚡
-            </button>
-            <button type="button"
-                    style="background-color: #c97a7e; padding: 5px 10px; border-radius: 5px; border-width: thin;"
-                    id="btn-canceltryout-GETapi-implements"
-                    onclick="cancelTryOut('GETapi-implements');" hidden>Cancel 🛑
-            </button>&nbsp;&nbsp;
-            <button type="submit"
-                    style="background-color: #6ac174; padding: 5px 10px; border-radius: 5px; border-width: thin;"
-                    id="btn-executetryout-GETapi-implements"
-                    data-initial-text="Send Request 💥"
-                    data-loading-text="⏱ Sending..."
-                    hidden>Send Request 💥
-            </button>
-            </h3>
-            <p>
-            <small class="badge badge-green">GET</small>
-            <b><code>api/implements</code></b>
-        </p>
-                <h4 class="fancy-heading-panel"><b>Headers</b></h4>
-                                <div style="padding-left: 28px; clear: unset;">
-                <b style="line-height: 2;"><code>Authorization</code></b>&nbsp;&nbsp;
-&nbsp;
- &nbsp;
- &nbsp;
-                <input type="text" style="display: none"
-                              name="Authorization" class="auth-value"               data-endpoint="GETapi-implements"
-               value="Bearer {YOUR_AUTH_KEY}"
-               data-component="header">
-    <br>
-<p>Example: <code>Bearer {YOUR_AUTH_KEY}</code></p>
-            </div>
-                                <div style="padding-left: 28px; clear: unset;">
-                <b style="line-height: 2;"><code>Content-Type</code></b>&nbsp;&nbsp;
-&nbsp;
- &nbsp;
- &nbsp;
-                <input type="text" style="display: none"
-                              name="Content-Type"                data-endpoint="GETapi-implements"
-               value="application/json"
-               data-component="header">
-    <br>
-<p>Example: <code>application/json</code></p>
-            </div>
-                                <div style="padding-left: 28px; clear: unset;">
-                <b style="line-height: 2;"><code>Accept</code></b>&nbsp;&nbsp;
-&nbsp;
- &nbsp;
- &nbsp;
-                <input type="text" style="display: none"
-                              name="Accept"                data-endpoint="GETapi-implements"
-               value="application/json"
-               data-component="header">
-    <br>
-<p>Example: <code>application/json</code></p>
-            </div>
-                        </form>
 
                 <h1 id="farms">Farms</h1>
 
@@ -4042,7 +3995,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request GET \
-    --get "http://localhost:8000/api/farms" \
+    --get "https://api.fermachi.com/api/farms" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json"</code></pre></div>
@@ -4050,7 +4003,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/farms"
+    "https://api.fermachi.com/api/farms"
 );
 
 const headers = {
@@ -4077,7 +4030,7 @@ fetch(url, {
             </summary>
             <pre><code class="language-http">cache-control: no-cache, private
 content-type: application/json
-access-control-allow-origin: *
+access-control-allow-origin: http://localhost:3000
  </code></pre></details>         <pre>
 
 <code class="language-json" style="max-height: 300px;">{
@@ -4184,7 +4137,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request POST \
-    "http://localhost:8000/api/farms" \
+    "https://api.fermachi.com/api/farms" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json" \
@@ -4205,7 +4158,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/farms"
+    "https://api.fermachi.com/api/farms"
 );
 
 const headers = {
@@ -4457,7 +4410,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request GET \
-    --get "http://localhost:8000/api/farms/1" \
+    --get "https://api.fermachi.com/api/farms/1" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json"</code></pre></div>
@@ -4465,7 +4418,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/farms/1"
+    "https://api.fermachi.com/api/farms/1"
 );
 
 const headers = {
@@ -4492,7 +4445,7 @@ fetch(url, {
             </summary>
             <pre><code class="language-http">cache-control: no-cache, private
 content-type: application/json
-access-control-allow-origin: *
+access-control-allow-origin: http://localhost:3000
  </code></pre></details>         <pre>
 
 <code class="language-json" style="max-height: 300px;">{
@@ -4612,7 +4565,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request PUT \
-    "http://localhost:8000/api/farms/1" \
+    "https://api.fermachi.com/api/farms/1" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json" \
@@ -4633,7 +4586,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/farms/1"
+    "https://api.fermachi.com/api/farms/1"
 );
 
 const headers = {
@@ -4902,7 +4855,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request DELETE \
-    "http://localhost:8000/api/farms/1" \
+    "https://api.fermachi.com/api/farms/1" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json"</code></pre></div>
@@ -4910,7 +4863,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/farms/1"
+    "https://api.fermachi.com/api/farms/1"
 );
 
 const headers = {
@@ -5027,6 +4980,533 @@ You can check the Dev Tools console for debugging information.</code></pre>
             </div>
                     </form>
 
+                <h1 id="listings-discovery">Listings (discovery)</h1>
+
+    <p>Public discovery / search of available listings across every category
+(equipment rental, services, goods).</p>
+
+                                <h2 id="listings-discovery-GETapi-listings">GET api/listings</h2>
+
+<p>
+<small class="badge badge-darkred">requires authentication</small>
+</p>
+
+
+
+<span id="example-requests-GETapi-listings">
+<blockquote>Example request:</blockquote>
+
+
+<div class="bash-example">
+    <pre><code class="language-bash">curl --request GET \
+    --get "https://api.fermachi.com/api/listings" \
+    --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
+    --header "Content-Type: application/json" \
+    --header "Accept: application/json" \
+    --data "{
+    \"category_id\": 16,
+    \"q\": \"n\",
+    \"lat\": -90,
+    \"lng\": -179,
+    \"radius_km\": 1,
+    \"min_hp\": 35,
+    \"per_page\": 1
+}"
+</code></pre></div>
+
+
+<div class="javascript-example">
+    <pre><code class="language-javascript">const url = new URL(
+    "https://api.fermachi.com/api/listings"
+);
+
+const headers = {
+    "Authorization": "Bearer {YOUR_AUTH_KEY}",
+    "Content-Type": "application/json",
+    "Accept": "application/json",
+};
+
+let body = {
+    "category_id": 16,
+    "q": "n",
+    "lat": -90,
+    "lng": -179,
+    "radius_km": 1,
+    "min_hp": 35,
+    "per_page": 1
+};
+
+fetch(url, {
+    method: "GET",
+    headers,
+    body: JSON.stringify(body),
+}).then(response =&gt; response.json());</code></pre></div>
+
+</span>
+
+<span id="example-responses-GETapi-listings">
+            <blockquote>
+            <p>Example response (200):</p>
+        </blockquote>
+                <details class="annotation">
+            <summary style="cursor: pointer;">
+                <small onclick="textContent = parentElement.parentElement.open ? 'Show headers' : 'Hide headers'">Show headers</small>
+            </summary>
+            <pre><code class="language-http">cache-control: no-cache, private
+content-type: application/json
+access-control-allow-origin: http://localhost:3000
+ </code></pre></details>         <pre>
+
+<code class="language-json" style="max-height: 300px;">{
+    &quot;data&quot;: [],
+    &quot;links&quot;: {
+        &quot;first&quot;: &quot;https://api.fermachi.com/api/listings?page=1&quot;,
+        &quot;last&quot;: &quot;https://api.fermachi.com/api/listings?page=1&quot;,
+        &quot;prev&quot;: null,
+        &quot;next&quot;: null
+    },
+    &quot;meta&quot;: {
+        &quot;current_page&quot;: 1,
+        &quot;from&quot;: null,
+        &quot;last_page&quot;: 1,
+        &quot;links&quot;: [
+            {
+                &quot;url&quot;: null,
+                &quot;label&quot;: &quot;&amp;laquo; Previous&quot;,
+                &quot;active&quot;: false
+            },
+            {
+                &quot;url&quot;: &quot;https://api.fermachi.com/api/listings?page=1&quot;,
+                &quot;label&quot;: &quot;1&quot;,
+                &quot;active&quot;: true
+            },
+            {
+                &quot;url&quot;: null,
+                &quot;label&quot;: &quot;Next &amp;raquo;&quot;,
+                &quot;active&quot;: false
+            }
+        ],
+        &quot;path&quot;: &quot;https://api.fermachi.com/api/listings&quot;,
+        &quot;per_page&quot;: 1,
+        &quot;to&quot;: null,
+        &quot;total&quot;: 0
+    }
+}</code>
+ </pre>
+    </span>
+<span id="execution-results-GETapi-listings" hidden>
+    <blockquote>Received response<span
+                id="execution-response-status-GETapi-listings"></span>:
+    </blockquote>
+    <pre class="json"><code id="execution-response-content-GETapi-listings"
+      data-empty-response-text="<Empty response>" style="max-height: 400px;"></code></pre>
+</span>
+<span id="execution-error-GETapi-listings" hidden>
+    <blockquote>Request failed with error:</blockquote>
+    <pre><code id="execution-error-message-GETapi-listings">
+
+Tip: Check that you&#039;re properly connected to the network.
+If you&#039;re a maintainer of ths API, verify that your API is running and you&#039;ve enabled CORS.
+You can check the Dev Tools console for debugging information.</code></pre>
+</span>
+<form id="form-GETapi-listings" data-method="GET"
+      data-path="api/listings"
+      data-authed="1"
+      data-hasfiles="0"
+      data-isarraybody="0"
+      autocomplete="off"
+      onsubmit="event.preventDefault(); executeTryOut('GETapi-listings', this);">
+    <h3>
+        Request&nbsp;&nbsp;&nbsp;
+                    <button type="button"
+                    style="background-color: #8fbcd4; padding: 5px 10px; border-radius: 5px; border-width: thin;"
+                    id="btn-tryout-GETapi-listings"
+                    onclick="tryItOut('GETapi-listings');">Try it out ⚡
+            </button>
+            <button type="button"
+                    style="background-color: #c97a7e; padding: 5px 10px; border-radius: 5px; border-width: thin;"
+                    id="btn-canceltryout-GETapi-listings"
+                    onclick="cancelTryOut('GETapi-listings');" hidden>Cancel 🛑
+            </button>&nbsp;&nbsp;
+            <button type="submit"
+                    style="background-color: #6ac174; padding: 5px 10px; border-radius: 5px; border-width: thin;"
+                    id="btn-executetryout-GETapi-listings"
+                    data-initial-text="Send Request 💥"
+                    data-loading-text="⏱ Sending..."
+                    hidden>Send Request 💥
+            </button>
+            </h3>
+            <p>
+            <small class="badge badge-green">GET</small>
+            <b><code>api/listings</code></b>
+        </p>
+                <h4 class="fancy-heading-panel"><b>Headers</b></h4>
+                                <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>Authorization</code></b>&nbsp;&nbsp;
+&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="Authorization" class="auth-value"               data-endpoint="GETapi-listings"
+               value="Bearer {YOUR_AUTH_KEY}"
+               data-component="header">
+    <br>
+<p>Example: <code>Bearer {YOUR_AUTH_KEY}</code></p>
+            </div>
+                                <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>Content-Type</code></b>&nbsp;&nbsp;
+&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="Content-Type"                data-endpoint="GETapi-listings"
+               value="application/json"
+               data-component="header">
+    <br>
+<p>Example: <code>application/json</code></p>
+            </div>
+                                <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>Accept</code></b>&nbsp;&nbsp;
+&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="Accept"                data-endpoint="GETapi-listings"
+               value="application/json"
+               data-component="header">
+    <br>
+<p>Example: <code>application/json</code></p>
+            </div>
+                                <h4 class="fancy-heading-panel"><b>Body Parameters</b></h4>
+        <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>type</code></b>&nbsp;&nbsp;
+<small>string</small>&nbsp;
+<i>optional</i> &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="type"                data-endpoint="GETapi-listings"
+               value=""
+               data-component="body">
+    <br>
+
+        </div>
+                <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>category_id</code></b>&nbsp;&nbsp;
+<small>integer</small>&nbsp;
+<i>optional</i> &nbsp;
+ &nbsp;
+                <input type="number" style="display: none"
+               step="any"               name="category_id"                data-endpoint="GETapi-listings"
+               value="16"
+               data-component="body">
+    <br>
+<p>The <code>id</code> of an existing record in the categories table. Example: <code>16</code></p>
+        </div>
+                <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>q</code></b>&nbsp;&nbsp;
+<small>string</small>&nbsp;
+<i>optional</i> &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="q"                data-endpoint="GETapi-listings"
+               value="n"
+               data-component="body">
+    <br>
+<p>Must not be greater than 120 characters. Example: <code>n</code></p>
+        </div>
+                <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>lat</code></b>&nbsp;&nbsp;
+<small>number</small>&nbsp;
+<i>optional</i> &nbsp;
+ &nbsp;
+                <input type="number" style="display: none"
+               step="any"               name="lat"                data-endpoint="GETapi-listings"
+               value="-90"
+               data-component="body">
+    <br>
+<p>This field is required when <code>lng</code> is present. Must be between -90 and 90. Example: <code>-90</code></p>
+        </div>
+                <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>lng</code></b>&nbsp;&nbsp;
+<small>number</small>&nbsp;
+<i>optional</i> &nbsp;
+ &nbsp;
+                <input type="number" style="display: none"
+               step="any"               name="lng"                data-endpoint="GETapi-listings"
+               value="-179"
+               data-component="body">
+    <br>
+<p>This field is required when <code>lat</code> is present. Must be between -180 and 180. Example: <code>-179</code></p>
+        </div>
+                <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>radius_km</code></b>&nbsp;&nbsp;
+<small>number</small>&nbsp;
+<i>optional</i> &nbsp;
+ &nbsp;
+                <input type="number" style="display: none"
+               step="any"               name="radius_km"                data-endpoint="GETapi-listings"
+               value="1"
+               data-component="body">
+    <br>
+<p>Must be between 1 and 500. Example: <code>1</code></p>
+        </div>
+                <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>min_hp</code></b>&nbsp;&nbsp;
+<small>integer</small>&nbsp;
+<i>optional</i> &nbsp;
+ &nbsp;
+                <input type="number" style="display: none"
+               step="any"               name="min_hp"                data-endpoint="GETapi-listings"
+               value="35"
+               data-component="body">
+    <br>
+<p>Must be at least 1. Example: <code>35</code></p>
+        </div>
+                <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>per_page</code></b>&nbsp;&nbsp;
+<small>integer</small>&nbsp;
+<i>optional</i> &nbsp;
+ &nbsp;
+                <input type="number" style="display: none"
+               step="any"               name="per_page"                data-endpoint="GETapi-listings"
+               value="1"
+               data-component="body">
+    <br>
+<p>Must be between 1 and 100. Example: <code>1</code></p>
+        </div>
+        </form>
+
+                    <h2 id="listings-discovery-GETapi-listings--listing_id-">GET api/listings/{listing_id}</h2>
+
+<p>
+<small class="badge badge-darkred">requires authentication</small>
+</p>
+
+
+
+<span id="example-requests-GETapi-listings--listing_id-">
+<blockquote>Example request:</blockquote>
+
+
+<div class="bash-example">
+    <pre><code class="language-bash">curl --request GET \
+    --get "https://api.fermachi.com/api/listings/1" \
+    --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
+    --header "Content-Type: application/json" \
+    --header "Accept: application/json"</code></pre></div>
+
+
+<div class="javascript-example">
+    <pre><code class="language-javascript">const url = new URL(
+    "https://api.fermachi.com/api/listings/1"
+);
+
+const headers = {
+    "Authorization": "Bearer {YOUR_AUTH_KEY}",
+    "Content-Type": "application/json",
+    "Accept": "application/json",
+};
+
+
+fetch(url, {
+    method: "GET",
+    headers,
+}).then(response =&gt; response.json());</code></pre></div>
+
+</span>
+
+<span id="example-responses-GETapi-listings--listing_id-">
+            <blockquote>
+            <p>Example response (200):</p>
+        </blockquote>
+                <details class="annotation">
+            <summary style="cursor: pointer;">
+                <small onclick="textContent = parentElement.parentElement.open ? 'Show headers' : 'Hide headers'">Show headers</small>
+            </summary>
+            <pre><code class="language-http">cache-control: no-cache, private
+content-type: application/json
+access-control-allow-origin: http://localhost:3000
+ </code></pre></details>         <pre>
+
+<code class="language-json" style="max-height: 300px;">{
+    &quot;data&quot;: {
+        &quot;id&quot;: 1,
+        &quot;type&quot;: &quot;rental&quot;,
+        &quot;category_id&quot;: 1,
+        &quot;category&quot;: {
+            &quot;id&quot;: 1,
+            &quot;parent_id&quot;: null,
+            &quot;type&quot;: &quot;rental&quot;,
+            &quot;name&quot;: &quot;Traktor&quot;,
+            &quot;slug&quot;: &quot;tractor&quot;,
+            &quot;default_price_unit&quot;: &quot;per_hour&quot;,
+            &quot;icon&quot;: null,
+            &quot;description&quot;: &quot;S&uuml;r&uuml;c&uuml; ilə və ya s&uuml;r&uuml;c&uuml;s&uuml;z traktor icarəsi.&quot;,
+            &quot;is_active&quot;: true
+        },
+        &quot;title&quot;: &quot;Mavi Nəhəng &mdash; MTZ Belarus 1221.3&quot;,
+        &quot;description&quot;: &quot;Gəncə b&ouml;lgəsində fəaliyyət g&ouml;stərən, tam komplektli traktor.&quot;,
+        &quot;status&quot;: &quot;available&quot;,
+        &quot;price&quot;: 80,
+        &quot;price_unit&quot;: &quot;per_hour&quot;,
+        &quot;currency&quot;: &quot;AZN&quot;,
+        &quot;unit&quot;: null,
+        &quot;quantity_available&quot;: null,
+        &quot;location&quot;: {
+            &quot;lat&quot;: 40.6828,
+            &quot;lng&quot;: 46.3606,
+            &quot;service_radius_km&quot;: 100
+        },
+        &quot;distance_km&quot;: null,
+        &quot;attributes&quot;: {
+            &quot;make&quot;: &quot;MTZ Belarus&quot;,
+            &quot;year&quot;: 2019,
+            &quot;model&quot;: &quot;1221.3&quot;,
+            &quot;horsepower&quot;: 130,
+            &quot;registration_number&quot;: &quot;90-AB-123&quot;
+        },
+        &quot;rating_avg&quot;: 0,
+        &quot;rating_count&quot;: 0,
+        &quot;photo_url&quot;: null,
+        &quot;provider&quot;: {
+            &quot;id&quot;: 3,
+            &quot;name&quot;: &quot;Rəşad Əliyev&quot;,
+            &quot;email&quot;: &quot;owner@fermachi.test&quot;,
+            &quot;phone&quot;: &quot;+994503841539&quot;,
+            &quot;avatar_url&quot;: null,
+            &quot;roles&quot;: [
+                &quot;member&quot;
+            ],
+            &quot;country&quot;: &quot;AZ&quot;,
+            &quot;region&quot;: &quot;Gəncə&quot;,
+            &quot;home_lat&quot;: &quot;40.6828000&quot;,
+            &quot;home_lng&quot;: &quot;46.3606000&quot;,
+            &quot;rating_avg&quot;: 0,
+            &quot;rating_count&quot;: 0,
+            &quot;is_active&quot;: true,
+            &quot;created_at&quot;: &quot;2026-06-07T03:55:50+00:00&quot;
+        },
+        &quot;operator&quot;: {
+            &quot;id&quot;: 2,
+            &quot;name&quot;: &quot;Tural Həsənov&quot;,
+            &quot;email&quot;: &quot;operator@fermachi.test&quot;,
+            &quot;phone&quot;: &quot;+994502971297&quot;,
+            &quot;avatar_url&quot;: null,
+            &quot;roles&quot;: [
+                &quot;member&quot;,
+                &quot;operator&quot;
+            ],
+            &quot;country&quot;: &quot;AZ&quot;,
+            &quot;region&quot;: &quot;Gəncə&quot;,
+            &quot;home_lat&quot;: &quot;40.6828000&quot;,
+            &quot;home_lng&quot;: &quot;46.3606000&quot;,
+            &quot;rating_avg&quot;: 0,
+            &quot;rating_count&quot;: 0,
+            &quot;is_active&quot;: true,
+            &quot;created_at&quot;: &quot;2026-06-07T03:55:50+00:00&quot;
+        }
+    }
+}</code>
+ </pre>
+    </span>
+<span id="execution-results-GETapi-listings--listing_id-" hidden>
+    <blockquote>Received response<span
+                id="execution-response-status-GETapi-listings--listing_id-"></span>:
+    </blockquote>
+    <pre class="json"><code id="execution-response-content-GETapi-listings--listing_id-"
+      data-empty-response-text="<Empty response>" style="max-height: 400px;"></code></pre>
+</span>
+<span id="execution-error-GETapi-listings--listing_id-" hidden>
+    <blockquote>Request failed with error:</blockquote>
+    <pre><code id="execution-error-message-GETapi-listings--listing_id-">
+
+Tip: Check that you&#039;re properly connected to the network.
+If you&#039;re a maintainer of ths API, verify that your API is running and you&#039;ve enabled CORS.
+You can check the Dev Tools console for debugging information.</code></pre>
+</span>
+<form id="form-GETapi-listings--listing_id-" data-method="GET"
+      data-path="api/listings/{listing_id}"
+      data-authed="1"
+      data-hasfiles="0"
+      data-isarraybody="0"
+      autocomplete="off"
+      onsubmit="event.preventDefault(); executeTryOut('GETapi-listings--listing_id-', this);">
+    <h3>
+        Request&nbsp;&nbsp;&nbsp;
+                    <button type="button"
+                    style="background-color: #8fbcd4; padding: 5px 10px; border-radius: 5px; border-width: thin;"
+                    id="btn-tryout-GETapi-listings--listing_id-"
+                    onclick="tryItOut('GETapi-listings--listing_id-');">Try it out ⚡
+            </button>
+            <button type="button"
+                    style="background-color: #c97a7e; padding: 5px 10px; border-radius: 5px; border-width: thin;"
+                    id="btn-canceltryout-GETapi-listings--listing_id-"
+                    onclick="cancelTryOut('GETapi-listings--listing_id-');" hidden>Cancel 🛑
+            </button>&nbsp;&nbsp;
+            <button type="submit"
+                    style="background-color: #6ac174; padding: 5px 10px; border-radius: 5px; border-width: thin;"
+                    id="btn-executetryout-GETapi-listings--listing_id-"
+                    data-initial-text="Send Request 💥"
+                    data-loading-text="⏱ Sending..."
+                    hidden>Send Request 💥
+            </button>
+            </h3>
+            <p>
+            <small class="badge badge-green">GET</small>
+            <b><code>api/listings/{listing_id}</code></b>
+        </p>
+                <h4 class="fancy-heading-panel"><b>Headers</b></h4>
+                                <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>Authorization</code></b>&nbsp;&nbsp;
+&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="Authorization" class="auth-value"               data-endpoint="GETapi-listings--listing_id-"
+               value="Bearer {YOUR_AUTH_KEY}"
+               data-component="header">
+    <br>
+<p>Example: <code>Bearer {YOUR_AUTH_KEY}</code></p>
+            </div>
+                                <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>Content-Type</code></b>&nbsp;&nbsp;
+&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="Content-Type"                data-endpoint="GETapi-listings--listing_id-"
+               value="application/json"
+               data-component="header">
+    <br>
+<p>Example: <code>application/json</code></p>
+            </div>
+                                <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>Accept</code></b>&nbsp;&nbsp;
+&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="Accept"                data-endpoint="GETapi-listings--listing_id-"
+               value="application/json"
+               data-component="header">
+    <br>
+<p>Example: <code>application/json</code></p>
+            </div>
+                        <h4 class="fancy-heading-panel"><b>URL Parameters</b></h4>
+                    <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>listing_id</code></b>&nbsp;&nbsp;
+<small>integer</small>&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="number" style="display: none"
+               step="any"               name="listing_id"                data-endpoint="GETapi-listings--listing_id-"
+               value="1"
+               data-component="url">
+    <br>
+<p>The ID of the listing. Example: <code>1</code></p>
+            </div>
+                    </form>
+
                 <h1 id="messaging">Messaging</h1>
 
     
@@ -5045,7 +5525,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request GET \
-    --get "http://localhost:8000/api/conversations" \
+    --get "https://api.fermachi.com/api/conversations" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json"</code></pre></div>
@@ -5053,7 +5533,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/conversations"
+    "https://api.fermachi.com/api/conversations"
 );
 
 const headers = {
@@ -5080,7 +5560,7 @@ fetch(url, {
             </summary>
             <pre><code class="language-http">cache-control: no-cache, private
 content-type: application/json
-access-control-allow-origin: *
+access-control-allow-origin: http://localhost:3000
  </code></pre></details>         <pre>
 
 <code class="language-json" style="max-height: 300px;">{
@@ -5187,7 +5667,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request GET \
-    --get "http://localhost:8000/api/conversations/16" \
+    --get "https://api.fermachi.com/api/conversations/16" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json"</code></pre></div>
@@ -5195,7 +5675,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/conversations/16"
+    "https://api.fermachi.com/api/conversations/16"
 );
 
 const headers = {
@@ -5222,7 +5702,7 @@ fetch(url, {
             </summary>
             <pre><code class="language-http">cache-control: no-cache, private
 content-type: application/json
-access-control-allow-origin: *
+access-control-allow-origin: http://localhost:3000
  </code></pre></details>         <pre>
 
 <code class="language-json" style="max-height: 300px;">{
@@ -5342,7 +5822,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request GET \
-    --get "http://localhost:8000/api/conversations/16/messages" \
+    --get "https://api.fermachi.com/api/conversations/16/messages" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json"</code></pre></div>
@@ -5350,7 +5830,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/conversations/16/messages"
+    "https://api.fermachi.com/api/conversations/16/messages"
 );
 
 const headers = {
@@ -5377,7 +5857,7 @@ fetch(url, {
             </summary>
             <pre><code class="language-http">cache-control: no-cache, private
 content-type: application/json
-access-control-allow-origin: *
+access-control-allow-origin: http://localhost:3000
  </code></pre></details>         <pre>
 
 <code class="language-json" style="max-height: 300px;">{
@@ -5497,7 +5977,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request POST \
-    "http://localhost:8000/api/conversations/16/messages" \
+    "https://api.fermachi.com/api/conversations/16/messages" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json" \
@@ -5510,7 +5990,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/conversations/16/messages"
+    "https://api.fermachi.com/api/conversations/16/messages"
 );
 
 const headers = {
@@ -5671,7 +6151,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request PATCH \
-    "http://localhost:8000/api/conversations/16/read" \
+    "https://api.fermachi.com/api/conversations/16/read" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json"</code></pre></div>
@@ -5679,7 +6159,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/conversations/16/read"
+    "https://api.fermachi.com/api/conversations/16/read"
 );
 
 const headers = {
@@ -5814,7 +6294,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request GET \
-    --get "http://localhost:8000/api/notifications" \
+    --get "https://api.fermachi.com/api/notifications" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json"</code></pre></div>
@@ -5822,7 +6302,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/notifications"
+    "https://api.fermachi.com/api/notifications"
 );
 
 const headers = {
@@ -5849,7 +6329,7 @@ fetch(url, {
             </summary>
             <pre><code class="language-http">cache-control: no-cache, private
 content-type: application/json
-access-control-allow-origin: *
+access-control-allow-origin: http://localhost:3000
  </code></pre></details>         <pre>
 
 <code class="language-json" style="max-height: 300px;">{
@@ -5956,7 +6436,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request PATCH \
-    "http://localhost:8000/api/notifications/architecto/read" \
+    "https://api.fermachi.com/api/notifications/architecto/read" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json"</code></pre></div>
@@ -5964,7 +6444,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/notifications/architecto/read"
+    "https://api.fermachi.com/api/notifications/architecto/read"
 );
 
 const headers = {
@@ -6095,7 +6575,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request PATCH \
-    "http://localhost:8000/api/notifications/read-all" \
+    "https://api.fermachi.com/api/notifications/read-all" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json"</code></pre></div>
@@ -6103,7 +6583,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/notifications/read-all"
+    "https://api.fermachi.com/api/notifications/read-all"
 );
 
 const headers = {
@@ -6221,7 +6701,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request POST \
-    "http://localhost:8000/api/device-tokens" \
+    "https://api.fermachi.com/api/device-tokens" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json" \
@@ -6235,7 +6715,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/device-tokens"
+    "https://api.fermachi.com/api/device-tokens"
 );
 
 const headers = {
@@ -6398,7 +6878,7 @@ Must be one of:
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request DELETE \
-    "http://localhost:8000/api/device-tokens/architecto" \
+    "https://api.fermachi.com/api/device-tokens/architecto" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json"</code></pre></div>
@@ -6406,7 +6886,7 @@ Must be one of:
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/device-tokens/architecto"
+    "https://api.fermachi.com/api/device-tokens/architecto"
 );
 
 const headers = {
@@ -6523,1233 +7003,6 @@ You can check the Dev Tools console for debugging information.</code></pre>
             </div>
                     </form>
 
-                <h1 id="owner-tractors">Owner: Tractors</h1>
-
-    <p>CRUD for tractors owned by the authenticated user.</p>
-
-                                <h2 id="owner-tractors-GETapi-owner-tractors">GET api/owner/tractors</h2>
-
-<p>
-<small class="badge badge-darkred">requires authentication</small>
-</p>
-
-
-
-<span id="example-requests-GETapi-owner-tractors">
-<blockquote>Example request:</blockquote>
-
-
-<div class="bash-example">
-    <pre><code class="language-bash">curl --request GET \
-    --get "http://localhost:8000/api/owner/tractors" \
-    --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
-    --header "Content-Type: application/json" \
-    --header "Accept: application/json"</code></pre></div>
-
-
-<div class="javascript-example">
-    <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/owner/tractors"
-);
-
-const headers = {
-    "Authorization": "Bearer {YOUR_AUTH_KEY}",
-    "Content-Type": "application/json",
-    "Accept": "application/json",
-};
-
-
-fetch(url, {
-    method: "GET",
-    headers,
-}).then(response =&gt; response.json());</code></pre></div>
-
-</span>
-
-<span id="example-responses-GETapi-owner-tractors">
-            <blockquote>
-            <p>Example response (401):</p>
-        </blockquote>
-                <details class="annotation">
-            <summary style="cursor: pointer;">
-                <small onclick="textContent = parentElement.parentElement.open ? 'Show headers' : 'Hide headers'">Show headers</small>
-            </summary>
-            <pre><code class="language-http">cache-control: no-cache, private
-content-type: application/json
-access-control-allow-origin: *
- </code></pre></details>         <pre>
-
-<code class="language-json" style="max-height: 300px;">{
-    &quot;message&quot;: &quot;Unauthenticated.&quot;
-}</code>
- </pre>
-    </span>
-<span id="execution-results-GETapi-owner-tractors" hidden>
-    <blockquote>Received response<span
-                id="execution-response-status-GETapi-owner-tractors"></span>:
-    </blockquote>
-    <pre class="json"><code id="execution-response-content-GETapi-owner-tractors"
-      data-empty-response-text="<Empty response>" style="max-height: 400px;"></code></pre>
-</span>
-<span id="execution-error-GETapi-owner-tractors" hidden>
-    <blockquote>Request failed with error:</blockquote>
-    <pre><code id="execution-error-message-GETapi-owner-tractors">
-
-Tip: Check that you&#039;re properly connected to the network.
-If you&#039;re a maintainer of ths API, verify that your API is running and you&#039;ve enabled CORS.
-You can check the Dev Tools console for debugging information.</code></pre>
-</span>
-<form id="form-GETapi-owner-tractors" data-method="GET"
-      data-path="api/owner/tractors"
-      data-authed="1"
-      data-hasfiles="0"
-      data-isarraybody="0"
-      autocomplete="off"
-      onsubmit="event.preventDefault(); executeTryOut('GETapi-owner-tractors', this);">
-    <h3>
-        Request&nbsp;&nbsp;&nbsp;
-                    <button type="button"
-                    style="background-color: #8fbcd4; padding: 5px 10px; border-radius: 5px; border-width: thin;"
-                    id="btn-tryout-GETapi-owner-tractors"
-                    onclick="tryItOut('GETapi-owner-tractors');">Try it out ⚡
-            </button>
-            <button type="button"
-                    style="background-color: #c97a7e; padding: 5px 10px; border-radius: 5px; border-width: thin;"
-                    id="btn-canceltryout-GETapi-owner-tractors"
-                    onclick="cancelTryOut('GETapi-owner-tractors');" hidden>Cancel 🛑
-            </button>&nbsp;&nbsp;
-            <button type="submit"
-                    style="background-color: #6ac174; padding: 5px 10px; border-radius: 5px; border-width: thin;"
-                    id="btn-executetryout-GETapi-owner-tractors"
-                    data-initial-text="Send Request 💥"
-                    data-loading-text="⏱ Sending..."
-                    hidden>Send Request 💥
-            </button>
-            </h3>
-            <p>
-            <small class="badge badge-green">GET</small>
-            <b><code>api/owner/tractors</code></b>
-        </p>
-                <h4 class="fancy-heading-panel"><b>Headers</b></h4>
-                                <div style="padding-left: 28px; clear: unset;">
-                <b style="line-height: 2;"><code>Authorization</code></b>&nbsp;&nbsp;
-&nbsp;
- &nbsp;
- &nbsp;
-                <input type="text" style="display: none"
-                              name="Authorization" class="auth-value"               data-endpoint="GETapi-owner-tractors"
-               value="Bearer {YOUR_AUTH_KEY}"
-               data-component="header">
-    <br>
-<p>Example: <code>Bearer {YOUR_AUTH_KEY}</code></p>
-            </div>
-                                <div style="padding-left: 28px; clear: unset;">
-                <b style="line-height: 2;"><code>Content-Type</code></b>&nbsp;&nbsp;
-&nbsp;
- &nbsp;
- &nbsp;
-                <input type="text" style="display: none"
-                              name="Content-Type"                data-endpoint="GETapi-owner-tractors"
-               value="application/json"
-               data-component="header">
-    <br>
-<p>Example: <code>application/json</code></p>
-            </div>
-                                <div style="padding-left: 28px; clear: unset;">
-                <b style="line-height: 2;"><code>Accept</code></b>&nbsp;&nbsp;
-&nbsp;
- &nbsp;
- &nbsp;
-                <input type="text" style="display: none"
-                              name="Accept"                data-endpoint="GETapi-owner-tractors"
-               value="application/json"
-               data-component="header">
-    <br>
-<p>Example: <code>application/json</code></p>
-            </div>
-                        </form>
-
-                    <h2 id="owner-tractors-POSTapi-owner-tractors">POST api/owner/tractors</h2>
-
-<p>
-<small class="badge badge-darkred">requires authentication</small>
-</p>
-
-
-
-<span id="example-requests-POSTapi-owner-tractors">
-<blockquote>Example request:</blockquote>
-
-
-<div class="bash-example">
-    <pre><code class="language-bash">curl --request POST \
-    "http://localhost:8000/api/owner/tractors" \
-    --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
-    --header "Content-Type: application/json" \
-    --header "Accept: application/json" \
-    --data "{
-    \"name\": \"b\",
-    \"make\": \"n\",
-    \"model\": \"g\",
-    \"year\": 1951,
-    \"horsepower\": 10,
-    \"registration_number\": \"i\",
-    \"status\": \"inactive\",
-    \"hourly_rate\": 76,
-    \"daily_rate\": 60,
-    \"per_hectare_rate\": 42,
-    \"current_lat\": -89,
-    \"current_lng\": -179,
-    \"service_radius_km\": 2,
-    \"operator_id\": 16,
-    \"description\": \"Eius et animi quos velit et.\",
-    \"implements\": [
-        16
-    ],
-    \"services\": [
-        16
-    ]
-}"
-</code></pre></div>
-
-
-<div class="javascript-example">
-    <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/owner/tractors"
-);
-
-const headers = {
-    "Authorization": "Bearer {YOUR_AUTH_KEY}",
-    "Content-Type": "application/json",
-    "Accept": "application/json",
-};
-
-let body = {
-    "name": "b",
-    "make": "n",
-    "model": "g",
-    "year": 1951,
-    "horsepower": 10,
-    "registration_number": "i",
-    "status": "inactive",
-    "hourly_rate": 76,
-    "daily_rate": 60,
-    "per_hectare_rate": 42,
-    "current_lat": -89,
-    "current_lng": -179,
-    "service_radius_km": 2,
-    "operator_id": 16,
-    "description": "Eius et animi quos velit et.",
-    "implements": [
-        16
-    ],
-    "services": [
-        16
-    ]
-};
-
-fetch(url, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(body),
-}).then(response =&gt; response.json());</code></pre></div>
-
-</span>
-
-<span id="example-responses-POSTapi-owner-tractors">
-</span>
-<span id="execution-results-POSTapi-owner-tractors" hidden>
-    <blockquote>Received response<span
-                id="execution-response-status-POSTapi-owner-tractors"></span>:
-    </blockquote>
-    <pre class="json"><code id="execution-response-content-POSTapi-owner-tractors"
-      data-empty-response-text="<Empty response>" style="max-height: 400px;"></code></pre>
-</span>
-<span id="execution-error-POSTapi-owner-tractors" hidden>
-    <blockquote>Request failed with error:</blockquote>
-    <pre><code id="execution-error-message-POSTapi-owner-tractors">
-
-Tip: Check that you&#039;re properly connected to the network.
-If you&#039;re a maintainer of ths API, verify that your API is running and you&#039;ve enabled CORS.
-You can check the Dev Tools console for debugging information.</code></pre>
-</span>
-<form id="form-POSTapi-owner-tractors" data-method="POST"
-      data-path="api/owner/tractors"
-      data-authed="1"
-      data-hasfiles="0"
-      data-isarraybody="0"
-      autocomplete="off"
-      onsubmit="event.preventDefault(); executeTryOut('POSTapi-owner-tractors', this);">
-    <h3>
-        Request&nbsp;&nbsp;&nbsp;
-                    <button type="button"
-                    style="background-color: #8fbcd4; padding: 5px 10px; border-radius: 5px; border-width: thin;"
-                    id="btn-tryout-POSTapi-owner-tractors"
-                    onclick="tryItOut('POSTapi-owner-tractors');">Try it out ⚡
-            </button>
-            <button type="button"
-                    style="background-color: #c97a7e; padding: 5px 10px; border-radius: 5px; border-width: thin;"
-                    id="btn-canceltryout-POSTapi-owner-tractors"
-                    onclick="cancelTryOut('POSTapi-owner-tractors');" hidden>Cancel 🛑
-            </button>&nbsp;&nbsp;
-            <button type="submit"
-                    style="background-color: #6ac174; padding: 5px 10px; border-radius: 5px; border-width: thin;"
-                    id="btn-executetryout-POSTapi-owner-tractors"
-                    data-initial-text="Send Request 💥"
-                    data-loading-text="⏱ Sending..."
-                    hidden>Send Request 💥
-            </button>
-            </h3>
-            <p>
-            <small class="badge badge-black">POST</small>
-            <b><code>api/owner/tractors</code></b>
-        </p>
-                <h4 class="fancy-heading-panel"><b>Headers</b></h4>
-                                <div style="padding-left: 28px; clear: unset;">
-                <b style="line-height: 2;"><code>Authorization</code></b>&nbsp;&nbsp;
-&nbsp;
- &nbsp;
- &nbsp;
-                <input type="text" style="display: none"
-                              name="Authorization" class="auth-value"               data-endpoint="POSTapi-owner-tractors"
-               value="Bearer {YOUR_AUTH_KEY}"
-               data-component="header">
-    <br>
-<p>Example: <code>Bearer {YOUR_AUTH_KEY}</code></p>
-            </div>
-                                <div style="padding-left: 28px; clear: unset;">
-                <b style="line-height: 2;"><code>Content-Type</code></b>&nbsp;&nbsp;
-&nbsp;
- &nbsp;
- &nbsp;
-                <input type="text" style="display: none"
-                              name="Content-Type"                data-endpoint="POSTapi-owner-tractors"
-               value="application/json"
-               data-component="header">
-    <br>
-<p>Example: <code>application/json</code></p>
-            </div>
-                                <div style="padding-left: 28px; clear: unset;">
-                <b style="line-height: 2;"><code>Accept</code></b>&nbsp;&nbsp;
-&nbsp;
- &nbsp;
- &nbsp;
-                <input type="text" style="display: none"
-                              name="Accept"                data-endpoint="POSTapi-owner-tractors"
-               value="application/json"
-               data-component="header">
-    <br>
-<p>Example: <code>application/json</code></p>
-            </div>
-                                <h4 class="fancy-heading-panel"><b>Body Parameters</b></h4>
-        <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>name</code></b>&nbsp;&nbsp;
-<small>string</small>&nbsp;
-<i>optional</i> &nbsp;
- &nbsp;
-                <input type="text" style="display: none"
-                              name="name"                data-endpoint="POSTapi-owner-tractors"
-               value="b"
-               data-component="body">
-    <br>
-<p>Must not be greater than 80 characters. Example: <code>b</code></p>
-        </div>
-                <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>make</code></b>&nbsp;&nbsp;
-<small>string</small>&nbsp;
- &nbsp;
- &nbsp;
-                <input type="text" style="display: none"
-                              name="make"                data-endpoint="POSTapi-owner-tractors"
-               value="n"
-               data-component="body">
-    <br>
-<p>Must not be greater than 80 characters. Example: <code>n</code></p>
-        </div>
-                <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>model</code></b>&nbsp;&nbsp;
-<small>string</small>&nbsp;
- &nbsp;
- &nbsp;
-                <input type="text" style="display: none"
-                              name="model"                data-endpoint="POSTapi-owner-tractors"
-               value="g"
-               data-component="body">
-    <br>
-<p>Must not be greater than 80 characters. Example: <code>g</code></p>
-        </div>
-                <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>year</code></b>&nbsp;&nbsp;
-<small>integer</small>&nbsp;
-<i>optional</i> &nbsp;
- &nbsp;
-                <input type="number" style="display: none"
-               step="any"               name="year"                data-endpoint="POSTapi-owner-tractors"
-               value="1951"
-               data-component="body">
-    <br>
-<p>Must be between 1950 and 2100. Example: <code>1951</code></p>
-        </div>
-                <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>horsepower</code></b>&nbsp;&nbsp;
-<small>integer</small>&nbsp;
-<i>optional</i> &nbsp;
- &nbsp;
-                <input type="number" style="display: none"
-               step="any"               name="horsepower"                data-endpoint="POSTapi-owner-tractors"
-               value="10"
-               data-component="body">
-    <br>
-<p>Must be between 10 and 800. Example: <code>10</code></p>
-        </div>
-                <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>registration_number</code></b>&nbsp;&nbsp;
-<small>string</small>&nbsp;
-<i>optional</i> &nbsp;
- &nbsp;
-                <input type="text" style="display: none"
-                              name="registration_number"                data-endpoint="POSTapi-owner-tractors"
-               value="i"
-               data-component="body">
-    <br>
-<p>Must not be greater than 32 characters. Example: <code>i</code></p>
-        </div>
-                <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>status</code></b>&nbsp;&nbsp;
-<small>string</small>&nbsp;
-<i>optional</i> &nbsp;
- &nbsp;
-                <input type="text" style="display: none"
-                              name="status"                data-endpoint="POSTapi-owner-tractors"
-               value="inactive"
-               data-component="body">
-    <br>
-<p>Example: <code>inactive</code></p>
-Must be one of:
-<ul style="list-style-type: square;"><li><code>available</code></li> <li><code>busy</code></li> <li><code>maintenance</code></li> <li><code>inactive</code></li></ul>
-        </div>
-                <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>hourly_rate</code></b>&nbsp;&nbsp;
-<small>number</small>&nbsp;
-<i>optional</i> &nbsp;
- &nbsp;
-                <input type="number" style="display: none"
-               step="any"               name="hourly_rate"                data-endpoint="POSTapi-owner-tractors"
-               value="76"
-               data-component="body">
-    <br>
-<p>Must be at least 0. Example: <code>76</code></p>
-        </div>
-                <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>daily_rate</code></b>&nbsp;&nbsp;
-<small>number</small>&nbsp;
-<i>optional</i> &nbsp;
- &nbsp;
-                <input type="number" style="display: none"
-               step="any"               name="daily_rate"                data-endpoint="POSTapi-owner-tractors"
-               value="60"
-               data-component="body">
-    <br>
-<p>Must be at least 0. Example: <code>60</code></p>
-        </div>
-                <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>per_hectare_rate</code></b>&nbsp;&nbsp;
-<small>number</small>&nbsp;
-<i>optional</i> &nbsp;
- &nbsp;
-                <input type="number" style="display: none"
-               step="any"               name="per_hectare_rate"                data-endpoint="POSTapi-owner-tractors"
-               value="42"
-               data-component="body">
-    <br>
-<p>Must be at least 0. Example: <code>42</code></p>
-        </div>
-                <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>current_lat</code></b>&nbsp;&nbsp;
-<small>number</small>&nbsp;
-<i>optional</i> &nbsp;
- &nbsp;
-                <input type="number" style="display: none"
-               step="any"               name="current_lat"                data-endpoint="POSTapi-owner-tractors"
-               value="-89"
-               data-component="body">
-    <br>
-<p>Must be between -90 and 90. Example: <code>-89</code></p>
-        </div>
-                <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>current_lng</code></b>&nbsp;&nbsp;
-<small>number</small>&nbsp;
-<i>optional</i> &nbsp;
- &nbsp;
-                <input type="number" style="display: none"
-               step="any"               name="current_lng"                data-endpoint="POSTapi-owner-tractors"
-               value="-179"
-               data-component="body">
-    <br>
-<p>Must be between -180 and 180. Example: <code>-179</code></p>
-        </div>
-                <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>service_radius_km</code></b>&nbsp;&nbsp;
-<small>number</small>&nbsp;
-<i>optional</i> &nbsp;
- &nbsp;
-                <input type="number" style="display: none"
-               step="any"               name="service_radius_km"                data-endpoint="POSTapi-owner-tractors"
-               value="2"
-               data-component="body">
-    <br>
-<p>Must be between 1 and 500. Example: <code>2</code></p>
-        </div>
-                <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>operator_id</code></b>&nbsp;&nbsp;
-<small>integer</small>&nbsp;
-<i>optional</i> &nbsp;
- &nbsp;
-                <input type="number" style="display: none"
-               step="any"               name="operator_id"                data-endpoint="POSTapi-owner-tractors"
-               value="16"
-               data-component="body">
-    <br>
-<p>The <code>id</code> of an existing record in the users table. Example: <code>16</code></p>
-        </div>
-                <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>description</code></b>&nbsp;&nbsp;
-<small>string</small>&nbsp;
-<i>optional</i> &nbsp;
- &nbsp;
-                <input type="text" style="display: none"
-                              name="description"                data-endpoint="POSTapi-owner-tractors"
-               value="Eius et animi quos velit et."
-               data-component="body">
-    <br>
-<p>Example: <code>Eius et animi quos velit et.</code></p>
-        </div>
-                <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>implements</code></b>&nbsp;&nbsp;
-<small>integer[]</small>&nbsp;
-<i>optional</i> &nbsp;
- &nbsp;
-                <input type="number" style="display: none"
-               step="any"               name="implements[0]"                data-endpoint="POSTapi-owner-tractors"
-               data-component="body">
-        <input type="number" style="display: none"
-               name="implements[1]"                data-endpoint="POSTapi-owner-tractors"
-               data-component="body">
-    <br>
-<p>The <code>id</code> of an existing record in the implements table.</p>
-        </div>
-                <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>services</code></b>&nbsp;&nbsp;
-<small>integer[]</small>&nbsp;
-<i>optional</i> &nbsp;
- &nbsp;
-                <input type="number" style="display: none"
-               step="any"               name="services[0]"                data-endpoint="POSTapi-owner-tractors"
-               data-component="body">
-        <input type="number" style="display: none"
-               name="services[1]"                data-endpoint="POSTapi-owner-tractors"
-               data-component="body">
-    <br>
-<p>The <code>id</code> of an existing record in the services table.</p>
-        </div>
-        </form>
-
-                    <h2 id="owner-tractors-GETapi-owner-tractors--id-">GET api/owner/tractors/{id}</h2>
-
-<p>
-<small class="badge badge-darkred">requires authentication</small>
-</p>
-
-
-
-<span id="example-requests-GETapi-owner-tractors--id-">
-<blockquote>Example request:</blockquote>
-
-
-<div class="bash-example">
-    <pre><code class="language-bash">curl --request GET \
-    --get "http://localhost:8000/api/owner/tractors/1" \
-    --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
-    --header "Content-Type: application/json" \
-    --header "Accept: application/json"</code></pre></div>
-
-
-<div class="javascript-example">
-    <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/owner/tractors/1"
-);
-
-const headers = {
-    "Authorization": "Bearer {YOUR_AUTH_KEY}",
-    "Content-Type": "application/json",
-    "Accept": "application/json",
-};
-
-
-fetch(url, {
-    method: "GET",
-    headers,
-}).then(response =&gt; response.json());</code></pre></div>
-
-</span>
-
-<span id="example-responses-GETapi-owner-tractors--id-">
-            <blockquote>
-            <p>Example response (401):</p>
-        </blockquote>
-                <details class="annotation">
-            <summary style="cursor: pointer;">
-                <small onclick="textContent = parentElement.parentElement.open ? 'Show headers' : 'Hide headers'">Show headers</small>
-            </summary>
-            <pre><code class="language-http">cache-control: no-cache, private
-content-type: application/json
-access-control-allow-origin: *
- </code></pre></details>         <pre>
-
-<code class="language-json" style="max-height: 300px;">{
-    &quot;message&quot;: &quot;Unauthenticated.&quot;
-}</code>
- </pre>
-    </span>
-<span id="execution-results-GETapi-owner-tractors--id-" hidden>
-    <blockquote>Received response<span
-                id="execution-response-status-GETapi-owner-tractors--id-"></span>:
-    </blockquote>
-    <pre class="json"><code id="execution-response-content-GETapi-owner-tractors--id-"
-      data-empty-response-text="<Empty response>" style="max-height: 400px;"></code></pre>
-</span>
-<span id="execution-error-GETapi-owner-tractors--id-" hidden>
-    <blockquote>Request failed with error:</blockquote>
-    <pre><code id="execution-error-message-GETapi-owner-tractors--id-">
-
-Tip: Check that you&#039;re properly connected to the network.
-If you&#039;re a maintainer of ths API, verify that your API is running and you&#039;ve enabled CORS.
-You can check the Dev Tools console for debugging information.</code></pre>
-</span>
-<form id="form-GETapi-owner-tractors--id-" data-method="GET"
-      data-path="api/owner/tractors/{id}"
-      data-authed="1"
-      data-hasfiles="0"
-      data-isarraybody="0"
-      autocomplete="off"
-      onsubmit="event.preventDefault(); executeTryOut('GETapi-owner-tractors--id-', this);">
-    <h3>
-        Request&nbsp;&nbsp;&nbsp;
-                    <button type="button"
-                    style="background-color: #8fbcd4; padding: 5px 10px; border-radius: 5px; border-width: thin;"
-                    id="btn-tryout-GETapi-owner-tractors--id-"
-                    onclick="tryItOut('GETapi-owner-tractors--id-');">Try it out ⚡
-            </button>
-            <button type="button"
-                    style="background-color: #c97a7e; padding: 5px 10px; border-radius: 5px; border-width: thin;"
-                    id="btn-canceltryout-GETapi-owner-tractors--id-"
-                    onclick="cancelTryOut('GETapi-owner-tractors--id-');" hidden>Cancel 🛑
-            </button>&nbsp;&nbsp;
-            <button type="submit"
-                    style="background-color: #6ac174; padding: 5px 10px; border-radius: 5px; border-width: thin;"
-                    id="btn-executetryout-GETapi-owner-tractors--id-"
-                    data-initial-text="Send Request 💥"
-                    data-loading-text="⏱ Sending..."
-                    hidden>Send Request 💥
-            </button>
-            </h3>
-            <p>
-            <small class="badge badge-green">GET</small>
-            <b><code>api/owner/tractors/{id}</code></b>
-        </p>
-                <h4 class="fancy-heading-panel"><b>Headers</b></h4>
-                                <div style="padding-left: 28px; clear: unset;">
-                <b style="line-height: 2;"><code>Authorization</code></b>&nbsp;&nbsp;
-&nbsp;
- &nbsp;
- &nbsp;
-                <input type="text" style="display: none"
-                              name="Authorization" class="auth-value"               data-endpoint="GETapi-owner-tractors--id-"
-               value="Bearer {YOUR_AUTH_KEY}"
-               data-component="header">
-    <br>
-<p>Example: <code>Bearer {YOUR_AUTH_KEY}</code></p>
-            </div>
-                                <div style="padding-left: 28px; clear: unset;">
-                <b style="line-height: 2;"><code>Content-Type</code></b>&nbsp;&nbsp;
-&nbsp;
- &nbsp;
- &nbsp;
-                <input type="text" style="display: none"
-                              name="Content-Type"                data-endpoint="GETapi-owner-tractors--id-"
-               value="application/json"
-               data-component="header">
-    <br>
-<p>Example: <code>application/json</code></p>
-            </div>
-                                <div style="padding-left: 28px; clear: unset;">
-                <b style="line-height: 2;"><code>Accept</code></b>&nbsp;&nbsp;
-&nbsp;
- &nbsp;
- &nbsp;
-                <input type="text" style="display: none"
-                              name="Accept"                data-endpoint="GETapi-owner-tractors--id-"
-               value="application/json"
-               data-component="header">
-    <br>
-<p>Example: <code>application/json</code></p>
-            </div>
-                        <h4 class="fancy-heading-panel"><b>URL Parameters</b></h4>
-                    <div style="padding-left: 28px; clear: unset;">
-                <b style="line-height: 2;"><code>id</code></b>&nbsp;&nbsp;
-<small>integer</small>&nbsp;
- &nbsp;
- &nbsp;
-                <input type="number" style="display: none"
-               step="any"               name="id"                data-endpoint="GETapi-owner-tractors--id-"
-               value="1"
-               data-component="url">
-    <br>
-<p>The ID of the tractor. Example: <code>1</code></p>
-            </div>
-                    </form>
-
-                    <h2 id="owner-tractors-PUTapi-owner-tractors--id-">PUT api/owner/tractors/{id}</h2>
-
-<p>
-<small class="badge badge-darkred">requires authentication</small>
-</p>
-
-
-
-<span id="example-requests-PUTapi-owner-tractors--id-">
-<blockquote>Example request:</blockquote>
-
-
-<div class="bash-example">
-    <pre><code class="language-bash">curl --request PUT \
-    "http://localhost:8000/api/owner/tractors/1" \
-    --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
-    --header "Content-Type: application/json" \
-    --header "Accept: application/json" \
-    --data "{
-    \"name\": \"b\",
-    \"make\": \"n\",
-    \"model\": \"g\",
-    \"year\": 1951,
-    \"horsepower\": 10,
-    \"registration_number\": \"i\",
-    \"status\": \"inactive\",
-    \"hourly_rate\": 76,
-    \"daily_rate\": 60,
-    \"per_hectare_rate\": 42,
-    \"current_lat\": -89,
-    \"current_lng\": -179,
-    \"service_radius_km\": 2,
-    \"operator_id\": 16,
-    \"description\": \"Eius et animi quos velit et.\",
-    \"implements\": [
-        16
-    ],
-    \"services\": [
-        16
-    ]
-}"
-</code></pre></div>
-
-
-<div class="javascript-example">
-    <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/owner/tractors/1"
-);
-
-const headers = {
-    "Authorization": "Bearer {YOUR_AUTH_KEY}",
-    "Content-Type": "application/json",
-    "Accept": "application/json",
-};
-
-let body = {
-    "name": "b",
-    "make": "n",
-    "model": "g",
-    "year": 1951,
-    "horsepower": 10,
-    "registration_number": "i",
-    "status": "inactive",
-    "hourly_rate": 76,
-    "daily_rate": 60,
-    "per_hectare_rate": 42,
-    "current_lat": -89,
-    "current_lng": -179,
-    "service_radius_km": 2,
-    "operator_id": 16,
-    "description": "Eius et animi quos velit et.",
-    "implements": [
-        16
-    ],
-    "services": [
-        16
-    ]
-};
-
-fetch(url, {
-    method: "PUT",
-    headers,
-    body: JSON.stringify(body),
-}).then(response =&gt; response.json());</code></pre></div>
-
-</span>
-
-<span id="example-responses-PUTapi-owner-tractors--id-">
-</span>
-<span id="execution-results-PUTapi-owner-tractors--id-" hidden>
-    <blockquote>Received response<span
-                id="execution-response-status-PUTapi-owner-tractors--id-"></span>:
-    </blockquote>
-    <pre class="json"><code id="execution-response-content-PUTapi-owner-tractors--id-"
-      data-empty-response-text="<Empty response>" style="max-height: 400px;"></code></pre>
-</span>
-<span id="execution-error-PUTapi-owner-tractors--id-" hidden>
-    <blockquote>Request failed with error:</blockquote>
-    <pre><code id="execution-error-message-PUTapi-owner-tractors--id-">
-
-Tip: Check that you&#039;re properly connected to the network.
-If you&#039;re a maintainer of ths API, verify that your API is running and you&#039;ve enabled CORS.
-You can check the Dev Tools console for debugging information.</code></pre>
-</span>
-<form id="form-PUTapi-owner-tractors--id-" data-method="PUT"
-      data-path="api/owner/tractors/{id}"
-      data-authed="1"
-      data-hasfiles="0"
-      data-isarraybody="0"
-      autocomplete="off"
-      onsubmit="event.preventDefault(); executeTryOut('PUTapi-owner-tractors--id-', this);">
-    <h3>
-        Request&nbsp;&nbsp;&nbsp;
-                    <button type="button"
-                    style="background-color: #8fbcd4; padding: 5px 10px; border-radius: 5px; border-width: thin;"
-                    id="btn-tryout-PUTapi-owner-tractors--id-"
-                    onclick="tryItOut('PUTapi-owner-tractors--id-');">Try it out ⚡
-            </button>
-            <button type="button"
-                    style="background-color: #c97a7e; padding: 5px 10px; border-radius: 5px; border-width: thin;"
-                    id="btn-canceltryout-PUTapi-owner-tractors--id-"
-                    onclick="cancelTryOut('PUTapi-owner-tractors--id-');" hidden>Cancel 🛑
-            </button>&nbsp;&nbsp;
-            <button type="submit"
-                    style="background-color: #6ac174; padding: 5px 10px; border-radius: 5px; border-width: thin;"
-                    id="btn-executetryout-PUTapi-owner-tractors--id-"
-                    data-initial-text="Send Request 💥"
-                    data-loading-text="⏱ Sending..."
-                    hidden>Send Request 💥
-            </button>
-            </h3>
-            <p>
-            <small class="badge badge-darkblue">PUT</small>
-            <b><code>api/owner/tractors/{id}</code></b>
-        </p>
-            <p>
-            <small class="badge badge-purple">PATCH</small>
-            <b><code>api/owner/tractors/{id}</code></b>
-        </p>
-                <h4 class="fancy-heading-panel"><b>Headers</b></h4>
-                                <div style="padding-left: 28px; clear: unset;">
-                <b style="line-height: 2;"><code>Authorization</code></b>&nbsp;&nbsp;
-&nbsp;
- &nbsp;
- &nbsp;
-                <input type="text" style="display: none"
-                              name="Authorization" class="auth-value"               data-endpoint="PUTapi-owner-tractors--id-"
-               value="Bearer {YOUR_AUTH_KEY}"
-               data-component="header">
-    <br>
-<p>Example: <code>Bearer {YOUR_AUTH_KEY}</code></p>
-            </div>
-                                <div style="padding-left: 28px; clear: unset;">
-                <b style="line-height: 2;"><code>Content-Type</code></b>&nbsp;&nbsp;
-&nbsp;
- &nbsp;
- &nbsp;
-                <input type="text" style="display: none"
-                              name="Content-Type"                data-endpoint="PUTapi-owner-tractors--id-"
-               value="application/json"
-               data-component="header">
-    <br>
-<p>Example: <code>application/json</code></p>
-            </div>
-                                <div style="padding-left: 28px; clear: unset;">
-                <b style="line-height: 2;"><code>Accept</code></b>&nbsp;&nbsp;
-&nbsp;
- &nbsp;
- &nbsp;
-                <input type="text" style="display: none"
-                              name="Accept"                data-endpoint="PUTapi-owner-tractors--id-"
-               value="application/json"
-               data-component="header">
-    <br>
-<p>Example: <code>application/json</code></p>
-            </div>
-                        <h4 class="fancy-heading-panel"><b>URL Parameters</b></h4>
-                    <div style="padding-left: 28px; clear: unset;">
-                <b style="line-height: 2;"><code>id</code></b>&nbsp;&nbsp;
-<small>integer</small>&nbsp;
- &nbsp;
- &nbsp;
-                <input type="number" style="display: none"
-               step="any"               name="id"                data-endpoint="PUTapi-owner-tractors--id-"
-               value="1"
-               data-component="url">
-    <br>
-<p>The ID of the tractor. Example: <code>1</code></p>
-            </div>
-                            <h4 class="fancy-heading-panel"><b>Body Parameters</b></h4>
-        <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>name</code></b>&nbsp;&nbsp;
-<small>string</small>&nbsp;
-<i>optional</i> &nbsp;
- &nbsp;
-                <input type="text" style="display: none"
-                              name="name"                data-endpoint="PUTapi-owner-tractors--id-"
-               value="b"
-               data-component="body">
-    <br>
-<p>Must not be greater than 80 characters. Example: <code>b</code></p>
-        </div>
-                <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>make</code></b>&nbsp;&nbsp;
-<small>string</small>&nbsp;
- &nbsp;
- &nbsp;
-                <input type="text" style="display: none"
-                              name="make"                data-endpoint="PUTapi-owner-tractors--id-"
-               value="n"
-               data-component="body">
-    <br>
-<p>Must not be greater than 80 characters. Example: <code>n</code></p>
-        </div>
-                <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>model</code></b>&nbsp;&nbsp;
-<small>string</small>&nbsp;
- &nbsp;
- &nbsp;
-                <input type="text" style="display: none"
-                              name="model"                data-endpoint="PUTapi-owner-tractors--id-"
-               value="g"
-               data-component="body">
-    <br>
-<p>Must not be greater than 80 characters. Example: <code>g</code></p>
-        </div>
-                <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>year</code></b>&nbsp;&nbsp;
-<small>integer</small>&nbsp;
-<i>optional</i> &nbsp;
- &nbsp;
-                <input type="number" style="display: none"
-               step="any"               name="year"                data-endpoint="PUTapi-owner-tractors--id-"
-               value="1951"
-               data-component="body">
-    <br>
-<p>Must be between 1950 and 2100. Example: <code>1951</code></p>
-        </div>
-                <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>horsepower</code></b>&nbsp;&nbsp;
-<small>integer</small>&nbsp;
-<i>optional</i> &nbsp;
- &nbsp;
-                <input type="number" style="display: none"
-               step="any"               name="horsepower"                data-endpoint="PUTapi-owner-tractors--id-"
-               value="10"
-               data-component="body">
-    <br>
-<p>Must be between 10 and 800. Example: <code>10</code></p>
-        </div>
-                <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>registration_number</code></b>&nbsp;&nbsp;
-<small>string</small>&nbsp;
-<i>optional</i> &nbsp;
- &nbsp;
-                <input type="text" style="display: none"
-                              name="registration_number"                data-endpoint="PUTapi-owner-tractors--id-"
-               value="i"
-               data-component="body">
-    <br>
-<p>Must not be greater than 32 characters. Example: <code>i</code></p>
-        </div>
-                <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>status</code></b>&nbsp;&nbsp;
-<small>string</small>&nbsp;
-<i>optional</i> &nbsp;
- &nbsp;
-                <input type="text" style="display: none"
-                              name="status"                data-endpoint="PUTapi-owner-tractors--id-"
-               value="inactive"
-               data-component="body">
-    <br>
-<p>Example: <code>inactive</code></p>
-Must be one of:
-<ul style="list-style-type: square;"><li><code>available</code></li> <li><code>busy</code></li> <li><code>maintenance</code></li> <li><code>inactive</code></li></ul>
-        </div>
-                <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>hourly_rate</code></b>&nbsp;&nbsp;
-<small>number</small>&nbsp;
-<i>optional</i> &nbsp;
- &nbsp;
-                <input type="number" style="display: none"
-               step="any"               name="hourly_rate"                data-endpoint="PUTapi-owner-tractors--id-"
-               value="76"
-               data-component="body">
-    <br>
-<p>Must be at least 0. Example: <code>76</code></p>
-        </div>
-                <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>daily_rate</code></b>&nbsp;&nbsp;
-<small>number</small>&nbsp;
-<i>optional</i> &nbsp;
- &nbsp;
-                <input type="number" style="display: none"
-               step="any"               name="daily_rate"                data-endpoint="PUTapi-owner-tractors--id-"
-               value="60"
-               data-component="body">
-    <br>
-<p>Must be at least 0. Example: <code>60</code></p>
-        </div>
-                <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>per_hectare_rate</code></b>&nbsp;&nbsp;
-<small>number</small>&nbsp;
-<i>optional</i> &nbsp;
- &nbsp;
-                <input type="number" style="display: none"
-               step="any"               name="per_hectare_rate"                data-endpoint="PUTapi-owner-tractors--id-"
-               value="42"
-               data-component="body">
-    <br>
-<p>Must be at least 0. Example: <code>42</code></p>
-        </div>
-                <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>current_lat</code></b>&nbsp;&nbsp;
-<small>number</small>&nbsp;
-<i>optional</i> &nbsp;
- &nbsp;
-                <input type="number" style="display: none"
-               step="any"               name="current_lat"                data-endpoint="PUTapi-owner-tractors--id-"
-               value="-89"
-               data-component="body">
-    <br>
-<p>Must be between -90 and 90. Example: <code>-89</code></p>
-        </div>
-                <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>current_lng</code></b>&nbsp;&nbsp;
-<small>number</small>&nbsp;
-<i>optional</i> &nbsp;
- &nbsp;
-                <input type="number" style="display: none"
-               step="any"               name="current_lng"                data-endpoint="PUTapi-owner-tractors--id-"
-               value="-179"
-               data-component="body">
-    <br>
-<p>Must be between -180 and 180. Example: <code>-179</code></p>
-        </div>
-                <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>service_radius_km</code></b>&nbsp;&nbsp;
-<small>number</small>&nbsp;
-<i>optional</i> &nbsp;
- &nbsp;
-                <input type="number" style="display: none"
-               step="any"               name="service_radius_km"                data-endpoint="PUTapi-owner-tractors--id-"
-               value="2"
-               data-component="body">
-    <br>
-<p>Must be between 1 and 500. Example: <code>2</code></p>
-        </div>
-                <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>operator_id</code></b>&nbsp;&nbsp;
-<small>integer</small>&nbsp;
-<i>optional</i> &nbsp;
- &nbsp;
-                <input type="number" style="display: none"
-               step="any"               name="operator_id"                data-endpoint="PUTapi-owner-tractors--id-"
-               value="16"
-               data-component="body">
-    <br>
-<p>The <code>id</code> of an existing record in the users table. Example: <code>16</code></p>
-        </div>
-                <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>description</code></b>&nbsp;&nbsp;
-<small>string</small>&nbsp;
-<i>optional</i> &nbsp;
- &nbsp;
-                <input type="text" style="display: none"
-                              name="description"                data-endpoint="PUTapi-owner-tractors--id-"
-               value="Eius et animi quos velit et."
-               data-component="body">
-    <br>
-<p>Example: <code>Eius et animi quos velit et.</code></p>
-        </div>
-                <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>implements</code></b>&nbsp;&nbsp;
-<small>integer[]</small>&nbsp;
-<i>optional</i> &nbsp;
- &nbsp;
-                <input type="number" style="display: none"
-               step="any"               name="implements[0]"                data-endpoint="PUTapi-owner-tractors--id-"
-               data-component="body">
-        <input type="number" style="display: none"
-               name="implements[1]"                data-endpoint="PUTapi-owner-tractors--id-"
-               data-component="body">
-    <br>
-<p>The <code>id</code> of an existing record in the implements table.</p>
-        </div>
-                <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>services</code></b>&nbsp;&nbsp;
-<small>integer[]</small>&nbsp;
-<i>optional</i> &nbsp;
- &nbsp;
-                <input type="number" style="display: none"
-               step="any"               name="services[0]"                data-endpoint="PUTapi-owner-tractors--id-"
-               data-component="body">
-        <input type="number" style="display: none"
-               name="services[1]"                data-endpoint="PUTapi-owner-tractors--id-"
-               data-component="body">
-    <br>
-<p>The <code>id</code> of an existing record in the services table.</p>
-        </div>
-        </form>
-
-                    <h2 id="owner-tractors-DELETEapi-owner-tractors--id-">DELETE api/owner/tractors/{id}</h2>
-
-<p>
-<small class="badge badge-darkred">requires authentication</small>
-</p>
-
-
-
-<span id="example-requests-DELETEapi-owner-tractors--id-">
-<blockquote>Example request:</blockquote>
-
-
-<div class="bash-example">
-    <pre><code class="language-bash">curl --request DELETE \
-    "http://localhost:8000/api/owner/tractors/1" \
-    --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
-    --header "Content-Type: application/json" \
-    --header "Accept: application/json"</code></pre></div>
-
-
-<div class="javascript-example">
-    <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/owner/tractors/1"
-);
-
-const headers = {
-    "Authorization": "Bearer {YOUR_AUTH_KEY}",
-    "Content-Type": "application/json",
-    "Accept": "application/json",
-};
-
-
-fetch(url, {
-    method: "DELETE",
-    headers,
-}).then(response =&gt; response.json());</code></pre></div>
-
-</span>
-
-<span id="example-responses-DELETEapi-owner-tractors--id-">
-</span>
-<span id="execution-results-DELETEapi-owner-tractors--id-" hidden>
-    <blockquote>Received response<span
-                id="execution-response-status-DELETEapi-owner-tractors--id-"></span>:
-    </blockquote>
-    <pre class="json"><code id="execution-response-content-DELETEapi-owner-tractors--id-"
-      data-empty-response-text="<Empty response>" style="max-height: 400px;"></code></pre>
-</span>
-<span id="execution-error-DELETEapi-owner-tractors--id-" hidden>
-    <blockquote>Request failed with error:</blockquote>
-    <pre><code id="execution-error-message-DELETEapi-owner-tractors--id-">
-
-Tip: Check that you&#039;re properly connected to the network.
-If you&#039;re a maintainer of ths API, verify that your API is running and you&#039;ve enabled CORS.
-You can check the Dev Tools console for debugging information.</code></pre>
-</span>
-<form id="form-DELETEapi-owner-tractors--id-" data-method="DELETE"
-      data-path="api/owner/tractors/{id}"
-      data-authed="1"
-      data-hasfiles="0"
-      data-isarraybody="0"
-      autocomplete="off"
-      onsubmit="event.preventDefault(); executeTryOut('DELETEapi-owner-tractors--id-', this);">
-    <h3>
-        Request&nbsp;&nbsp;&nbsp;
-                    <button type="button"
-                    style="background-color: #8fbcd4; padding: 5px 10px; border-radius: 5px; border-width: thin;"
-                    id="btn-tryout-DELETEapi-owner-tractors--id-"
-                    onclick="tryItOut('DELETEapi-owner-tractors--id-');">Try it out ⚡
-            </button>
-            <button type="button"
-                    style="background-color: #c97a7e; padding: 5px 10px; border-radius: 5px; border-width: thin;"
-                    id="btn-canceltryout-DELETEapi-owner-tractors--id-"
-                    onclick="cancelTryOut('DELETEapi-owner-tractors--id-');" hidden>Cancel 🛑
-            </button>&nbsp;&nbsp;
-            <button type="submit"
-                    style="background-color: #6ac174; padding: 5px 10px; border-radius: 5px; border-width: thin;"
-                    id="btn-executetryout-DELETEapi-owner-tractors--id-"
-                    data-initial-text="Send Request 💥"
-                    data-loading-text="⏱ Sending..."
-                    hidden>Send Request 💥
-            </button>
-            </h3>
-            <p>
-            <small class="badge badge-red">DELETE</small>
-            <b><code>api/owner/tractors/{id}</code></b>
-        </p>
-                <h4 class="fancy-heading-panel"><b>Headers</b></h4>
-                                <div style="padding-left: 28px; clear: unset;">
-                <b style="line-height: 2;"><code>Authorization</code></b>&nbsp;&nbsp;
-&nbsp;
- &nbsp;
- &nbsp;
-                <input type="text" style="display: none"
-                              name="Authorization" class="auth-value"               data-endpoint="DELETEapi-owner-tractors--id-"
-               value="Bearer {YOUR_AUTH_KEY}"
-               data-component="header">
-    <br>
-<p>Example: <code>Bearer {YOUR_AUTH_KEY}</code></p>
-            </div>
-                                <div style="padding-left: 28px; clear: unset;">
-                <b style="line-height: 2;"><code>Content-Type</code></b>&nbsp;&nbsp;
-&nbsp;
- &nbsp;
- &nbsp;
-                <input type="text" style="display: none"
-                              name="Content-Type"                data-endpoint="DELETEapi-owner-tractors--id-"
-               value="application/json"
-               data-component="header">
-    <br>
-<p>Example: <code>application/json</code></p>
-            </div>
-                                <div style="padding-left: 28px; clear: unset;">
-                <b style="line-height: 2;"><code>Accept</code></b>&nbsp;&nbsp;
-&nbsp;
- &nbsp;
- &nbsp;
-                <input type="text" style="display: none"
-                              name="Accept"                data-endpoint="DELETEapi-owner-tractors--id-"
-               value="application/json"
-               data-component="header">
-    <br>
-<p>Example: <code>application/json</code></p>
-            </div>
-                        <h4 class="fancy-heading-panel"><b>URL Parameters</b></h4>
-                    <div style="padding-left: 28px; clear: unset;">
-                <b style="line-height: 2;"><code>id</code></b>&nbsp;&nbsp;
-<small>integer</small>&nbsp;
- &nbsp;
- &nbsp;
-                <input type="number" style="display: none"
-               step="any"               name="id"                data-endpoint="DELETEapi-owner-tractors--id-"
-               value="1"
-               data-component="url">
-    <br>
-<p>The ID of the tractor. Example: <code>1</code></p>
-            </div>
-                    </form>
-
                 <h1 id="payments">Payments</h1>
 
     
@@ -7768,14 +7021,14 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request POST \
-    "http://localhost:8000/api/bookings/1/payments" \
+    "https://api.fermachi.com/api/bookings/1/payments" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json" \
     --data "{
     \"amount\": 27,
     \"currency\": \"ngz\",
-    \"method\": \"bank_transfer\",
+    \"method\": \"cash\",
     \"provider_reference\": \"m\"
 }"
 </code></pre></div>
@@ -7783,7 +7036,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/bookings/1/payments"
+    "https://api.fermachi.com/api/bookings/1/payments"
 );
 
 const headers = {
@@ -7795,7 +7048,7 @@ const headers = {
 let body = {
     "amount": 27,
     "currency": "ngz",
-    "method": "bank_transfer",
+    "method": "cash",
     "provider_reference": "m"
 };
 
@@ -7937,10 +7190,10 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
                 <input type="text" style="display: none"
                               name="method"                data-endpoint="POSTapi-bookings--booking_id--payments"
-               value="bank_transfer"
+               value="cash"
                data-component="body">
     <br>
-<p>Example: <code>bank_transfer</code></p>
+<p>Example: <code>cash</code></p>
 Must be one of:
 <ul style="list-style-type: square;"><li><code>cash</code></li> <li><code>mobile_money</code></li> <li><code>card</code></li> <li><code>bank_transfer</code></li></ul>
         </div>
@@ -7972,7 +7225,7 @@ Must be one of:
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request GET \
-    --get "http://localhost:8000/api/payments/1" \
+    --get "https://api.fermachi.com/api/payments/1" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json"</code></pre></div>
@@ -7980,7 +7233,7 @@ Must be one of:
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/payments/1"
+    "https://api.fermachi.com/api/payments/1"
 );
 
 const headers = {
@@ -8007,7 +7260,7 @@ fetch(url, {
             </summary>
             <pre><code class="language-http">cache-control: no-cache, private
 content-type: application/json
-access-control-allow-origin: *
+access-control-allow-origin: http://localhost:3000
  </code></pre></details>         <pre>
 
 <code class="language-json" style="max-height: 300px;">{
@@ -8127,7 +7380,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request POST \
-    "http://localhost:8000/api/payments/1/refund" \
+    "https://api.fermachi.com/api/payments/1/refund" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json"</code></pre></div>
@@ -8135,7 +7388,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/payments/1/refund"
+    "https://api.fermachi.com/api/payments/1/refund"
 );
 
 const headers = {
@@ -8252,11 +7505,12 @@ You can check the Dev Tools console for debugging information.</code></pre>
             </div>
                     </form>
 
-                <h1 id="tractors-discovery">Tractors (discovery)</h1>
+                <h1 id="provider-listings">Provider: Listings</h1>
 
-    <p>Public discovery / search of available tractors.</p>
+    <p>CRUD for listings owned by the authenticated user. Any user can provide —
+no special role is required.</p>
 
-                                <h2 id="tractors-discovery-GETapi-tractors">GET api/tractors</h2>
+                                <h2 id="provider-listings-GETapi-provider-listings">GET api/provider/listings</h2>
 
 <p>
 <small class="badge badge-darkred">requires authentication</small>
@@ -8264,31 +7518,181 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 
 
-<span id="example-requests-GETapi-tractors">
+<span id="example-requests-GETapi-provider-listings">
 <blockquote>Example request:</blockquote>
 
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request GET \
-    --get "http://localhost:8000/api/tractors" \
+    --get "https://api.fermachi.com/api/provider/listings" \
+    --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
+    --header "Content-Type: application/json" \
+    --header "Accept: application/json"</code></pre></div>
+
+
+<div class="javascript-example">
+    <pre><code class="language-javascript">const url = new URL(
+    "https://api.fermachi.com/api/provider/listings"
+);
+
+const headers = {
+    "Authorization": "Bearer {YOUR_AUTH_KEY}",
+    "Content-Type": "application/json",
+    "Accept": "application/json",
+};
+
+
+fetch(url, {
+    method: "GET",
+    headers,
+}).then(response =&gt; response.json());</code></pre></div>
+
+</span>
+
+<span id="example-responses-GETapi-provider-listings">
+            <blockquote>
+            <p>Example response (401):</p>
+        </blockquote>
+                <details class="annotation">
+            <summary style="cursor: pointer;">
+                <small onclick="textContent = parentElement.parentElement.open ? 'Show headers' : 'Hide headers'">Show headers</small>
+            </summary>
+            <pre><code class="language-http">cache-control: no-cache, private
+content-type: application/json
+access-control-allow-origin: http://localhost:3000
+ </code></pre></details>         <pre>
+
+<code class="language-json" style="max-height: 300px;">{
+    &quot;message&quot;: &quot;Unauthenticated.&quot;
+}</code>
+ </pre>
+    </span>
+<span id="execution-results-GETapi-provider-listings" hidden>
+    <blockquote>Received response<span
+                id="execution-response-status-GETapi-provider-listings"></span>:
+    </blockquote>
+    <pre class="json"><code id="execution-response-content-GETapi-provider-listings"
+      data-empty-response-text="<Empty response>" style="max-height: 400px;"></code></pre>
+</span>
+<span id="execution-error-GETapi-provider-listings" hidden>
+    <blockquote>Request failed with error:</blockquote>
+    <pre><code id="execution-error-message-GETapi-provider-listings">
+
+Tip: Check that you&#039;re properly connected to the network.
+If you&#039;re a maintainer of ths API, verify that your API is running and you&#039;ve enabled CORS.
+You can check the Dev Tools console for debugging information.</code></pre>
+</span>
+<form id="form-GETapi-provider-listings" data-method="GET"
+      data-path="api/provider/listings"
+      data-authed="1"
+      data-hasfiles="0"
+      data-isarraybody="0"
+      autocomplete="off"
+      onsubmit="event.preventDefault(); executeTryOut('GETapi-provider-listings', this);">
+    <h3>
+        Request&nbsp;&nbsp;&nbsp;
+                    <button type="button"
+                    style="background-color: #8fbcd4; padding: 5px 10px; border-radius: 5px; border-width: thin;"
+                    id="btn-tryout-GETapi-provider-listings"
+                    onclick="tryItOut('GETapi-provider-listings');">Try it out ⚡
+            </button>
+            <button type="button"
+                    style="background-color: #c97a7e; padding: 5px 10px; border-radius: 5px; border-width: thin;"
+                    id="btn-canceltryout-GETapi-provider-listings"
+                    onclick="cancelTryOut('GETapi-provider-listings');" hidden>Cancel 🛑
+            </button>&nbsp;&nbsp;
+            <button type="submit"
+                    style="background-color: #6ac174; padding: 5px 10px; border-radius: 5px; border-width: thin;"
+                    id="btn-executetryout-GETapi-provider-listings"
+                    data-initial-text="Send Request 💥"
+                    data-loading-text="⏱ Sending..."
+                    hidden>Send Request 💥
+            </button>
+            </h3>
+            <p>
+            <small class="badge badge-green">GET</small>
+            <b><code>api/provider/listings</code></b>
+        </p>
+                <h4 class="fancy-heading-panel"><b>Headers</b></h4>
+                                <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>Authorization</code></b>&nbsp;&nbsp;
+&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="Authorization" class="auth-value"               data-endpoint="GETapi-provider-listings"
+               value="Bearer {YOUR_AUTH_KEY}"
+               data-component="header">
+    <br>
+<p>Example: <code>Bearer {YOUR_AUTH_KEY}</code></p>
+            </div>
+                                <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>Content-Type</code></b>&nbsp;&nbsp;
+&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="Content-Type"                data-endpoint="GETapi-provider-listings"
+               value="application/json"
+               data-component="header">
+    <br>
+<p>Example: <code>application/json</code></p>
+            </div>
+                                <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>Accept</code></b>&nbsp;&nbsp;
+&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="Accept"                data-endpoint="GETapi-provider-listings"
+               value="application/json"
+               data-component="header">
+    <br>
+<p>Example: <code>application/json</code></p>
+            </div>
+                        </form>
+
+                    <h2 id="provider-listings-POSTapi-provider-listings">POST api/provider/listings</h2>
+
+<p>
+<small class="badge badge-darkred">requires authentication</small>
+</p>
+
+
+
+<span id="example-requests-POSTapi-provider-listings">
+<blockquote>Example request:</blockquote>
+
+
+<div class="bash-example">
+    <pre><code class="language-bash">curl --request POST \
+    "https://api.fermachi.com/api/provider/listings" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json" \
     --data "{
-    \"lat\": -89,
-    \"lng\": -179,
-    \"radius_km\": 1,
-    \"service_id\": 16,
-    \"implement_id\": 16,
-    \"min_hp\": 22,
-    \"per_page\": 1
+    \"category_id\": 16,
+    \"type\": \"rental\",
+    \"title\": \"n\",
+    \"description\": \"Eius et animi quos velit et.\",
+    \"status\": \"inactive\",
+    \"price\": 60,
+    \"price_unit\": \"per_trip\",
+    \"currency\": \"dlj\",
+    \"current_lat\": -89,
+    \"current_lng\": -180,
+    \"service_radius_km\": 1,
+    \"quantity_available\": 7,
+    \"unit\": \"w\",
+    \"operator_id\": 16,
+    \"photo_url\": \"http:\\/\\/bailey.com\\/\"
 }"
 </code></pre></div>
 
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/tractors"
+    "https://api.fermachi.com/api/provider/listings"
 );
 
 const headers = {
@@ -8298,94 +7702,78 @@ const headers = {
 };
 
 let body = {
-    "lat": -89,
-    "lng": -179,
-    "radius_km": 1,
-    "service_id": 16,
-    "implement_id": 16,
-    "min_hp": 22,
-    "per_page": 1
+    "category_id": 16,
+    "type": "rental",
+    "title": "n",
+    "description": "Eius et animi quos velit et.",
+    "status": "inactive",
+    "price": 60,
+    "price_unit": "per_trip",
+    "currency": "dlj",
+    "current_lat": -89,
+    "current_lng": -180,
+    "service_radius_km": 1,
+    "quantity_available": 7,
+    "unit": "w",
+    "operator_id": 16,
+    "photo_url": "http:\/\/bailey.com\/"
 };
 
 fetch(url, {
-    method: "GET",
+    method: "POST",
     headers,
     body: JSON.stringify(body),
 }).then(response =&gt; response.json());</code></pre></div>
 
 </span>
 
-<span id="example-responses-GETapi-tractors">
-            <blockquote>
-            <p>Example response (422):</p>
-        </blockquote>
-                <details class="annotation">
-            <summary style="cursor: pointer;">
-                <small onclick="textContent = parentElement.parentElement.open ? 'Show headers' : 'Hide headers'">Show headers</small>
-            </summary>
-            <pre><code class="language-http">cache-control: no-cache, private
-content-type: application/json
-access-control-allow-origin: *
- </code></pre></details>         <pre>
-
-<code class="language-json" style="max-height: 300px;">{
-    &quot;message&quot;: &quot;The selected service id is invalid. (and 1 more error)&quot;,
-    &quot;errors&quot;: {
-        &quot;service_id&quot;: [
-            &quot;The selected service id is invalid.&quot;
-        ],
-        &quot;implement_id&quot;: [
-            &quot;The selected implement id is invalid.&quot;
-        ]
-    }
-}</code>
- </pre>
-    </span>
-<span id="execution-results-GETapi-tractors" hidden>
+<span id="example-responses-POSTapi-provider-listings">
+</span>
+<span id="execution-results-POSTapi-provider-listings" hidden>
     <blockquote>Received response<span
-                id="execution-response-status-GETapi-tractors"></span>:
+                id="execution-response-status-POSTapi-provider-listings"></span>:
     </blockquote>
-    <pre class="json"><code id="execution-response-content-GETapi-tractors"
+    <pre class="json"><code id="execution-response-content-POSTapi-provider-listings"
       data-empty-response-text="<Empty response>" style="max-height: 400px;"></code></pre>
 </span>
-<span id="execution-error-GETapi-tractors" hidden>
+<span id="execution-error-POSTapi-provider-listings" hidden>
     <blockquote>Request failed with error:</blockquote>
-    <pre><code id="execution-error-message-GETapi-tractors">
+    <pre><code id="execution-error-message-POSTapi-provider-listings">
 
 Tip: Check that you&#039;re properly connected to the network.
 If you&#039;re a maintainer of ths API, verify that your API is running and you&#039;ve enabled CORS.
 You can check the Dev Tools console for debugging information.</code></pre>
 </span>
-<form id="form-GETapi-tractors" data-method="GET"
-      data-path="api/tractors"
+<form id="form-POSTapi-provider-listings" data-method="POST"
+      data-path="api/provider/listings"
       data-authed="1"
       data-hasfiles="0"
       data-isarraybody="0"
       autocomplete="off"
-      onsubmit="event.preventDefault(); executeTryOut('GETapi-tractors', this);">
+      onsubmit="event.preventDefault(); executeTryOut('POSTapi-provider-listings', this);">
     <h3>
         Request&nbsp;&nbsp;&nbsp;
                     <button type="button"
                     style="background-color: #8fbcd4; padding: 5px 10px; border-radius: 5px; border-width: thin;"
-                    id="btn-tryout-GETapi-tractors"
-                    onclick="tryItOut('GETapi-tractors');">Try it out ⚡
+                    id="btn-tryout-POSTapi-provider-listings"
+                    onclick="tryItOut('POSTapi-provider-listings');">Try it out ⚡
             </button>
             <button type="button"
                     style="background-color: #c97a7e; padding: 5px 10px; border-radius: 5px; border-width: thin;"
-                    id="btn-canceltryout-GETapi-tractors"
-                    onclick="cancelTryOut('GETapi-tractors');" hidden>Cancel 🛑
+                    id="btn-canceltryout-POSTapi-provider-listings"
+                    onclick="cancelTryOut('POSTapi-provider-listings');" hidden>Cancel 🛑
             </button>&nbsp;&nbsp;
             <button type="submit"
                     style="background-color: #6ac174; padding: 5px 10px; border-radius: 5px; border-width: thin;"
-                    id="btn-executetryout-GETapi-tractors"
+                    id="btn-executetryout-POSTapi-provider-listings"
                     data-initial-text="Send Request 💥"
                     data-loading-text="⏱ Sending..."
                     hidden>Send Request 💥
             </button>
             </h3>
             <p>
-            <small class="badge badge-green">GET</small>
-            <b><code>api/tractors</code></b>
+            <small class="badge badge-black">POST</small>
+            <b><code>api/provider/listings</code></b>
         </p>
                 <h4 class="fancy-heading-panel"><b>Headers</b></h4>
                                 <div style="padding-left: 28px; clear: unset;">
@@ -8394,7 +7782,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
  &nbsp;
                 <input type="text" style="display: none"
-                              name="Authorization" class="auth-value"               data-endpoint="GETapi-tractors"
+                              name="Authorization" class="auth-value"               data-endpoint="POSTapi-provider-listings"
                value="Bearer {YOUR_AUTH_KEY}"
                data-component="header">
     <br>
@@ -8406,7 +7794,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
  &nbsp;
                 <input type="text" style="display: none"
-                              name="Content-Type"                data-endpoint="GETapi-tractors"
+                              name="Content-Type"                data-endpoint="POSTapi-provider-listings"
                value="application/json"
                data-component="header">
     <br>
@@ -8418,7 +7806,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
  &nbsp;
                 <input type="text" style="display: none"
-                              name="Accept"                data-endpoint="GETapi-tractors"
+                              name="Accept"                data-endpoint="POSTapi-provider-listings"
                value="application/json"
                data-component="header">
     <br>
@@ -8426,92 +7814,206 @@ You can check the Dev Tools console for debugging information.</code></pre>
             </div>
                                 <h4 class="fancy-heading-panel"><b>Body Parameters</b></h4>
         <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>lat</code></b>&nbsp;&nbsp;
+            <b style="line-height: 2;"><code>category_id</code></b>&nbsp;&nbsp;
+<small>integer</small>&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="number" style="display: none"
+               step="any"               name="category_id"                data-endpoint="POSTapi-provider-listings"
+               value="16"
+               data-component="body">
+    <br>
+<p>The <code>id</code> of an existing record in the categories table. Example: <code>16</code></p>
+        </div>
+                <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>type</code></b>&nbsp;&nbsp;
+<small>string</small>&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="type"                data-endpoint="POSTapi-provider-listings"
+               value="rental"
+               data-component="body">
+    <br>
+<p>Example: <code>rental</code></p>
+Must be one of:
+<ul style="list-style-type: square;"><li><code>rental</code></li> <li><code>service</code></li> <li><code>goods</code></li></ul>
+        </div>
+                <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>title</code></b>&nbsp;&nbsp;
+<small>string</small>&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="title"                data-endpoint="POSTapi-provider-listings"
+               value="n"
+               data-component="body">
+    <br>
+<p>Must not be greater than 120 characters. Example: <code>n</code></p>
+        </div>
+                <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>description</code></b>&nbsp;&nbsp;
+<small>string</small>&nbsp;
+<i>optional</i> &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="description"                data-endpoint="POSTapi-provider-listings"
+               value="Eius et animi quos velit et."
+               data-component="body">
+    <br>
+<p>Example: <code>Eius et animi quos velit et.</code></p>
+        </div>
+                <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>status</code></b>&nbsp;&nbsp;
+<small>string</small>&nbsp;
+<i>optional</i> &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="status"                data-endpoint="POSTapi-provider-listings"
+               value="inactive"
+               data-component="body">
+    <br>
+<p>Example: <code>inactive</code></p>
+Must be one of:
+<ul style="list-style-type: square;"><li><code>available</code></li> <li><code>busy</code></li> <li><code>maintenance</code></li> <li><code>inactive</code></li> <li><code>out_of_stock</code></li></ul>
+        </div>
+                <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>price</code></b>&nbsp;&nbsp;
 <small>number</small>&nbsp;
 <i>optional</i> &nbsp;
  &nbsp;
                 <input type="number" style="display: none"
-               step="any"               name="lat"                data-endpoint="GETapi-tractors"
+               step="any"               name="price"                data-endpoint="POSTapi-provider-listings"
+               value="60"
+               data-component="body">
+    <br>
+<p>Must be at least 0. Example: <code>60</code></p>
+        </div>
+                <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>price_unit</code></b>&nbsp;&nbsp;
+<small>string</small>&nbsp;
+<i>optional</i> &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="price_unit"                data-endpoint="POSTapi-provider-listings"
+               value="per_trip"
+               data-component="body">
+    <br>
+<p>Example: <code>per_trip</code></p>
+Must be one of:
+<ul style="list-style-type: square;"><li><code>per_hour</code></li> <li><code>per_day</code></li> <li><code>per_hectare</code></li> <li><code>per_trip</code></li> <li><code>per_item</code></li> <li><code>per_kg</code></li></ul>
+        </div>
+                <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>currency</code></b>&nbsp;&nbsp;
+<small>string</small>&nbsp;
+<i>optional</i> &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="currency"                data-endpoint="POSTapi-provider-listings"
+               value="dlj"
+               data-component="body">
+    <br>
+<p>Must be 3 characters. Example: <code>dlj</code></p>
+        </div>
+                <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>current_lat</code></b>&nbsp;&nbsp;
+<small>number</small>&nbsp;
+<i>optional</i> &nbsp;
+ &nbsp;
+                <input type="number" style="display: none"
+               step="any"               name="current_lat"                data-endpoint="POSTapi-provider-listings"
                value="-89"
                data-component="body">
     <br>
-<p>This field is required when <code>lng</code> is present. Must be between -90 and 90. Example: <code>-89</code></p>
+<p>Must be between -90 and 90. Example: <code>-89</code></p>
         </div>
                 <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>lng</code></b>&nbsp;&nbsp;
+            <b style="line-height: 2;"><code>current_lng</code></b>&nbsp;&nbsp;
 <small>number</small>&nbsp;
 <i>optional</i> &nbsp;
  &nbsp;
                 <input type="number" style="display: none"
-               step="any"               name="lng"                data-endpoint="GETapi-tractors"
-               value="-179"
+               step="any"               name="current_lng"                data-endpoint="POSTapi-provider-listings"
+               value="-180"
                data-component="body">
     <br>
-<p>This field is required when <code>lat</code> is present. Must be between -180 and 180. Example: <code>-179</code></p>
+<p>Must be between -180 and 180. Example: <code>-180</code></p>
         </div>
                 <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>radius_km</code></b>&nbsp;&nbsp;
+            <b style="line-height: 2;"><code>service_radius_km</code></b>&nbsp;&nbsp;
 <small>number</small>&nbsp;
 <i>optional</i> &nbsp;
  &nbsp;
                 <input type="number" style="display: none"
-               step="any"               name="radius_km"                data-endpoint="GETapi-tractors"
+               step="any"               name="service_radius_km"                data-endpoint="POSTapi-provider-listings"
                value="1"
                data-component="body">
     <br>
 <p>Must be between 1 and 500. Example: <code>1</code></p>
         </div>
                 <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>service_id</code></b>&nbsp;&nbsp;
+            <b style="line-height: 2;"><code>quantity_available</code></b>&nbsp;&nbsp;
+<small>number</small>&nbsp;
+<i>optional</i> &nbsp;
+ &nbsp;
+                <input type="number" style="display: none"
+               step="any"               name="quantity_available"                data-endpoint="POSTapi-provider-listings"
+               value="7"
+               data-component="body">
+    <br>
+<p>Must be at least 0. Example: <code>7</code></p>
+        </div>
+                <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>unit</code></b>&nbsp;&nbsp;
+<small>string</small>&nbsp;
+<i>optional</i> &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="unit"                data-endpoint="POSTapi-provider-listings"
+               value="w"
+               data-component="body">
+    <br>
+<p>Must not be greater than 32 characters. Example: <code>w</code></p>
+        </div>
+                <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>operator_id</code></b>&nbsp;&nbsp;
 <small>integer</small>&nbsp;
 <i>optional</i> &nbsp;
  &nbsp;
                 <input type="number" style="display: none"
-               step="any"               name="service_id"                data-endpoint="GETapi-tractors"
+               step="any"               name="operator_id"                data-endpoint="POSTapi-provider-listings"
                value="16"
                data-component="body">
     <br>
-<p>The <code>id</code> of an existing record in the services table. Example: <code>16</code></p>
+<p>The <code>id</code> of an existing record in the users table. Example: <code>16</code></p>
         </div>
                 <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>implement_id</code></b>&nbsp;&nbsp;
-<small>integer</small>&nbsp;
+            <b style="line-height: 2;"><code>photo_url</code></b>&nbsp;&nbsp;
+<small>string</small>&nbsp;
 <i>optional</i> &nbsp;
  &nbsp;
-                <input type="number" style="display: none"
-               step="any"               name="implement_id"                data-endpoint="GETapi-tractors"
-               value="16"
+                <input type="text" style="display: none"
+                              name="photo_url"                data-endpoint="POSTapi-provider-listings"
+               value="http://bailey.com/"
                data-component="body">
     <br>
-<p>The <code>id</code> of an existing record in the implements table. Example: <code>16</code></p>
+<p>Must not be greater than 2048 characters. Example: <code>http://bailey.com/</code></p>
         </div>
                 <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>min_hp</code></b>&nbsp;&nbsp;
-<small>integer</small>&nbsp;
+            <b style="line-height: 2;"><code>attributes</code></b>&nbsp;&nbsp;
+<small>object</small>&nbsp;
 <i>optional</i> &nbsp;
  &nbsp;
-                <input type="number" style="display: none"
-               step="any"               name="min_hp"                data-endpoint="GETapi-tractors"
-               value="22"
+                <input type="text" style="display: none"
+                              name="attributes"                data-endpoint="POSTapi-provider-listings"
+               value=""
                data-component="body">
     <br>
-<p>Must be at least 1. Example: <code>22</code></p>
-        </div>
-                <div style=" padding-left: 28px;  clear: unset;">
-            <b style="line-height: 2;"><code>per_page</code></b>&nbsp;&nbsp;
-<small>integer</small>&nbsp;
-<i>optional</i> &nbsp;
- &nbsp;
-                <input type="number" style="display: none"
-               step="any"               name="per_page"                data-endpoint="GETapi-tractors"
-               value="1"
-               data-component="body">
-    <br>
-<p>Must be between 1 and 100. Example: <code>1</code></p>
+
         </div>
         </form>
 
-                    <h2 id="tractors-discovery-GETapi-tractors--tractor_id-">GET api/tractors/{tractor_id}</h2>
+                    <h2 id="provider-listings-GETapi-provider-listings--id-">GET api/provider/listings/{id}</h2>
 
 <p>
 <small class="badge badge-darkred">requires authentication</small>
@@ -8519,13 +8021,13 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 
 
-<span id="example-requests-GETapi-tractors--tractor_id-">
+<span id="example-requests-GETapi-provider-listings--id-">
 <blockquote>Example request:</blockquote>
 
 
 <div class="bash-example">
     <pre><code class="language-bash">curl --request GET \
-    --get "http://localhost:8000/api/tractors/1" \
+    --get "https://api.fermachi.com/api/provider/listings/1" \
     --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
     --header "Content-Type: application/json" \
     --header "Accept: application/json"</code></pre></div>
@@ -8533,7 +8035,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
 
 <div class="javascript-example">
     <pre><code class="language-javascript">const url = new URL(
-    "http://localhost:8000/api/tractors/1"
+    "https://api.fermachi.com/api/provider/listings/1"
 );
 
 const headers = {
@@ -8550,9 +8052,9 @@ fetch(url, {
 
 </span>
 
-<span id="example-responses-GETapi-tractors--tractor_id-">
+<span id="example-responses-GETapi-provider-listings--id-">
             <blockquote>
-            <p>Example response (200):</p>
+            <p>Example response (401):</p>
         </blockquote>
                 <details class="annotation">
             <summary style="cursor: pointer;">
@@ -8560,162 +8062,51 @@ fetch(url, {
             </summary>
             <pre><code class="language-http">cache-control: no-cache, private
 content-type: application/json
-access-control-allow-origin: *
+access-control-allow-origin: http://localhost:3000
  </code></pre></details>         <pre>
 
 <code class="language-json" style="max-height: 300px;">{
-    &quot;data&quot;: {
-        &quot;id&quot;: 1,
-        &quot;name&quot;: &quot;Sonalika #313&quot;,
-        &quot;make&quot;: &quot;Sonalika&quot;,
-        &quot;model&quot;: &quot;vw-3518&quot;,
-        &quot;year&quot;: 2014,
-        &quot;horsepower&quot;: 65,
-        &quot;registration_number&quot;: &quot;DRT-7654&quot;,
-        &quot;status&quot;: &quot;available&quot;,
-        &quot;rates&quot;: {
-            &quot;hourly&quot;: 18.66,
-            &quot;daily&quot;: 219.84,
-            &quot;per_hectare&quot;: 48.21
-        },
-        &quot;location&quot;: {
-            &quot;lat&quot;: -1.976175,
-            &quot;lng&quot;: 34.630597,
-            &quot;service_radius_km&quot;: 25
-        },
-        &quot;distance_km&quot;: null,
-        &quot;rating_avg&quot;: 0,
-        &quot;rating_count&quot;: 0,
-        &quot;photo_url&quot;: null,
-        &quot;description&quot;: &quot;Porro officiis aliquam sed voluptatum.&quot;,
-        &quot;owner&quot;: {
-            &quot;id&quot;: 11,
-            &quot;name&quot;: &quot;Buster Tromp&quot;,
-            &quot;email&quot;: &quot;rgorczany@example.net&quot;,
-            &quot;phone&quot;: &quot;+17696216384&quot;,
-            &quot;avatar_url&quot;: null,
-            &quot;roles&quot;: [
-                &quot;owner&quot;
-            ],
-            &quot;country&quot;: &quot;ZM&quot;,
-            &quot;region&quot;: &quot;Marlenport&quot;,
-            &quot;home_lat&quot;: &quot;-0.5215370&quot;,
-            &quot;home_lng&quot;: &quot;33.5004760&quot;,
-            &quot;rating_avg&quot;: 0,
-            &quot;rating_count&quot;: 0,
-            &quot;is_active&quot;: true,
-            &quot;created_at&quot;: &quot;2026-05-28T15:02:44+00:00&quot;
-        },
-        &quot;operator&quot;: null,
-        &quot;implements&quot;: [
-            {
-                &quot;id&quot;: 1,
-                &quot;name&quot;: &quot;Mouldboard Plow&quot;,
-                &quot;slug&quot;: &quot;mouldboard-plow&quot;,
-                &quot;category&quot;: &quot;tillage&quot;,
-                &quot;description&quot;: &quot;Mouldboard Plow attachment.&quot;,
-                &quot;icon&quot;: null
-            },
-            {
-                &quot;id&quot;: 4,
-                &quot;name&quot;: &quot;Planter&quot;,
-                &quot;slug&quot;: &quot;planter&quot;,
-                &quot;category&quot;: &quot;seeding&quot;,
-                &quot;description&quot;: &quot;Planter attachment.&quot;,
-                &quot;icon&quot;: null
-            },
-            {
-                &quot;id&quot;: 5,
-                &quot;name&quot;: &quot;Boom Sprayer&quot;,
-                &quot;slug&quot;: &quot;boom-sprayer&quot;,
-                &quot;category&quot;: &quot;spraying&quot;,
-                &quot;description&quot;: &quot;Boom Sprayer attachment.&quot;,
-                &quot;icon&quot;: null
-            }
-        ],
-        &quot;services&quot;: [
-            {
-                &quot;id&quot;: 2,
-                &quot;name&quot;: &quot;Harrowing&quot;,
-                &quot;slug&quot;: &quot;harrowing&quot;,
-                &quot;description&quot;: &quot;Harrowing service for smallholder farms.&quot;,
-                &quot;billing_unit&quot;: &quot;per_hectare&quot;,
-                &quot;suggested_rate&quot;: 30,
-                &quot;icon&quot;: null,
-                &quot;is_active&quot;: true
-            },
-            {
-                &quot;id&quot;: 3,
-                &quot;name&quot;: &quot;Planting&quot;,
-                &quot;slug&quot;: &quot;planting&quot;,
-                &quot;description&quot;: &quot;Planting service for smallholder farms.&quot;,
-                &quot;billing_unit&quot;: &quot;per_hectare&quot;,
-                &quot;suggested_rate&quot;: 35,
-                &quot;icon&quot;: null,
-                &quot;is_active&quot;: true
-            },
-            {
-                &quot;id&quot;: 4,
-                &quot;name&quot;: &quot;Spraying&quot;,
-                &quot;slug&quot;: &quot;spraying&quot;,
-                &quot;description&quot;: &quot;Spraying service for smallholder farms.&quot;,
-                &quot;billing_unit&quot;: &quot;per_hectare&quot;,
-                &quot;suggested_rate&quot;: 20,
-                &quot;icon&quot;: null,
-                &quot;is_active&quot;: true
-            },
-            {
-                &quot;id&quot;: 7,
-                &quot;name&quot;: &quot;Transport&quot;,
-                &quot;slug&quot;: &quot;transport&quot;,
-                &quot;description&quot;: &quot;Transport service for smallholder farms.&quot;,
-                &quot;billing_unit&quot;: &quot;per_trip&quot;,
-                &quot;suggested_rate&quot;: 25,
-                &quot;icon&quot;: null,
-                &quot;is_active&quot;: true
-            }
-        ]
-    }
+    &quot;message&quot;: &quot;Unauthenticated.&quot;
 }</code>
  </pre>
     </span>
-<span id="execution-results-GETapi-tractors--tractor_id-" hidden>
+<span id="execution-results-GETapi-provider-listings--id-" hidden>
     <blockquote>Received response<span
-                id="execution-response-status-GETapi-tractors--tractor_id-"></span>:
+                id="execution-response-status-GETapi-provider-listings--id-"></span>:
     </blockquote>
-    <pre class="json"><code id="execution-response-content-GETapi-tractors--tractor_id-"
+    <pre class="json"><code id="execution-response-content-GETapi-provider-listings--id-"
       data-empty-response-text="<Empty response>" style="max-height: 400px;"></code></pre>
 </span>
-<span id="execution-error-GETapi-tractors--tractor_id-" hidden>
+<span id="execution-error-GETapi-provider-listings--id-" hidden>
     <blockquote>Request failed with error:</blockquote>
-    <pre><code id="execution-error-message-GETapi-tractors--tractor_id-">
+    <pre><code id="execution-error-message-GETapi-provider-listings--id-">
 
 Tip: Check that you&#039;re properly connected to the network.
 If you&#039;re a maintainer of ths API, verify that your API is running and you&#039;ve enabled CORS.
 You can check the Dev Tools console for debugging information.</code></pre>
 </span>
-<form id="form-GETapi-tractors--tractor_id-" data-method="GET"
-      data-path="api/tractors/{tractor_id}"
+<form id="form-GETapi-provider-listings--id-" data-method="GET"
+      data-path="api/provider/listings/{id}"
       data-authed="1"
       data-hasfiles="0"
       data-isarraybody="0"
       autocomplete="off"
-      onsubmit="event.preventDefault(); executeTryOut('GETapi-tractors--tractor_id-', this);">
+      onsubmit="event.preventDefault(); executeTryOut('GETapi-provider-listings--id-', this);">
     <h3>
         Request&nbsp;&nbsp;&nbsp;
                     <button type="button"
                     style="background-color: #8fbcd4; padding: 5px 10px; border-radius: 5px; border-width: thin;"
-                    id="btn-tryout-GETapi-tractors--tractor_id-"
-                    onclick="tryItOut('GETapi-tractors--tractor_id-');">Try it out ⚡
+                    id="btn-tryout-GETapi-provider-listings--id-"
+                    onclick="tryItOut('GETapi-provider-listings--id-');">Try it out ⚡
             </button>
             <button type="button"
                     style="background-color: #c97a7e; padding: 5px 10px; border-radius: 5px; border-width: thin;"
-                    id="btn-canceltryout-GETapi-tractors--tractor_id-"
-                    onclick="cancelTryOut('GETapi-tractors--tractor_id-');" hidden>Cancel 🛑
+                    id="btn-canceltryout-GETapi-provider-listings--id-"
+                    onclick="cancelTryOut('GETapi-provider-listings--id-');" hidden>Cancel 🛑
             </button>&nbsp;&nbsp;
             <button type="submit"
                     style="background-color: #6ac174; padding: 5px 10px; border-radius: 5px; border-width: thin;"
-                    id="btn-executetryout-GETapi-tractors--tractor_id-"
+                    id="btn-executetryout-GETapi-provider-listings--id-"
                     data-initial-text="Send Request 💥"
                     data-loading-text="⏱ Sending..."
                     hidden>Send Request 💥
@@ -8723,7 +8114,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
             </h3>
             <p>
             <small class="badge badge-green">GET</small>
-            <b><code>api/tractors/{tractor_id}</code></b>
+            <b><code>api/provider/listings/{id}</code></b>
         </p>
                 <h4 class="fancy-heading-panel"><b>Headers</b></h4>
                                 <div style="padding-left: 28px; clear: unset;">
@@ -8732,7 +8123,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
  &nbsp;
                 <input type="text" style="display: none"
-                              name="Authorization" class="auth-value"               data-endpoint="GETapi-tractors--tractor_id-"
+                              name="Authorization" class="auth-value"               data-endpoint="GETapi-provider-listings--id-"
                value="Bearer {YOUR_AUTH_KEY}"
                data-component="header">
     <br>
@@ -8744,7 +8135,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
  &nbsp;
                 <input type="text" style="display: none"
-                              name="Content-Type"                data-endpoint="GETapi-tractors--tractor_id-"
+                              name="Content-Type"                data-endpoint="GETapi-provider-listings--id-"
                value="application/json"
                data-component="header">
     <br>
@@ -8756,7 +8147,7 @@ You can check the Dev Tools console for debugging information.</code></pre>
  &nbsp;
  &nbsp;
                 <input type="text" style="display: none"
-                              name="Accept"                data-endpoint="GETapi-tractors--tractor_id-"
+                              name="Accept"                data-endpoint="GETapi-provider-listings--id-"
                value="application/json"
                data-component="header">
     <br>
@@ -8764,16 +8155,533 @@ You can check the Dev Tools console for debugging information.</code></pre>
             </div>
                         <h4 class="fancy-heading-panel"><b>URL Parameters</b></h4>
                     <div style="padding-left: 28px; clear: unset;">
-                <b style="line-height: 2;"><code>tractor_id</code></b>&nbsp;&nbsp;
+                <b style="line-height: 2;"><code>id</code></b>&nbsp;&nbsp;
 <small>integer</small>&nbsp;
  &nbsp;
  &nbsp;
                 <input type="number" style="display: none"
-               step="any"               name="tractor_id"                data-endpoint="GETapi-tractors--tractor_id-"
+               step="any"               name="id"                data-endpoint="GETapi-provider-listings--id-"
                value="1"
                data-component="url">
     <br>
-<p>The ID of the tractor. Example: <code>1</code></p>
+<p>The ID of the listing. Example: <code>1</code></p>
+            </div>
+                    </form>
+
+                    <h2 id="provider-listings-PUTapi-provider-listings--id-">PUT api/provider/listings/{id}</h2>
+
+<p>
+<small class="badge badge-darkred">requires authentication</small>
+</p>
+
+
+
+<span id="example-requests-PUTapi-provider-listings--id-">
+<blockquote>Example request:</blockquote>
+
+
+<div class="bash-example">
+    <pre><code class="language-bash">curl --request PUT \
+    "https://api.fermachi.com/api/provider/listings/1" \
+    --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
+    --header "Content-Type: application/json" \
+    --header "Accept: application/json" \
+    --data "{
+    \"category_id\": 16,
+    \"type\": \"goods\",
+    \"title\": \"n\",
+    \"description\": \"Eius et animi quos velit et.\",
+    \"status\": \"out_of_stock\",
+    \"price\": 60,
+    \"price_unit\": \"per_hectare\",
+    \"currency\": \"dlj\",
+    \"current_lat\": -89,
+    \"current_lng\": -180,
+    \"service_radius_km\": 1,
+    \"quantity_available\": 7,
+    \"unit\": \"w\",
+    \"operator_id\": 16,
+    \"photo_url\": \"http:\\/\\/bailey.com\\/\"
+}"
+</code></pre></div>
+
+
+<div class="javascript-example">
+    <pre><code class="language-javascript">const url = new URL(
+    "https://api.fermachi.com/api/provider/listings/1"
+);
+
+const headers = {
+    "Authorization": "Bearer {YOUR_AUTH_KEY}",
+    "Content-Type": "application/json",
+    "Accept": "application/json",
+};
+
+let body = {
+    "category_id": 16,
+    "type": "goods",
+    "title": "n",
+    "description": "Eius et animi quos velit et.",
+    "status": "out_of_stock",
+    "price": 60,
+    "price_unit": "per_hectare",
+    "currency": "dlj",
+    "current_lat": -89,
+    "current_lng": -180,
+    "service_radius_km": 1,
+    "quantity_available": 7,
+    "unit": "w",
+    "operator_id": 16,
+    "photo_url": "http:\/\/bailey.com\/"
+};
+
+fetch(url, {
+    method: "PUT",
+    headers,
+    body: JSON.stringify(body),
+}).then(response =&gt; response.json());</code></pre></div>
+
+</span>
+
+<span id="example-responses-PUTapi-provider-listings--id-">
+</span>
+<span id="execution-results-PUTapi-provider-listings--id-" hidden>
+    <blockquote>Received response<span
+                id="execution-response-status-PUTapi-provider-listings--id-"></span>:
+    </blockquote>
+    <pre class="json"><code id="execution-response-content-PUTapi-provider-listings--id-"
+      data-empty-response-text="<Empty response>" style="max-height: 400px;"></code></pre>
+</span>
+<span id="execution-error-PUTapi-provider-listings--id-" hidden>
+    <blockquote>Request failed with error:</blockquote>
+    <pre><code id="execution-error-message-PUTapi-provider-listings--id-">
+
+Tip: Check that you&#039;re properly connected to the network.
+If you&#039;re a maintainer of ths API, verify that your API is running and you&#039;ve enabled CORS.
+You can check the Dev Tools console for debugging information.</code></pre>
+</span>
+<form id="form-PUTapi-provider-listings--id-" data-method="PUT"
+      data-path="api/provider/listings/{id}"
+      data-authed="1"
+      data-hasfiles="0"
+      data-isarraybody="0"
+      autocomplete="off"
+      onsubmit="event.preventDefault(); executeTryOut('PUTapi-provider-listings--id-', this);">
+    <h3>
+        Request&nbsp;&nbsp;&nbsp;
+                    <button type="button"
+                    style="background-color: #8fbcd4; padding: 5px 10px; border-radius: 5px; border-width: thin;"
+                    id="btn-tryout-PUTapi-provider-listings--id-"
+                    onclick="tryItOut('PUTapi-provider-listings--id-');">Try it out ⚡
+            </button>
+            <button type="button"
+                    style="background-color: #c97a7e; padding: 5px 10px; border-radius: 5px; border-width: thin;"
+                    id="btn-canceltryout-PUTapi-provider-listings--id-"
+                    onclick="cancelTryOut('PUTapi-provider-listings--id-');" hidden>Cancel 🛑
+            </button>&nbsp;&nbsp;
+            <button type="submit"
+                    style="background-color: #6ac174; padding: 5px 10px; border-radius: 5px; border-width: thin;"
+                    id="btn-executetryout-PUTapi-provider-listings--id-"
+                    data-initial-text="Send Request 💥"
+                    data-loading-text="⏱ Sending..."
+                    hidden>Send Request 💥
+            </button>
+            </h3>
+            <p>
+            <small class="badge badge-darkblue">PUT</small>
+            <b><code>api/provider/listings/{id}</code></b>
+        </p>
+            <p>
+            <small class="badge badge-purple">PATCH</small>
+            <b><code>api/provider/listings/{id}</code></b>
+        </p>
+                <h4 class="fancy-heading-panel"><b>Headers</b></h4>
+                                <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>Authorization</code></b>&nbsp;&nbsp;
+&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="Authorization" class="auth-value"               data-endpoint="PUTapi-provider-listings--id-"
+               value="Bearer {YOUR_AUTH_KEY}"
+               data-component="header">
+    <br>
+<p>Example: <code>Bearer {YOUR_AUTH_KEY}</code></p>
+            </div>
+                                <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>Content-Type</code></b>&nbsp;&nbsp;
+&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="Content-Type"                data-endpoint="PUTapi-provider-listings--id-"
+               value="application/json"
+               data-component="header">
+    <br>
+<p>Example: <code>application/json</code></p>
+            </div>
+                                <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>Accept</code></b>&nbsp;&nbsp;
+&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="Accept"                data-endpoint="PUTapi-provider-listings--id-"
+               value="application/json"
+               data-component="header">
+    <br>
+<p>Example: <code>application/json</code></p>
+            </div>
+                        <h4 class="fancy-heading-panel"><b>URL Parameters</b></h4>
+                    <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>id</code></b>&nbsp;&nbsp;
+<small>integer</small>&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="number" style="display: none"
+               step="any"               name="id"                data-endpoint="PUTapi-provider-listings--id-"
+               value="1"
+               data-component="url">
+    <br>
+<p>The ID of the listing. Example: <code>1</code></p>
+            </div>
+                            <h4 class="fancy-heading-panel"><b>Body Parameters</b></h4>
+        <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>category_id</code></b>&nbsp;&nbsp;
+<small>integer</small>&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="number" style="display: none"
+               step="any"               name="category_id"                data-endpoint="PUTapi-provider-listings--id-"
+               value="16"
+               data-component="body">
+    <br>
+<p>The <code>id</code> of an existing record in the categories table. Example: <code>16</code></p>
+        </div>
+                <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>type</code></b>&nbsp;&nbsp;
+<small>string</small>&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="type"                data-endpoint="PUTapi-provider-listings--id-"
+               value="goods"
+               data-component="body">
+    <br>
+<p>Example: <code>goods</code></p>
+Must be one of:
+<ul style="list-style-type: square;"><li><code>rental</code></li> <li><code>service</code></li> <li><code>goods</code></li></ul>
+        </div>
+                <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>title</code></b>&nbsp;&nbsp;
+<small>string</small>&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="title"                data-endpoint="PUTapi-provider-listings--id-"
+               value="n"
+               data-component="body">
+    <br>
+<p>Must not be greater than 120 characters. Example: <code>n</code></p>
+        </div>
+                <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>description</code></b>&nbsp;&nbsp;
+<small>string</small>&nbsp;
+<i>optional</i> &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="description"                data-endpoint="PUTapi-provider-listings--id-"
+               value="Eius et animi quos velit et."
+               data-component="body">
+    <br>
+<p>Example: <code>Eius et animi quos velit et.</code></p>
+        </div>
+                <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>status</code></b>&nbsp;&nbsp;
+<small>string</small>&nbsp;
+<i>optional</i> &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="status"                data-endpoint="PUTapi-provider-listings--id-"
+               value="out_of_stock"
+               data-component="body">
+    <br>
+<p>Example: <code>out_of_stock</code></p>
+Must be one of:
+<ul style="list-style-type: square;"><li><code>available</code></li> <li><code>busy</code></li> <li><code>maintenance</code></li> <li><code>inactive</code></li> <li><code>out_of_stock</code></li></ul>
+        </div>
+                <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>price</code></b>&nbsp;&nbsp;
+<small>number</small>&nbsp;
+<i>optional</i> &nbsp;
+ &nbsp;
+                <input type="number" style="display: none"
+               step="any"               name="price"                data-endpoint="PUTapi-provider-listings--id-"
+               value="60"
+               data-component="body">
+    <br>
+<p>Must be at least 0. Example: <code>60</code></p>
+        </div>
+                <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>price_unit</code></b>&nbsp;&nbsp;
+<small>string</small>&nbsp;
+<i>optional</i> &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="price_unit"                data-endpoint="PUTapi-provider-listings--id-"
+               value="per_hectare"
+               data-component="body">
+    <br>
+<p>Example: <code>per_hectare</code></p>
+Must be one of:
+<ul style="list-style-type: square;"><li><code>per_hour</code></li> <li><code>per_day</code></li> <li><code>per_hectare</code></li> <li><code>per_trip</code></li> <li><code>per_item</code></li> <li><code>per_kg</code></li></ul>
+        </div>
+                <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>currency</code></b>&nbsp;&nbsp;
+<small>string</small>&nbsp;
+<i>optional</i> &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="currency"                data-endpoint="PUTapi-provider-listings--id-"
+               value="dlj"
+               data-component="body">
+    <br>
+<p>Must be 3 characters. Example: <code>dlj</code></p>
+        </div>
+                <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>current_lat</code></b>&nbsp;&nbsp;
+<small>number</small>&nbsp;
+<i>optional</i> &nbsp;
+ &nbsp;
+                <input type="number" style="display: none"
+               step="any"               name="current_lat"                data-endpoint="PUTapi-provider-listings--id-"
+               value="-89"
+               data-component="body">
+    <br>
+<p>Must be between -90 and 90. Example: <code>-89</code></p>
+        </div>
+                <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>current_lng</code></b>&nbsp;&nbsp;
+<small>number</small>&nbsp;
+<i>optional</i> &nbsp;
+ &nbsp;
+                <input type="number" style="display: none"
+               step="any"               name="current_lng"                data-endpoint="PUTapi-provider-listings--id-"
+               value="-180"
+               data-component="body">
+    <br>
+<p>Must be between -180 and 180. Example: <code>-180</code></p>
+        </div>
+                <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>service_radius_km</code></b>&nbsp;&nbsp;
+<small>number</small>&nbsp;
+<i>optional</i> &nbsp;
+ &nbsp;
+                <input type="number" style="display: none"
+               step="any"               name="service_radius_km"                data-endpoint="PUTapi-provider-listings--id-"
+               value="1"
+               data-component="body">
+    <br>
+<p>Must be between 1 and 500. Example: <code>1</code></p>
+        </div>
+                <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>quantity_available</code></b>&nbsp;&nbsp;
+<small>number</small>&nbsp;
+<i>optional</i> &nbsp;
+ &nbsp;
+                <input type="number" style="display: none"
+               step="any"               name="quantity_available"                data-endpoint="PUTapi-provider-listings--id-"
+               value="7"
+               data-component="body">
+    <br>
+<p>Must be at least 0. Example: <code>7</code></p>
+        </div>
+                <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>unit</code></b>&nbsp;&nbsp;
+<small>string</small>&nbsp;
+<i>optional</i> &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="unit"                data-endpoint="PUTapi-provider-listings--id-"
+               value="w"
+               data-component="body">
+    <br>
+<p>Must not be greater than 32 characters. Example: <code>w</code></p>
+        </div>
+                <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>operator_id</code></b>&nbsp;&nbsp;
+<small>integer</small>&nbsp;
+<i>optional</i> &nbsp;
+ &nbsp;
+                <input type="number" style="display: none"
+               step="any"               name="operator_id"                data-endpoint="PUTapi-provider-listings--id-"
+               value="16"
+               data-component="body">
+    <br>
+<p>The <code>id</code> of an existing record in the users table. Example: <code>16</code></p>
+        </div>
+                <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>photo_url</code></b>&nbsp;&nbsp;
+<small>string</small>&nbsp;
+<i>optional</i> &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="photo_url"                data-endpoint="PUTapi-provider-listings--id-"
+               value="http://bailey.com/"
+               data-component="body">
+    <br>
+<p>Must not be greater than 2048 characters. Example: <code>http://bailey.com/</code></p>
+        </div>
+                <div style=" padding-left: 28px;  clear: unset;">
+            <b style="line-height: 2;"><code>attributes</code></b>&nbsp;&nbsp;
+<small>object</small>&nbsp;
+<i>optional</i> &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="attributes"                data-endpoint="PUTapi-provider-listings--id-"
+               value=""
+               data-component="body">
+    <br>
+
+        </div>
+        </form>
+
+                    <h2 id="provider-listings-DELETEapi-provider-listings--id-">DELETE api/provider/listings/{id}</h2>
+
+<p>
+<small class="badge badge-darkred">requires authentication</small>
+</p>
+
+
+
+<span id="example-requests-DELETEapi-provider-listings--id-">
+<blockquote>Example request:</blockquote>
+
+
+<div class="bash-example">
+    <pre><code class="language-bash">curl --request DELETE \
+    "https://api.fermachi.com/api/provider/listings/1" \
+    --header "Authorization: Bearer {YOUR_AUTH_KEY}" \
+    --header "Content-Type: application/json" \
+    --header "Accept: application/json"</code></pre></div>
+
+
+<div class="javascript-example">
+    <pre><code class="language-javascript">const url = new URL(
+    "https://api.fermachi.com/api/provider/listings/1"
+);
+
+const headers = {
+    "Authorization": "Bearer {YOUR_AUTH_KEY}",
+    "Content-Type": "application/json",
+    "Accept": "application/json",
+};
+
+
+fetch(url, {
+    method: "DELETE",
+    headers,
+}).then(response =&gt; response.json());</code></pre></div>
+
+</span>
+
+<span id="example-responses-DELETEapi-provider-listings--id-">
+</span>
+<span id="execution-results-DELETEapi-provider-listings--id-" hidden>
+    <blockquote>Received response<span
+                id="execution-response-status-DELETEapi-provider-listings--id-"></span>:
+    </blockquote>
+    <pre class="json"><code id="execution-response-content-DELETEapi-provider-listings--id-"
+      data-empty-response-text="<Empty response>" style="max-height: 400px;"></code></pre>
+</span>
+<span id="execution-error-DELETEapi-provider-listings--id-" hidden>
+    <blockquote>Request failed with error:</blockquote>
+    <pre><code id="execution-error-message-DELETEapi-provider-listings--id-">
+
+Tip: Check that you&#039;re properly connected to the network.
+If you&#039;re a maintainer of ths API, verify that your API is running and you&#039;ve enabled CORS.
+You can check the Dev Tools console for debugging information.</code></pre>
+</span>
+<form id="form-DELETEapi-provider-listings--id-" data-method="DELETE"
+      data-path="api/provider/listings/{id}"
+      data-authed="1"
+      data-hasfiles="0"
+      data-isarraybody="0"
+      autocomplete="off"
+      onsubmit="event.preventDefault(); executeTryOut('DELETEapi-provider-listings--id-', this);">
+    <h3>
+        Request&nbsp;&nbsp;&nbsp;
+                    <button type="button"
+                    style="background-color: #8fbcd4; padding: 5px 10px; border-radius: 5px; border-width: thin;"
+                    id="btn-tryout-DELETEapi-provider-listings--id-"
+                    onclick="tryItOut('DELETEapi-provider-listings--id-');">Try it out ⚡
+            </button>
+            <button type="button"
+                    style="background-color: #c97a7e; padding: 5px 10px; border-radius: 5px; border-width: thin;"
+                    id="btn-canceltryout-DELETEapi-provider-listings--id-"
+                    onclick="cancelTryOut('DELETEapi-provider-listings--id-');" hidden>Cancel 🛑
+            </button>&nbsp;&nbsp;
+            <button type="submit"
+                    style="background-color: #6ac174; padding: 5px 10px; border-radius: 5px; border-width: thin;"
+                    id="btn-executetryout-DELETEapi-provider-listings--id-"
+                    data-initial-text="Send Request 💥"
+                    data-loading-text="⏱ Sending..."
+                    hidden>Send Request 💥
+            </button>
+            </h3>
+            <p>
+            <small class="badge badge-red">DELETE</small>
+            <b><code>api/provider/listings/{id}</code></b>
+        </p>
+                <h4 class="fancy-heading-panel"><b>Headers</b></h4>
+                                <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>Authorization</code></b>&nbsp;&nbsp;
+&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="Authorization" class="auth-value"               data-endpoint="DELETEapi-provider-listings--id-"
+               value="Bearer {YOUR_AUTH_KEY}"
+               data-component="header">
+    <br>
+<p>Example: <code>Bearer {YOUR_AUTH_KEY}</code></p>
+            </div>
+                                <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>Content-Type</code></b>&nbsp;&nbsp;
+&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="Content-Type"                data-endpoint="DELETEapi-provider-listings--id-"
+               value="application/json"
+               data-component="header">
+    <br>
+<p>Example: <code>application/json</code></p>
+            </div>
+                                <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>Accept</code></b>&nbsp;&nbsp;
+&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="text" style="display: none"
+                              name="Accept"                data-endpoint="DELETEapi-provider-listings--id-"
+               value="application/json"
+               data-component="header">
+    <br>
+<p>Example: <code>application/json</code></p>
+            </div>
+                        <h4 class="fancy-heading-panel"><b>URL Parameters</b></h4>
+                    <div style="padding-left: 28px; clear: unset;">
+                <b style="line-height: 2;"><code>id</code></b>&nbsp;&nbsp;
+<small>integer</small>&nbsp;
+ &nbsp;
+ &nbsp;
+                <input type="number" style="display: none"
+               step="any"               name="id"                data-endpoint="DELETEapi-provider-listings--id-"
+               value="1"
+               data-component="url">
+    <br>
+<p>The ID of the listing. Example: <code>1</code></p>
             </div>
                     </form>
 

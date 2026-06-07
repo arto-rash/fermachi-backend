@@ -14,8 +14,19 @@ class NotificationController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
+        $items = $request->user()->notifications()->latest()->limit(50)->get()
+            ->map(fn ($n) => [
+                'id' => $n->id,
+                'type' => $n->data['type'] ?? class_basename($n->type),
+                'title' => $n->data['title'] ?? null,
+                'body' => $n->data['body'] ?? null,
+                'data' => $n->data,
+                'read_at' => $n->read_at?->toIso8601String(),
+                'created_at' => $n->created_at?->toIso8601String(),
+            ]);
+
         return response()->json([
-            'data' => $request->user()->notifications()->latest()->limit(50)->get(),
+            'data' => $items,
             'unread_count' => $request->user()->unreadNotifications()->count(),
         ]);
     }

@@ -1,9 +1,9 @@
 # Introduction
 
-REST API powering the Hello Farmer mobile app — an Uber-for-tractors marketplace connecting smallholder farmers with tractor owners and operators.
+REST API powering the Fermachi mobile app — an Uber-for-tractors marketplace connecting smallholder farmers with tractor owners and operators.
 
 <aside>
-    <strong>Base URL</strong>: <code>http://localhost:8000</code>
+    <strong>Base URL</strong>: <code>https://api.fermachi.com</code>
 </aside>
 
     This documentation aims to provide all the information you need to work with our API.

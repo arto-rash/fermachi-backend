@@ -3,19 +3,21 @@
 name: Catalog
 description: |-
 
-  Read-only lookup endpoints (services, implements).
+  Read-only category taxonomy that drives listing types, pricing units,
+  and discovery filters.
 endpoints:
   -
     custom: []
     httpMethods:
       - GET
-    uri: api/services
+    uri: api/categories
     metadata:
       custom: []
       groupName: Catalog
       groupDescription: |-
 
-        Read-only lookup endpoints (services, implements).
+        Read-only category taxonomy that drives listing types, pricing units,
+        and discovery filters.
       subgroup: ''
       subgroupDescription: ''
       title: ''
@@ -30,18 +32,29 @@ endpoints:
     cleanUrlParameters: []
     queryParameters: []
     cleanQueryParameters: []
-    bodyParameters: []
+    bodyParameters:
+      type:
+        custom: []
+        name: type
+        description: ''
+        required: false
+        example: null
+        type: string
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: true
+        deprecated: false
     cleanBodyParameters: []
     fileParameters: []
     responses:
       -
         custom: []
         status: 200
-        content: '{"data":[{"id":6,"name":"Baling","slug":"baling","description":"Baling service for smallholder farms.","billing_unit":"per_hour","suggested_rate":40,"icon":null,"is_active":true},{"id":2,"name":"Harrowing","slug":"harrowing","description":"Harrowing service for smallholder farms.","billing_unit":"per_hectare","suggested_rate":30,"icon":null,"is_active":true},{"id":5,"name":"Harvesting","slug":"harvesting","description":"Harvesting service for smallholder farms.","billing_unit":"per_hour","suggested_rate":55,"icon":null,"is_active":true},{"id":3,"name":"Planting","slug":"planting","description":"Planting service for smallholder farms.","billing_unit":"per_hectare","suggested_rate":35,"icon":null,"is_active":true},{"id":1,"name":"Plowing","slug":"plowing","description":"Plowing service for smallholder farms.","billing_unit":"per_hectare","suggested_rate":45,"icon":null,"is_active":true},{"id":4,"name":"Spraying","slug":"spraying","description":"Spraying service for smallholder farms.","billing_unit":"per_hectare","suggested_rate":20,"icon":null,"is_active":true},{"id":7,"name":"Transport","slug":"transport","description":"Transport service for smallholder farms.","billing_unit":"per_trip","suggested_rate":25,"icon":null,"is_active":true}]}'
+        content: '{"data":[{"id":3,"parent_id":null,"type":"rental","name":"Aqro-dron","slug":"drone","default_price_unit":"per_hectare","icon":null,"description":"\u00c7il\u0259m\u0259 v\u0259 monitorinq \u00fc\u00e7\u00fcn dron.","is_active":true},{"id":13,"parent_id":null,"type":"service","name":"Aqronom m\u0259sl\u0259h\u0259ti","slug":"agronomy","default_price_unit":"per_hour","icon":null,"description":"Aqronom t\u0259r\u0259find\u0259n sah\u0259 m\u0259sl\u0259h\u0259ti.","is_active":true},{"id":14,"parent_id":null,"type":"service","name":"Baytar xidm\u0259ti","slug":"veterinary","default_price_unit":"per_trip","icon":null,"description":"Heyvandarl\u0131q \u00fc\u00e7\u00fcn baytar xidm\u0259ti.","is_active":true},{"id":2,"parent_id":null,"type":"rental","name":"Bi\u00e7\u0259rd\u00f6y\u0259n","slug":"harvester","default_price_unit":"per_hour","icon":null,"description":"M\u0259hsul y\u0131\u011f\u0131m\u0131 \u00fc\u00e7\u00fcn bi\u00e7\u0259rd\u00f6y\u0259n.","is_active":true},{"id":12,"parent_id":null,"type":"service","name":"Da\u015f\u0131nma","slug":"transport","default_price_unit":"per_trip","icon":null,"description":"M\u0259hsulun n\u0259ql edilm\u0259si.","is_active":true},{"id":18,"parent_id":null,"type":"goods","name":"G\u00fcbr\u0259","slug":"fertilizer","default_price_unit":"per_kg","icon":null,"description":"\u00dczvi v\u0259 mineral g\u00fcbr\u0259l\u0259r.","is_active":true},{"id":19,"parent_id":null,"type":"goods","name":"Heyvan yemi","slug":"feed","default_price_unit":"per_kg","icon":null,"description":"Mal-qara v\u0259 qu\u015f yemi.","is_active":true},{"id":21,"parent_id":null,"type":"goods","name":"Mal-qara","slug":"livestock","default_price_unit":"per_item","icon":null,"description":"Heyvan sat\u0131\u015f\u0131.","is_active":true},{"id":7,"parent_id":null,"type":"service","name":"Malalama","slug":"harrowing","default_price_unit":"per_hectare","icon":null,"description":"\u015eumdan sonra torpa\u011f\u0131n hamarlanmas\u0131.","is_active":true},{"id":10,"parent_id":null,"type":"service","name":"M\u0259hsul y\u0131\u011f\u0131m\u0131","slug":"harvesting","default_price_unit":"per_hour","icon":null,"description":"Bi\u00e7\u0259rd\u00f6y\u0259nl\u0259 m\u0259hsul y\u0131\u011f\u0131m\u0131.","is_active":true},{"id":5,"parent_id":null,"type":"rental","name":"Suvarma avadanl\u0131\u011f\u0131","slug":"irrigation","default_price_unit":"per_day","icon":null,"description":"Suvarma sisteml\u0259ri v\u0259 nasoslar.","is_active":true},{"id":8,"parent_id":null,"type":"service","name":"S\u0259pin","slug":"planting","default_price_unit":"per_hectare","icon":null,"description":"Toxum s\u0259pini v\u0259 \u0259kin.","is_active":true},{"id":20,"parent_id":null,"type":"goods","name":"Tax\u0131l v\u0259 m\u0259hsul","slug":"produce","default_price_unit":"per_kg","icon":null,"description":"Y\u0131\u011f\u0131lm\u0131\u015f m\u0259hsulun sat\u0131\u015f\u0131.","is_active":true},{"id":11,"parent_id":null,"type":"service","name":"Tayqay\u0131rma","slug":"baling","default_price_unit":"per_hour","icon":null,"description":"Ot v\u0259 saman tayalar\u0131n\u0131n haz\u0131rlanmas\u0131.","is_active":true},{"id":15,"parent_id":null,"type":"service","name":"Torpaq analizi","slug":"soil-testing","default_price_unit":"per_hectare","icon":null,"description":"Torpa\u011f\u0131n laboratoriya analizi.","is_active":true},{"id":17,"parent_id":null,"type":"goods","name":"Toxum","slug":"seed","default_price_unit":"per_kg","icon":null,"description":"D\u0259nli v\u0259 t\u0259r\u0259v\u0259z toxumlar\u0131.","is_active":true},{"id":1,"parent_id":null,"type":"rental","name":"Traktor","slug":"tractor","default_price_unit":"per_hour","icon":null,"description":"S\u00fcr\u00fcc\u00fc il\u0259 v\u0259 ya s\u00fcr\u00fcc\u00fcs\u00fcz traktor icar\u0259si.","is_active":true},{"id":9,"parent_id":null,"type":"service","name":"\u00c7il\u0259m\u0259","slug":"spraying","default_price_unit":"per_hectare","icon":null,"description":"G\u00fcbr\u0259 v\u0259 ya pestisidl\u0259rl\u0259 \u00e7il\u0259m\u0259.","is_active":true},{"id":4,"parent_id":null,"type":"rental","name":"\u00c7il\u0259yici qur\u011fu","slug":"sprayer-rig","default_price_unit":"per_hectare","icon":null,"description":"Geni\u015f zolaql\u0131 \u00e7il\u0259yici qur\u011fu.","is_active":true},{"id":16,"parent_id":null,"type":"service","name":"\u0130\u015f\u00e7i briqadas\u0131","slug":"labor-crew","default_price_unit":"per_hour","icon":null,"description":"\u018fl \u0259m\u0259yi \u00fc\u00e7\u00fcn i\u015f\u00e7i briqadas\u0131.","is_active":true},{"id":6,"parent_id":null,"type":"service","name":"\u015eumlama","slug":"plowing","default_price_unit":"per_hectare","icon":null,"description":"Torpa\u011f\u0131n \u0259sas \u015fumlanmas\u0131.","is_active":true}]}'
         headers:
           cache-control: 'no-cache, private'
           content-type: application/json
-          access-control-allow-origin: '*'
+          access-control-allow-origin: 'http://localhost:3000'
         description: null
     responseFields: []
     auth:
@@ -55,13 +68,14 @@ endpoints:
     custom: []
     httpMethods:
       - GET
-    uri: 'api/services/{service_id}'
+    uri: 'api/categories/{category_id}'
     metadata:
       custom: []
       groupName: Catalog
       groupDescription: |-
 
-        Read-only lookup endpoints (services, implements).
+        Read-only category taxonomy that drives listing types, pricing units,
+        and discovery filters.
       subgroup: ''
       subgroupDescription: ''
       title: ''
@@ -73,10 +87,10 @@ endpoints:
       Content-Type: application/json
       Accept: application/json
     urlParameters:
-      service_id:
+      category_id:
         custom: []
-        name: service_id
-        description: 'The ID of the service.'
+        name: category_id
+        description: 'The ID of the category.'
         required: true
         example: 1
         type: integer
@@ -85,7 +99,7 @@ endpoints:
         nullable: false
         deprecated: false
     cleanUrlParameters:
-      service_id: 1
+      category_id: 1
     queryParameters: []
     cleanQueryParameters: []
     bodyParameters: []
@@ -95,55 +109,11 @@ endpoints:
       -
         custom: []
         status: 200
-        content: '{"data":{"id":1,"name":"Plowing","slug":"plowing","description":"Plowing service for smallholder farms.","billing_unit":"per_hectare","suggested_rate":45,"icon":null,"is_active":true}}'
+        content: '{"data":{"id":1,"parent_id":null,"type":"rental","name":"Traktor","slug":"tractor","default_price_unit":"per_hour","icon":null,"description":"S\u00fcr\u00fcc\u00fc il\u0259 v\u0259 ya s\u00fcr\u00fcc\u00fcs\u00fcz traktor icar\u0259si.","is_active":true}}'
         headers:
           cache-control: 'no-cache, private'
           content-type: application/json
-          access-control-allow-origin: '*'
-        description: null
-    responseFields: []
-    auth:
-      - headers
-      - Authorization
-      - 'Bearer 6g43cv8PD1aE5beadkZfhV6'
-    controller: null
-    method: null
-    route: null
-  -
-    custom: []
-    httpMethods:
-      - GET
-    uri: api/implements
-    metadata:
-      custom: []
-      groupName: Catalog
-      groupDescription: ''
-      subgroup: ''
-      subgroupDescription: ''
-      title: ''
-      description: ''
-      authenticated: true
-      deprecated: false
-    headers:
-      Authorization: 'Bearer {YOUR_AUTH_KEY}'
-      Content-Type: application/json
-      Accept: application/json
-    urlParameters: []
-    cleanUrlParameters: []
-    queryParameters: []
-    cleanQueryParameters: []
-    bodyParameters: []
-    cleanBodyParameters: []
-    fileParameters: []
-    responses:
-      -
-        custom: []
-        status: 200
-        content: '{"data":[{"id":5,"name":"Boom Sprayer","slug":"boom-sprayer","category":"spraying","description":"Boom Sprayer attachment.","icon":null},{"id":6,"name":"Combine Header","slug":"combine-header","category":"harvest","description":"Combine Header attachment.","icon":null},{"id":2,"name":"Disc Harrow","slug":"disc-harrow","category":"tillage","description":"Disc Harrow attachment.","icon":null},{"id":7,"name":"Hay Baler","slug":"hay-baler","category":"harvest","description":"Hay Baler attachment.","icon":null},{"id":1,"name":"Mouldboard Plow","slug":"mouldboard-plow","category":"tillage","description":"Mouldboard Plow attachment.","icon":null},{"id":4,"name":"Planter","slug":"planter","category":"seeding","description":"Planter attachment.","icon":null},{"id":3,"name":"Seed Drill","slug":"seed-drill","category":"seeding","description":"Seed Drill attachment.","icon":null},{"id":8,"name":"Tipping Trailer","slug":"tipping-trailer","category":"transport","description":"Tipping Trailer attachment.","icon":null}]}'
-        headers:
-          cache-control: 'no-cache, private'
-          content-type: application/json
-          access-control-allow-origin: '*'
+          access-control-allow-origin: 'http://localhost:3000'
         description: null
     responseFields: []
     auth:

@@ -1,19 +1,21 @@
-name: 'Tractors (discovery)'
+name: 'Listings (discovery)'
 description: |-
 
-  Public discovery / search of available tractors.
+  Public discovery / search of available listings across every category
+  (equipment rental, services, goods).
 endpoints:
   -
     custom: []
     httpMethods:
       - GET
-    uri: api/tractors
+    uri: api/listings
     metadata:
       custom: []
-      groupName: 'Tractors (discovery)'
+      groupName: 'Listings (discovery)'
       groupDescription: |-
 
-        Public discovery / search of available tractors.
+        Public discovery / search of available listings across every category
+        (equipment rental, services, goods).
       subgroup: ''
       subgroupDescription: ''
       title: ''
@@ -29,12 +31,45 @@ endpoints:
     queryParameters: []
     cleanQueryParameters: []
     bodyParameters:
+      type:
+        custom: []
+        name: type
+        description: ''
+        required: false
+        example: null
+        type: string
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: true
+        deprecated: false
+      category_id:
+        custom: []
+        name: category_id
+        description: 'The <code>id</code> of an existing record in the categories table.'
+        required: false
+        example: 16
+        type: integer
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: true
+        deprecated: false
+      q:
+        custom: []
+        name: q
+        description: 'Must not be greater than 120 characters.'
+        required: false
+        example: 'n'
+        type: string
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: true
+        deprecated: false
       lat:
         custom: []
         name: lat
         description: 'This field is required when <code>lng</code> is present. Must be between -90 and 90.'
         required: false
-        example: -89
+        example: -90
         type: number
         enumValues: []
         exampleWasSpecified: false
@@ -62,34 +97,12 @@ endpoints:
         exampleWasSpecified: false
         nullable: true
         deprecated: false
-      service_id:
-        custom: []
-        name: service_id
-        description: 'The <code>id</code> of an existing record in the services table.'
-        required: false
-        example: 16
-        type: integer
-        enumValues: []
-        exampleWasSpecified: false
-        nullable: true
-        deprecated: false
-      implement_id:
-        custom: []
-        name: implement_id
-        description: 'The <code>id</code> of an existing record in the implements table.'
-        required: false
-        example: 16
-        type: integer
-        enumValues: []
-        exampleWasSpecified: false
-        nullable: true
-        deprecated: false
       min_hp:
         custom: []
         name: min_hp
         description: 'Must be at least 1.'
         required: false
-        example: 22
+        example: 35
         type: integer
         enumValues: []
         exampleWasSpecified: false
@@ -107,23 +120,23 @@ endpoints:
         nullable: true
         deprecated: false
     cleanBodyParameters:
-      lat: -89
+      category_id: 16
+      q: 'n'
+      lat: -90
       lng: -179
       radius_km: 1
-      service_id: 16
-      implement_id: 16
-      min_hp: 22
+      min_hp: 35
       per_page: 1
     fileParameters: []
     responses:
       -
         custom: []
-        status: 422
-        content: '{"message":"The selected service id is invalid. (and 1 more error)","errors":{"service_id":["The selected service id is invalid."],"implement_id":["The selected implement id is invalid."]}}'
+        status: 200
+        content: '{"data":[],"links":{"first":"https:\/\/api.fermachi.com\/api\/listings?page=1","last":"https:\/\/api.fermachi.com\/api\/listings?page=1","prev":null,"next":null},"meta":{"current_page":1,"from":null,"last_page":1,"links":[{"url":null,"label":"&laquo; Previous","active":false},{"url":"https:\/\/api.fermachi.com\/api\/listings?page=1","label":"1","active":true},{"url":null,"label":"Next &raquo;","active":false}],"path":"https:\/\/api.fermachi.com\/api\/listings","per_page":1,"to":null,"total":0}}'
         headers:
           cache-control: 'no-cache, private'
           content-type: application/json
-          access-control-allow-origin: '*'
+          access-control-allow-origin: 'http://localhost:3000'
         description: null
     responseFields: []
     auth:
@@ -137,13 +150,14 @@ endpoints:
     custom: []
     httpMethods:
       - GET
-    uri: 'api/tractors/{tractor_id}'
+    uri: 'api/listings/{listing_id}'
     metadata:
       custom: []
-      groupName: 'Tractors (discovery)'
+      groupName: 'Listings (discovery)'
       groupDescription: |-
 
-        Public discovery / search of available tractors.
+        Public discovery / search of available listings across every category
+        (equipment rental, services, goods).
       subgroup: ''
       subgroupDescription: ''
       title: ''
@@ -155,10 +169,10 @@ endpoints:
       Content-Type: application/json
       Accept: application/json
     urlParameters:
-      tractor_id:
+      listing_id:
         custom: []
-        name: tractor_id
-        description: 'The ID of the tractor.'
+        name: listing_id
+        description: 'The ID of the listing.'
         required: true
         example: 1
         type: integer
@@ -167,7 +181,7 @@ endpoints:
         nullable: false
         deprecated: false
     cleanUrlParameters:
-      tractor_id: 1
+      listing_id: 1
     queryParameters: []
     cleanQueryParameters: []
     bodyParameters: []
@@ -177,11 +191,11 @@ endpoints:
       -
         custom: []
         status: 200
-        content: '{"data":{"id":1,"name":"Sonalika #313","make":"Sonalika","model":"vw-3518","year":2014,"horsepower":65,"registration_number":"DRT-7654","status":"available","rates":{"hourly":18.66,"daily":219.84,"per_hectare":48.21},"location":{"lat":-1.976175,"lng":34.630597,"service_radius_km":25},"distance_km":null,"rating_avg":0,"rating_count":0,"photo_url":null,"description":"Porro officiis aliquam sed voluptatum.","owner":{"id":11,"name":"Buster Tromp","email":"rgorczany@example.net","phone":"+17696216384","avatar_url":null,"roles":["owner"],"country":"ZM","region":"Marlenport","home_lat":"-0.5215370","home_lng":"33.5004760","rating_avg":0,"rating_count":0,"is_active":true,"created_at":"2026-05-28T15:02:44+00:00"},"operator":null,"implements":[{"id":1,"name":"Mouldboard Plow","slug":"mouldboard-plow","category":"tillage","description":"Mouldboard Plow attachment.","icon":null},{"id":4,"name":"Planter","slug":"planter","category":"seeding","description":"Planter attachment.","icon":null},{"id":5,"name":"Boom Sprayer","slug":"boom-sprayer","category":"spraying","description":"Boom Sprayer attachment.","icon":null}],"services":[{"id":2,"name":"Harrowing","slug":"harrowing","description":"Harrowing service for smallholder farms.","billing_unit":"per_hectare","suggested_rate":30,"icon":null,"is_active":true},{"id":3,"name":"Planting","slug":"planting","description":"Planting service for smallholder farms.","billing_unit":"per_hectare","suggested_rate":35,"icon":null,"is_active":true},{"id":4,"name":"Spraying","slug":"spraying","description":"Spraying service for smallholder farms.","billing_unit":"per_hectare","suggested_rate":20,"icon":null,"is_active":true},{"id":7,"name":"Transport","slug":"transport","description":"Transport service for smallholder farms.","billing_unit":"per_trip","suggested_rate":25,"icon":null,"is_active":true}]}}'
+        content: '{"data":{"id":1,"type":"rental","category_id":1,"category":{"id":1,"parent_id":null,"type":"rental","name":"Traktor","slug":"tractor","default_price_unit":"per_hour","icon":null,"description":"S\u00fcr\u00fcc\u00fc il\u0259 v\u0259 ya s\u00fcr\u00fcc\u00fcs\u00fcz traktor icar\u0259si.","is_active":true},"title":"Mavi N\u0259h\u0259ng \u2014 MTZ Belarus 1221.3","description":"G\u0259nc\u0259 b\u00f6lg\u0259sind\u0259 f\u0259aliyy\u0259t g\u00f6st\u0259r\u0259n, tam komplektli traktor.","status":"available","price":80,"price_unit":"per_hour","currency":"AZN","unit":null,"quantity_available":null,"location":{"lat":40.6828,"lng":46.3606,"service_radius_km":100},"distance_km":null,"attributes":{"make":"MTZ Belarus","year":2019,"model":"1221.3","horsepower":130,"registration_number":"90-AB-123"},"rating_avg":0,"rating_count":0,"photo_url":null,"provider":{"id":3,"name":"R\u0259\u015fad \u018fliyev","email":"owner@fermachi.test","phone":"+994503841539","avatar_url":null,"roles":["member"],"country":"AZ","region":"G\u0259nc\u0259","home_lat":"40.6828000","home_lng":"46.3606000","rating_avg":0,"rating_count":0,"is_active":true,"created_at":"2026-06-07T03:55:50+00:00"},"operator":{"id":2,"name":"Tural H\u0259s\u0259nov","email":"operator@fermachi.test","phone":"+994502971297","avatar_url":null,"roles":["member","operator"],"country":"AZ","region":"G\u0259nc\u0259","home_lat":"40.6828000","home_lng":"46.3606000","rating_avg":0,"rating_count":0,"is_active":true,"created_at":"2026-06-07T03:55:50+00:00"}}}'
         headers:
           cache-control: 'no-cache, private'
           content-type: application/json
-          access-control-allow-origin: '*'
+          access-control-allow-origin: 'http://localhost:3000'
         description: null
     responseFields: []
     auth:

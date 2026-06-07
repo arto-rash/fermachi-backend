@@ -3,14 +3,13 @@
 use App\Http\Controllers\Api\AdminController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BookingController;
+use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\ConversationController;
 use App\Http\Controllers\Api\FarmController;
-use App\Http\Controllers\Api\ImplementController;
+use App\Http\Controllers\Api\ListingDiscoveryController;
 use App\Http\Controllers\Api\NotificationController;
-use App\Http\Controllers\Api\OwnerTractorController;
 use App\Http\Controllers\Api\PaymentController;
-use App\Http\Controllers\Api\ServiceController;
-use App\Http\Controllers\Api\TractorDiscoveryController;
+use App\Http\Controllers\Api\ProviderListingController;
 use Illuminate\Support\Facades\Route;
 
 // Public auth
@@ -20,11 +19,10 @@ Route::prefix('auth')->group(function () {
 });
 
 // Public catalog + discovery
-Route::get('services', [ServiceController::class, 'index']);
-Route::get('services/{service}', [ServiceController::class, 'show']);
-Route::get('implements', [ImplementController::class, 'index']);
-Route::get('tractors', [TractorDiscoveryController::class, 'index']);
-Route::get('tractors/{tractor}', [TractorDiscoveryController::class, 'show']);
+Route::get('categories', [CategoryController::class, 'index']);
+Route::get('categories/{category}', [CategoryController::class, 'show']);
+Route::get('listings', [ListingDiscoveryController::class, 'index']);
+Route::get('listings/{listing}', [ListingDiscoveryController::class, 'show']);
 
 // Authenticated routes
 Route::middleware('auth:sanctum')->group(function () {
@@ -37,10 +35,14 @@ Route::middleware('auth:sanctum')->group(function () {
     // Farms (farmer-owned)
     Route::apiResource('farms', FarmController::class);
 
+    // Open requests posted by customers, discoverable + claimable by providers
+    Route::get('requests/open', [BookingController::class, 'openRequests']);
+
     // Bookings (lifecycle endpoints scoped by policy)
     Route::get('bookings', [BookingController::class, 'index']);
     Route::post('bookings', [BookingController::class, 'store']);
     Route::get('bookings/{booking}', [BookingController::class, 'show']);
+    Route::patch('bookings/{booking}/claim', [BookingController::class, 'claim']);
     Route::patch('bookings/{booking}/cancel', [BookingController::class, 'cancel']);
     Route::patch('bookings/{booking}/accept', [BookingController::class, 'accept']);
     Route::patch('bookings/{booking}/decline', [BookingController::class, 'decline']);
@@ -53,9 +55,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('payments/{payment}', [PaymentController::class, 'show']);
     Route::post('payments/{payment}/refund', [PaymentController::class, 'refund']);
 
-    // Owner fleet
-    Route::prefix('owner')->group(function () {
-        Route::apiResource('tractors', OwnerTractorController::class);
+    // Provider listings (any user can provide)
+    Route::prefix('provider')->group(function () {
+        Route::apiResource('listings', ProviderListingController::class);
     });
 
     // Messaging

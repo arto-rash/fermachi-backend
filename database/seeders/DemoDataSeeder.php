@@ -3,14 +3,14 @@
 namespace Database\Seeders;
 
 use App\Enums\BookingStatus;
+use App\Enums\ListingType;
 use App\Enums\UserRole;
 use App\Models\Booking;
+use App\Models\Category;
 use App\Models\Farm;
-use App\Models\Implement;
+use App\Models\Listing;
 use App\Models\Payment;
 use App\Models\Review;
-use App\Models\Service;
-use App\Models\Tractor;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
@@ -19,6 +19,13 @@ class DemoDataSeeder extends Seeder
 {
     public function run(): void
     {
+        $categories = Category::all()->keyBy('slug');
+        $tractorCat = $categories['tractor'];
+        $seedCat = $categories['seed'];
+        $fertilizerCat = $categories['fertilizer'];
+        $agronomyCat = $categories['agronomy'];
+
+        // --- Platform staff -------------------------------------------------
         $admin = User::factory()->create([
             'name' => 'Anar Adminov',
             'email' => 'admin@fermachi.test',
@@ -28,14 +35,70 @@ class DemoDataSeeder extends Seeder
         ]);
         $admin->assignRole(UserRole::Admin->value);
 
-        // 8 farmers, each with 1-2 farms
-        $farmers = User::factory()->count(8)->create()->each(function (User $u) {
-            $u->assignRole(UserRole::Farmer->value);
-            Farm::factory()->count(fake()->numberBetween(1, 2))->create(['user_id' => $u->id]);
-        });
+        // Operator — can also transact as a member.
+        $operator = User::factory()->create([
+            'name' => 'Tural Həsənov',
+            'email' => 'operator@fermachi.test',
+            'password' => Hash::make('password'),
+            'country' => 'AZ',
+            'region' => 'Gəncə',
+            'home_lat' => 40.6828,
+            'home_lng' => 46.3606,
+        ]);
+        $operator->assignRole(UserRole::Member->value);
+        $operator->assignRole(UserRole::Operator->value);
 
-        // Spotlight test users
-        $demoFarmer = User::factory()->create([
+        // --- Provider-leaning member ("owner@") -----------------------------
+        $owner = User::factory()->create([
+            'name' => 'Rəşad Əliyev',
+            'email' => 'owner@fermachi.test',
+            'password' => Hash::make('password'),
+            'country' => 'AZ',
+            'region' => 'Gəncə',
+            'home_lat' => 40.6828,
+            'home_lng' => 46.3606,
+        ]);
+        $owner->assignRole(UserRole::Member->value);
+
+        // The flagship tractor rental — MTZ Belarus is the workhorse here.
+        $demoTractor = Listing::factory()->create([
+            'provider_id' => $owner->id,
+            'operator_id' => $operator->id,
+            'category_id' => $tractorCat->id,
+            'type' => ListingType::Rental->value,
+            'title' => 'Mavi Nəhəng — MTZ Belarus 1221.3',
+            'price' => 80,
+            'price_unit' => 'per_hour',
+            'currency' => 'AZN',
+            'current_lat' => 40.6828,
+            'current_lng' => 46.3606,
+            'service_radius_km' => 100,
+            'attributes' => [
+                'make' => 'MTZ Belarus',
+                'model' => '1221.3',
+                'year' => 2019,
+                'horsepower' => 130,
+                'registration_number' => '90-AB-123',
+            ],
+            'description' => 'Gəncə bölgəsində fəaliyyət göstərən, tam komplektli traktor.',
+        ]);
+
+        // The owner also sells wheat seed (goods).
+        $ownerSeed = Listing::factory()->goods()->create([
+            'provider_id' => $owner->id,
+            'category_id' => $seedCat->id,
+            'title' => 'Buğda toxumu (Qırmızı)',
+            'price' => 2.5,
+            'price_unit' => 'per_kg',
+            'unit' => 'kg',
+            'quantity_available' => 5000,
+            'currency' => 'AZN',
+            'attributes' => ['variety' => 'Qırmızı buğda', 'grade' => 'A'],
+            'description' => 'Yüksək cücərmə qabiliyyətli sertifikatlı buğda toxumu.',
+        ]);
+
+        // --- Customer-leaning member ("farmer@") ----------------------------
+        $farmer = User::factory()->create([
             'name' => 'Elnur Məmmədov',
             'email' => 'farmer@fermachi.test',
             'password' => Hash::make('password'),
@@ -44,10 +107,10 @@ class DemoDataSeeder extends Seeder
             'home_lat' => 41.1975,
             'home_lng' => 47.1700,
         ]);
-        $demoFarmer->assignRole(UserRole::Farmer->value);
+        $farmer->assignRole(UserRole::Member->value);
 
         $demoFarm = Farm::factory()->create([
-            'user_id' => $demoFarmer->id,
+            'user_id' => $farmer->id,
             'name' => 'Məmmədov Ailə Təsərrüfatı',
             'region' => 'Şəki',
             'country' => 'AZ',
@@ -59,104 +122,118 @@ class DemoDataSeeder extends Seeder
             'notes' => 'Şəkinin Oxud kəndi yaxınlığında ailə təsərrüfatı.',
         ]);
 
-        // 4 owners with 1-3 tractors each
-        $owners = User::factory()->count(4)->create()->each(function (User $u) {
-            $u->assignRole(UserRole::Owner->value);
-            Tractor::factory()->count(fake()->numberBetween(1, 3))->create(['owner_id' => $u->id]);
-        });
-
-        $demoOwner = User::factory()->create([
-            'name' => 'Rəşad Əliyev',
-            'email' => 'owner@fermachi.test',
+        // --- Dual-capability member ("demo@") — sells AND buys ---------------
+        $demo = User::factory()->create([
+            'name' => 'Günel Quliyeva',
+            'email' => 'demo@fermachi.test',
             'password' => Hash::make('password'),
             'country' => 'AZ',
-            'region' => 'Gəncə',
-            'home_lat' => 40.6828,
-            'home_lng' => 46.3606,
+            'region' => 'Şəki',
+            'home_lat' => 41.2000,
+            'home_lng' => 47.1500,
         ]);
-        $demoOwner->assignRole(UserRole::Owner->value);
+        $demo->assignRole(UserRole::Member->value);
 
-        // 4 operators
-        $operators = User::factory()->count(4)->create()->each(
-            fn (User $u) => $u->assignRole(UserRole::Operator->value)
-        );
-
-        $demoOperator = User::factory()->create([
-            'name' => 'Tural Həsənov',
-            'email' => 'operator@fermachi.test',
-            'password' => Hash::make('password'),
+        $demoFarm2 = Farm::factory()->create([
+            'user_id' => $demo->id,
+            'name' => 'Quliyeva Bağçılıq',
+            'region' => 'Şəki',
             'country' => 'AZ',
-            'region' => 'Gəncə',
-            'home_lat' => 40.6828,
-            'home_lng' => 46.3606,
-        ]);
-        $demoOperator->assignRole(UserRole::Operator->value);
-
-        // Demo tractor — MTZ Belarus is the workhorse across Azerbaijani farms
-        $demoTractor = Tractor::factory()->create([
-            'owner_id' => $demoOwner->id,
-            'operator_id' => $demoOperator->id,
-            'name' => 'Mavi Nəhəng',
-            'make' => 'MTZ Belarus',
-            'model' => '1221.3',
-            'horsepower' => 130,
-            'hourly_rate' => 80,
-            'daily_rate' => 550,
-            'per_hectare_rate' => 95,
-            'current_lat' => 40.6828,
-            'current_lng' => 46.3606,
-            'service_radius_km' => 100,
-            'description' => 'Gəncə bölgəsində fəaliyyət göstərən, tam komplektli traktor.',
+            'latitude' => 41.2000,
+            'longitude' => 47.1500,
+            'size_hectares' => 6.0,
+            'primary_crop' => 'fındıq',
         ]);
 
-        // Attach implements + services to all tractors
-        $implements = Implement::all();
-        $services = Service::all();
+        // demo SELLS: an agronomy service + a fertilizer goods listing.
+        Listing::factory()->service()->create([
+            'provider_id' => $demo->id,
+            'category_id' => $agronomyCat->id,
+            'title' => 'Aqronom məsləhəti — bağçılıq',
+            'price' => 40,
+            'price_unit' => 'per_hour',
+            'currency' => 'AZN',
+            'current_lat' => 41.2000,
+            'current_lng' => 47.1500,
+            'service_radius_km' => 60,
+            'attributes' => ['crew_size' => 1, 'skills' => ['agronomy', 'soil']],
+            'description' => 'Sahə gəzintisi ilə aqrotexniki məsləhət.',
+        ]);
 
-        Tractor::query()->get()->each(function (Tractor $t) use ($implements, $services) {
-            $t->implements()->syncWithoutDetaching(
-                $implements->random(min(3, $implements->count()))->pluck('id')->all()
-            );
-            $t->services()->syncWithoutDetaching(
-                $services->random(min(4, $services->count()))->pluck('id')->all()
-            );
-        });
+        Listing::factory()->goods()->create([
+            'provider_id' => $demo->id,
+            'category_id' => $fertilizerCat->id,
+            'title' => 'Azot gübrəsi (Karbamid)',
+            'price' => 1.8,
+            'price_unit' => 'per_kg',
+            'unit' => 'kg',
+            'quantity_available' => 3000,
+            'currency' => 'AZN',
+            'attributes' => ['variety' => 'Karbamid 46%', 'grade' => 'A'],
+        ]);
 
-        // Sample bookings across statuses for the demo user
-        $plowing = Service::where('slug', 'plowing')->first() ?? $services->first();
+        // demo BUYS: a completed goods order against the owner's wheat seed.
+        $demoOrder = Booking::factory()->order()->create([
+            'customer_id' => $demo->id,
+            'provider_id' => $owner->id,
+            'listing_id' => $ownerSeed->id,
+            'category_id' => $ownerSeed->category_id,
+            'status' => BookingStatus::Completed->value,
+            'quantity' => 500,
+            'unit_price' => $ownerSeed->price,
+            'quoted_price' => 1250,
+            'final_price' => 1250,
+            'currency' => 'AZN',
+            'completed_at' => now()->subDay(),
+            'notes' => 'Payız səpini üçün toxum.',
+        ]);
 
+        Payment::factory()->completed()->create([
+            'booking_id' => $demoOrder->id,
+            'payer_id' => $demo->id,
+            'payee_id' => $owner->id,
+            'amount' => $demoOrder->final_price,
+            'currency' => 'AZN',
+            'method' => 'card',
+        ]);
+
+        // --- Spotlight rental bookings (farmer ↔ owner) ---------------------
         Booking::factory()->create([
-            'farmer_id' => $demoFarmer->id,
+            'customer_id' => $farmer->id,
+            'provider_id' => $owner->id,
+            'operator_id' => $operator->id,
+            'listing_id' => $demoTractor->id,
+            'category_id' => $tractorCat->id,
             'farm_id' => $demoFarm->id,
-            'service_id' => $plowing->id,
-            'tractor_id' => $demoTractor->id,
-            'owner_id' => $demoOwner->id,
-            'operator_id' => $demoOperator->id,
             'status' => BookingStatus::Accepted->value,
             'estimated_hectares' => 8,
             'quoted_price' => 760,
             'currency' => 'AZN',
+            'location_lat' => $demoFarm->latitude,
+            'location_lng' => $demoFarm->longitude,
             'notes' => 'Səhər tezdən gəlin, hava isti olmasın.',
         ]);
 
         $completed = Booking::factory()->completed()->create([
-            'farmer_id' => $demoFarmer->id,
+            'customer_id' => $farmer->id,
+            'provider_id' => $owner->id,
+            'operator_id' => $operator->id,
+            'listing_id' => $demoTractor->id,
+            'category_id' => $tractorCat->id,
             'farm_id' => $demoFarm->id,
-            'service_id' => $plowing->id,
-            'tractor_id' => $demoTractor->id,
-            'owner_id' => $demoOwner->id,
-            'operator_id' => $demoOperator->id,
             'estimated_hectares' => 5,
             'actual_hectares' => 5.2,
             'quoted_price' => 475,
             'final_price' => 494,
             'currency' => 'AZN',
+            'location_lat' => $demoFarm->latitude,
+            'location_lng' => $demoFarm->longitude,
         ]);
 
         Payment::factory()->completed()->create([
             'booking_id' => $completed->id,
-            'payer_id' => $demoFarmer->id,
-            'payee_id' => $demoOwner->id,
+            'payer_id' => $farmer->id,
+            'payee_id' => $owner->id,
             'amount' => $completed->final_price,
             'currency' => 'AZN',
             'method' => 'mobile_money',
@@ -164,37 +241,57 @@ class DemoDataSeeder extends Seeder
 
         Review::factory()->create([
             'booking_id' => $completed->id,
-            'reviewer_id' => $demoFarmer->id,
-            'reviewee_id' => $demoOwner->id,
-            'tractor_id' => $demoTractor->id,
+            'reviewer_id' => $farmer->id,
+            'reviewee_id' => $owner->id,
+            'listing_id' => $demoTractor->id,
             'rating' => 5,
-            'direction' => 'farmer_to_owner',
+            'direction' => 'customer_to_provider',
             'comment' => 'Çox peşəkar iş, vaxtından əvvəl bitirdilər. Təşəkkürlər!',
         ]);
 
         Booking::factory()->cancelled()->create([
-            'farmer_id' => $demoFarmer->id,
+            'customer_id' => $farmer->id,
+            'provider_id' => $owner->id,
+            'listing_id' => $demoTractor->id,
+            'category_id' => $tractorCat->id,
             'farm_id' => $demoFarm->id,
-            'service_id' => $plowing->id,
         ]);
 
-        // Random bookings across the rest of the demo population
-        $tractors = Tractor::query()->with('owner', 'operator')->get();
+        // --- A wider population of dual-capability members ------------------
+        $members = User::factory()->count(6)->create()->each(function (User $u) use ($tractorCat) {
+            $u->assignRole(UserRole::Member->value);
+            Farm::factory()->create(['user_id' => $u->id]);
+            Listing::factory()->create([
+                'provider_id' => $u->id,
+                'category_id' => $tractorCat->id,
+            ]);
+        });
 
-        $farmers->each(function (User $farmer) use ($tractors, $services) {
-            $farm = $farmer->farms->first();
+        // Random rental bookings — always against someone else's listing.
+        $rentals = Listing::query()->where('type', ListingType::Rental->value)->get();
+
+        $members->each(function (User $member) use ($rentals) {
+            $farm = $member->farms->first();
             if (! $farm) {
                 return;
             }
+
+            $candidates = $rentals->where('provider_id', '!=', $member->id);
+            if ($candidates->isEmpty()) {
+                return;
+            }
+
             for ($i = 0; $i < fake()->numberBetween(1, 3); $i++) {
-                $tractor = $tractors->random();
+                $listing = $candidates->random();
                 Booking::factory()->create([
-                    'farmer_id' => $farmer->id,
+                    'customer_id' => $member->id,
+                    'provider_id' => $listing->provider_id,
+                    'operator_id' => $listing->operator_id,
+                    'listing_id' => $listing->id,
+                    'category_id' => $listing->category_id,
                     'farm_id' => $farm->id,
-                    'service_id' => $services->random()->id,
-                    'tractor_id' => $tractor->id,
-                    'owner_id' => $tractor->owner_id,
-                    'operator_id' => $tractor->operator_id,
+                    'location_lat' => $farm->latitude,
+                    'location_lng' => $farm->longitude,
                     'status' => fake()->randomElement([
                         BookingStatus::Pending->value,
                         BookingStatus::Accepted->value,

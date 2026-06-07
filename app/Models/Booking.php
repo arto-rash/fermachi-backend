@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\BookingKind;
 use App\Enums\BookingStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -19,13 +20,13 @@ class Booking extends Model
 
     protected $fillable = [
         'reference',
-        'farmer_id',
-        'farm_id',
-        'service_id',
-        'tractor_id',
-        'owner_id',
+        'kind',
+        'customer_id',
+        'provider_id',
         'operator_id',
-        'implement_id',
+        'listing_id',
+        'category_id',
+        'farm_id',
         'status',
         'requested_at',
         'scheduled_for',
@@ -36,11 +37,14 @@ class Booking extends Model
         'actual_hectares',
         'estimated_hours',
         'actual_hours',
+        'quantity',
+        'unit_price',
         'quoted_price',
         'final_price',
         'currency',
-        'pickup_lat',
-        'pickup_lng',
+        'location_lat',
+        'location_lng',
+        'location_address',
         'notes',
         'completion_notes',
         'cancellation_reason',
@@ -49,6 +53,7 @@ class Booking extends Model
     protected function casts(): array
     {
         return [
+            'kind' => BookingKind::class,
             'status' => BookingStatus::class,
             'requested_at' => 'datetime',
             'scheduled_for' => 'datetime',
@@ -57,29 +62,50 @@ class Booking extends Model
             'cancelled_at' => 'datetime',
             'estimated_hectares' => 'decimal:2',
             'actual_hectares' => 'decimal:2',
+            'quantity' => 'decimal:2',
+            'unit_price' => 'decimal:2',
             'quoted_price' => 'decimal:2',
             'final_price' => 'decimal:2',
-            'pickup_lat' => 'decimal:7',
-            'pickup_lng' => 'decimal:7',
+            'location_lat' => 'decimal:7',
+            'location_lng' => 'decimal:7',
         ];
     }
 
     protected static function booted(): void
     {
         static::creating(function (self $booking) {
-            $booking->reference ??= 'BK-'.strtoupper(Str::random(10));
+            $prefix = ($booking->kind === BookingKind::Order || $booking->kind === BookingKind::Order->value)
+                ? 'OR-'
+                : 'BK-';
+            $booking->reference ??= $prefix.strtoupper(Str::random(10));
             $booking->requested_at ??= now();
         });
     }
 
-    public function farmer(): BelongsTo
+    public function isOrder(): bool
     {
-        return $this->belongsTo(User::class, 'farmer_id');
+        return $this->kind === BookingKind::Order;
     }
 
-    public function owner(): BelongsTo
+    /**
+     * An open request: a customer asked for a category of work/goods without
+     * picking a specific listing, and no provider has claimed it yet.
+     */
+    public function isOpen(): bool
     {
-        return $this->belongsTo(User::class, 'owner_id');
+        return $this->listing_id === null
+            && $this->provider_id === null
+            && $this->status === BookingStatus::Pending;
+    }
+
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'customer_id');
+    }
+
+    public function provider(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'provider_id');
     }
 
     public function operator(): BelongsTo
@@ -92,19 +118,14 @@ class Booking extends Model
         return $this->belongsTo(Farm::class);
     }
 
-    public function service(): BelongsTo
+    public function category(): BelongsTo
     {
-        return $this->belongsTo(Service::class);
+        return $this->belongsTo(Category::class);
     }
 
-    public function tractor(): BelongsTo
+    public function listing(): BelongsTo
     {
-        return $this->belongsTo(Tractor::class);
-    }
-
-    public function implementUsed(): BelongsTo
-    {
-        return $this->belongsTo(Implement::class, 'implement_id');
+        return $this->belongsTo(Listing::class);
     }
 
     public function payments(): HasMany
@@ -125,9 +146,32 @@ class Booking extends Model
     public function scopeForUser(Builder $q, User $user): Builder
     {
         return $q->where(function (Builder $sub) use ($user) {
-            $sub->where('farmer_id', $user->id)
-                ->orWhere('owner_id', $user->id)
+            $sub->where('customer_id', $user->id)
+                ->orWhere('provider_id', $user->id)
                 ->orWhere('operator_id', $user->id);
         });
+    }
+
+    /** Pending open requests not yet tied to a listing or provider. */
+    public function scopeOpen(Builder $q): Builder
+    {
+        return $q->whereNull('listing_id')
+            ->whereNull('provider_id')
+            ->where('status', BookingStatus::Pending->value);
+    }
+
+    /**
+     * Haversine filter on the booking's job/delivery location. Rows without
+     * coordinates are excluded; results are ordered nearest-first.
+     */
+    public function scopeWithinLocation(Builder $q, float $lat, float $lng, float $km): Builder
+    {
+        $expr = '6371 * acos(cos(radians(?)) * cos(radians(location_lat)) * cos(radians(location_lng) - radians(?)) + sin(radians(?)) * sin(radians(location_lat)))';
+
+        return $q->whereNotNull('location_lat')
+            ->whereNotNull('location_lng')
+            ->whereRaw("$expr <= ?", [$lat, $lng, $lat, $km])
+            ->selectRaw("bookings.*, $expr AS distance_km", [$lat, $lng, $lat])
+            ->orderBy('distance_km');
     }
 }

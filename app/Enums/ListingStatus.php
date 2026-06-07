@@ -2,12 +2,13 @@
 
 namespace App\Enums;
 
-enum TractorStatus: string
+enum ListingStatus: string
 {
     case Available = 'available';
     case Busy = 'busy';
     case Maintenance = 'maintenance';
     case Inactive = 'inactive';
+    case OutOfStock = 'out_of_stock'; // goods with no remaining quantity
 
     public static function values(): array
     {

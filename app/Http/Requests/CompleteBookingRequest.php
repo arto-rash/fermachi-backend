@@ -16,6 +16,7 @@ class CompleteBookingRequest extends FormRequest
         return [
             'actual_hectares' => ['nullable', 'numeric', 'min:0'],
             'actual_hours' => ['nullable', 'integer', 'min:0', 'max:240'],
+            'quantity' => ['nullable', 'numeric', 'min:0'],
             'final_price' => ['required', 'numeric', 'min:0'],
             'completion_notes' => ['nullable', 'string', 'max:2000'],
         ];

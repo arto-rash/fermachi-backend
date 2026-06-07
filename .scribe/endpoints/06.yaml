@@ -1,19 +1,21 @@
-name: 'Owner: Tractors'
+name: 'Provider: Listings'
 description: |-
 
-  CRUD for tractors owned by the authenticated user.
+  CRUD for listings owned by the authenticated user. Any user can provide —
+  no special role is required.
 endpoints:
   -
     custom: []
     httpMethods:
       - GET
-    uri: api/owner/tractors
+    uri: api/provider/listings
     metadata:
       custom: []
-      groupName: 'Owner: Tractors'
+      groupName: 'Provider: Listings'
       groupDescription: |-
 
-        CRUD for tractors owned by the authenticated user.
+        CRUD for listings owned by the authenticated user. Any user can provide —
+        no special role is required.
       subgroup: ''
       subgroupDescription: ''
       title: ''
@@ -39,7 +41,7 @@ endpoints:
         headers:
           cache-control: 'no-cache, private'
           content-type: application/json
-          access-control-allow-origin: '*'
+          access-control-allow-origin: 'http://localhost:3000'
         description: null
     responseFields: []
     auth:
@@ -53,13 +55,14 @@ endpoints:
     custom: []
     httpMethods:
       - POST
-    uri: api/owner/tractors
+    uri: api/provider/listings
     metadata:
       custom: []
-      groupName: 'Owner: Tractors'
+      groupName: 'Provider: Listings'
       groupDescription: |-
 
-        CRUD for tractors owned by the authenticated user.
+        CRUD for listings owned by the authenticated user. Any user can provide —
+        no special role is required.
       subgroup: ''
       subgroupDescription: ''
       title: ''
@@ -75,21 +78,35 @@ endpoints:
     queryParameters: []
     cleanQueryParameters: []
     bodyParameters:
-      name:
+      category_id:
         custom: []
-        name: name
-        description: 'Must not be greater than 80 characters.'
-        required: false
-        example: b
-        type: string
+        name: category_id
+        description: 'The <code>id</code> of an existing record in the categories table.'
+        required: true
+        example: 16
+        type: integer
         enumValues: []
         exampleWasSpecified: false
-        nullable: true
+        nullable: false
         deprecated: false
-      make:
+      type:
         custom: []
-        name: make
-        description: 'Must not be greater than 80 characters.'
+        name: type
+        description: ''
+        required: true
+        example: rental
+        type: string
+        enumValues:
+          - rental
+          - service
+          - goods
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+      title:
+        custom: []
+        name: title
+        description: 'Must not be greater than 120 characters.'
         required: true
         example: 'n'
         type: string
@@ -97,45 +114,12 @@ endpoints:
         exampleWasSpecified: false
         nullable: false
         deprecated: false
-      model:
+      description:
         custom: []
-        name: model
-        description: 'Must not be greater than 80 characters.'
-        required: true
-        example: g
-        type: string
-        enumValues: []
-        exampleWasSpecified: false
-        nullable: false
-        deprecated: false
-      year:
-        custom: []
-        name: year
-        description: 'Must be between 1950 and 2100.'
+        name: description
+        description: ''
         required: false
-        example: 1951
-        type: integer
-        enumValues: []
-        exampleWasSpecified: false
-        nullable: true
-        deprecated: false
-      horsepower:
-        custom: []
-        name: horsepower
-        description: 'Must be between 10 and 800.'
-        required: false
-        example: 10
-        type: integer
-        enumValues: []
-        exampleWasSpecified: false
-        nullable: true
-        deprecated: false
-      registration_number:
-        custom: []
-        name: registration_number
-        description: 'Must not be greater than 32 characters.'
-        required: false
-        example: i
+        example: 'Eius et animi quos velit et.'
         type: string
         enumValues: []
         exampleWasSpecified: false
@@ -153,23 +137,13 @@ endpoints:
           - busy
           - maintenance
           - inactive
+          - out_of_stock
         exampleWasSpecified: false
         nullable: true
         deprecated: false
-      hourly_rate:
+      price:
         custom: []
-        name: hourly_rate
-        description: 'Must be at least 0.'
-        required: false
-        example: 76
-        type: number
-        enumValues: []
-        exampleWasSpecified: false
-        nullable: true
-        deprecated: false
-      daily_rate:
-        custom: []
-        name: daily_rate
+        name: price
         description: 'Must be at least 0.'
         required: false
         example: 60
@@ -178,13 +152,30 @@ endpoints:
         exampleWasSpecified: false
         nullable: true
         deprecated: false
-      per_hectare_rate:
+      price_unit:
         custom: []
-        name: per_hectare_rate
-        description: 'Must be at least 0.'
+        name: price_unit
+        description: ''
         required: false
-        example: 42
-        type: number
+        example: per_trip
+        type: string
+        enumValues:
+          - per_hour
+          - per_day
+          - per_hectare
+          - per_trip
+          - per_item
+          - per_kg
+        exampleWasSpecified: false
+        nullable: true
+        deprecated: false
+      currency:
+        custom: []
+        name: currency
+        description: 'Must be 3 characters.'
+        required: false
+        example: dlj
+        type: string
         enumValues: []
         exampleWasSpecified: false
         nullable: true
@@ -205,7 +196,7 @@ endpoints:
         name: current_lng
         description: 'Must be between -180 and 180.'
         required: false
-        example: -179
+        example: -180
         type: number
         enumValues: []
         exampleWasSpecified: false
@@ -216,8 +207,30 @@ endpoints:
         name: service_radius_km
         description: 'Must be between 1 and 500.'
         required: false
-        example: 2
+        example: 1
         type: number
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: true
+        deprecated: false
+      quantity_available:
+        custom: []
+        name: quantity_available
+        description: 'Must be at least 0.'
+        required: false
+        example: 7
+        type: number
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: true
+        deprecated: false
+      unit:
+        custom: []
+        name: unit
+        description: 'Must not be greater than 32 characters.'
+        required: false
+        example: w
+        type: string
         enumValues: []
         exampleWasSpecified: false
         nullable: true
@@ -233,61 +246,44 @@ endpoints:
         exampleWasSpecified: false
         nullable: true
         deprecated: false
-      description:
+      photo_url:
         custom: []
-        name: description
-        description: ''
+        name: photo_url
+        description: 'Must not be greater than 2048 characters.'
         required: false
-        example: 'Eius et animi quos velit et.'
+        example: 'http://bailey.com/'
         type: string
         enumValues: []
         exampleWasSpecified: false
         nullable: true
         deprecated: false
-      implements:
+      attributes:
         custom: []
-        name: implements
-        description: 'The <code>id</code> of an existing record in the implements table.'
+        name: attributes
+        description: ''
         required: false
-        example:
-          - 16
-        type: 'integer[]'
+        example: null
+        type: object
         enumValues: []
         exampleWasSpecified: false
-        nullable: false
-        deprecated: false
-      services:
-        custom: []
-        name: services
-        description: 'The <code>id</code> of an existing record in the services table.'
-        required: false
-        example:
-          - 16
-        type: 'integer[]'
-        enumValues: []
-        exampleWasSpecified: false
-        nullable: false
+        nullable: true
         deprecated: false
     cleanBodyParameters:
-      name: b
-      make: 'n'
-      model: g
-      year: 1951
-      horsepower: 10
-      registration_number: i
-      status: inactive
-      hourly_rate: 76
-      daily_rate: 60
-      per_hectare_rate: 42
-      current_lat: -89
-      current_lng: -179
-      service_radius_km: 2
-      operator_id: 16
+      category_id: 16
+      type: rental
+      title: 'n'
       description: 'Eius et animi quos velit et.'
-      implements:
-        - 16
-      services:
-        - 16
+      status: inactive
+      price: 60
+      price_unit: per_trip
+      currency: dlj
+      current_lat: -89
+      current_lng: -180
+      service_radius_km: 1
+      quantity_available: 7
+      unit: w
+      operator_id: 16
+      photo_url: 'http://bailey.com/'
     fileParameters: []
     responses: []
     responseFields: []
@@ -302,13 +298,14 @@ endpoints:
     custom: []
     httpMethods:
       - GET
-    uri: 'api/owner/tractors/{id}'
+    uri: 'api/provider/listings/{id}'
     metadata:
       custom: []
-      groupName: 'Owner: Tractors'
+      groupName: 'Provider: Listings'
       groupDescription: |-
 
-        CRUD for tractors owned by the authenticated user.
+        CRUD for listings owned by the authenticated user. Any user can provide —
+        no special role is required.
       subgroup: ''
       subgroupDescription: ''
       title: ''
@@ -323,7 +320,7 @@ endpoints:
       id:
         custom: []
         name: id
-        description: 'The ID of the tractor.'
+        description: 'The ID of the listing.'
         required: true
         example: 1
         type: integer
@@ -346,7 +343,7 @@ endpoints:
         headers:
           cache-control: 'no-cache, private'
           content-type: application/json
-          access-control-allow-origin: '*'
+          access-control-allow-origin: 'http://localhost:3000'
         description: null
     responseFields: []
     auth:
@@ -361,13 +358,14 @@ endpoints:
     httpMethods:
       - PUT
       - PATCH
-    uri: 'api/owner/tractors/{id}'
+    uri: 'api/provider/listings/{id}'
     metadata:
       custom: []
-      groupName: 'Owner: Tractors'
+      groupName: 'Provider: Listings'
       groupDescription: |-
 
-        CRUD for tractors owned by the authenticated user.
+        CRUD for listings owned by the authenticated user. Any user can provide —
+        no special role is required.
       subgroup: ''
       subgroupDescription: ''
       title: ''
@@ -382,7 +380,7 @@ endpoints:
       id:
         custom: []
         name: id
-        description: 'The ID of the tractor.'
+        description: 'The ID of the listing.'
         required: true
         example: 1
         type: integer
@@ -395,21 +393,35 @@ endpoints:
     queryParameters: []
     cleanQueryParameters: []
     bodyParameters:
-      name:
+      category_id:
         custom: []
-        name: name
-        description: 'Must not be greater than 80 characters.'
-        required: false
-        example: b
-        type: string
+        name: category_id
+        description: 'The <code>id</code> of an existing record in the categories table.'
+        required: true
+        example: 16
+        type: integer
         enumValues: []
         exampleWasSpecified: false
-        nullable: true
+        nullable: false
         deprecated: false
-      make:
+      type:
         custom: []
-        name: make
-        description: 'Must not be greater than 80 characters.'
+        name: type
+        description: ''
+        required: true
+        example: goods
+        type: string
+        enumValues:
+          - rental
+          - service
+          - goods
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+      title:
+        custom: []
+        name: title
+        description: 'Must not be greater than 120 characters.'
         required: true
         example: 'n'
         type: string
@@ -417,45 +429,12 @@ endpoints:
         exampleWasSpecified: false
         nullable: false
         deprecated: false
-      model:
+      description:
         custom: []
-        name: model
-        description: 'Must not be greater than 80 characters.'
-        required: true
-        example: g
-        type: string
-        enumValues: []
-        exampleWasSpecified: false
-        nullable: false
-        deprecated: false
-      year:
-        custom: []
-        name: year
-        description: 'Must be between 1950 and 2100.'
+        name: description
+        description: ''
         required: false
-        example: 1951
-        type: integer
-        enumValues: []
-        exampleWasSpecified: false
-        nullable: true
-        deprecated: false
-      horsepower:
-        custom: []
-        name: horsepower
-        description: 'Must be between 10 and 800.'
-        required: false
-        example: 10
-        type: integer
-        enumValues: []
-        exampleWasSpecified: false
-        nullable: true
-        deprecated: false
-      registration_number:
-        custom: []
-        name: registration_number
-        description: 'Must not be greater than 32 characters.'
-        required: false
-        example: i
+        example: 'Eius et animi quos velit et.'
         type: string
         enumValues: []
         exampleWasSpecified: false
@@ -466,30 +445,20 @@ endpoints:
         name: status
         description: ''
         required: false
-        example: inactive
+        example: out_of_stock
         type: string
         enumValues:
           - available
           - busy
           - maintenance
           - inactive
+          - out_of_stock
         exampleWasSpecified: false
         nullable: true
         deprecated: false
-      hourly_rate:
+      price:
         custom: []
-        name: hourly_rate
-        description: 'Must be at least 0.'
-        required: false
-        example: 76
-        type: number
-        enumValues: []
-        exampleWasSpecified: false
-        nullable: true
-        deprecated: false
-      daily_rate:
-        custom: []
-        name: daily_rate
+        name: price
         description: 'Must be at least 0.'
         required: false
         example: 60
@@ -498,13 +467,30 @@ endpoints:
         exampleWasSpecified: false
         nullable: true
         deprecated: false
-      per_hectare_rate:
+      price_unit:
         custom: []
-        name: per_hectare_rate
-        description: 'Must be at least 0.'
+        name: price_unit
+        description: ''
         required: false
-        example: 42
-        type: number
+        example: per_hectare
+        type: string
+        enumValues:
+          - per_hour
+          - per_day
+          - per_hectare
+          - per_trip
+          - per_item
+          - per_kg
+        exampleWasSpecified: false
+        nullable: true
+        deprecated: false
+      currency:
+        custom: []
+        name: currency
+        description: 'Must be 3 characters.'
+        required: false
+        example: dlj
+        type: string
         enumValues: []
         exampleWasSpecified: false
         nullable: true
@@ -525,7 +511,7 @@ endpoints:
         name: current_lng
         description: 'Must be between -180 and 180.'
         required: false
-        example: -179
+        example: -180
         type: number
         enumValues: []
         exampleWasSpecified: false
@@ -536,8 +522,30 @@ endpoints:
         name: service_radius_km
         description: 'Must be between 1 and 500.'
         required: false
-        example: 2
+        example: 1
         type: number
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: true
+        deprecated: false
+      quantity_available:
+        custom: []
+        name: quantity_available
+        description: 'Must be at least 0.'
+        required: false
+        example: 7
+        type: number
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: true
+        deprecated: false
+      unit:
+        custom: []
+        name: unit
+        description: 'Must not be greater than 32 characters.'
+        required: false
+        example: w
+        type: string
         enumValues: []
         exampleWasSpecified: false
         nullable: true
@@ -553,61 +561,44 @@ endpoints:
         exampleWasSpecified: false
         nullable: true
         deprecated: false
-      description:
+      photo_url:
         custom: []
-        name: description
-        description: ''
+        name: photo_url
+        description: 'Must not be greater than 2048 characters.'
         required: false
-        example: 'Eius et animi quos velit et.'
+        example: 'http://bailey.com/'
         type: string
         enumValues: []
         exampleWasSpecified: false
         nullable: true
         deprecated: false
-      implements:
+      attributes:
         custom: []
-        name: implements
-        description: 'The <code>id</code> of an existing record in the implements table.'
+        name: attributes
+        description: ''
         required: false
-        example:
-          - 16
-        type: 'integer[]'
+        example: null
+        type: object
         enumValues: []
         exampleWasSpecified: false
-        nullable: false
-        deprecated: false
-      services:
-        custom: []
-        name: services
-        description: 'The <code>id</code> of an existing record in the services table.'
-        required: false
-        example:
-          - 16
-        type: 'integer[]'
-        enumValues: []
-        exampleWasSpecified: false
-        nullable: false
+        nullable: true
         deprecated: false
     cleanBodyParameters:
-      name: b
-      make: 'n'
-      model: g
-      year: 1951
-      horsepower: 10
-      registration_number: i
-      status: inactive
-      hourly_rate: 76
-      daily_rate: 60
-      per_hectare_rate: 42
-      current_lat: -89
-      current_lng: -179
-      service_radius_km: 2
-      operator_id: 16
+      category_id: 16
+      type: goods
+      title: 'n'
       description: 'Eius et animi quos velit et.'
-      implements:
-        - 16
-      services:
-        - 16
+      status: out_of_stock
+      price: 60
+      price_unit: per_hectare
+      currency: dlj
+      current_lat: -89
+      current_lng: -180
+      service_radius_km: 1
+      quantity_available: 7
+      unit: w
+      operator_id: 16
+      photo_url: 'http://bailey.com/'
     fileParameters: []
     responses: []
     responseFields: []
@@ -622,13 +613,14 @@ endpoints:
     custom: []
     httpMethods:
       - DELETE
-    uri: 'api/owner/tractors/{id}'
+    uri: 'api/provider/listings/{id}'
     metadata:
       custom: []
-      groupName: 'Owner: Tractors'
+      groupName: 'Provider: Listings'
       groupDescription: |-
 
-        CRUD for tractors owned by the authenticated user.
+        CRUD for listings owned by the authenticated user. Any user can provide —
+        no special role is required.
       subgroup: ''
       subgroupDescription: ''
       title: ''
@@ -643,7 +635,7 @@ endpoints:
       id:
         custom: []
         name: id
-        description: 'The ID of the tractor.'
+        description: 'The ID of the listing.'
         required: true
         example: 1
         type: integer

@@ -6,6 +6,11 @@ use App\Enums\BookingStatus;
 use App\Models\Booking;
 use App\Models\User;
 
+/**
+ * Authorization is purely ownership/participant based so a single account can
+ * act as both customer and provider. Per-`kind` rules keep goods orders from
+ * using the scheduled-job-only transitions (start/scheduled).
+ */
 class BookingPolicy
 {
     public function before(User $user): ?bool
@@ -24,52 +29,63 @@ class BookingPolicy
             return false;
         }
 
-        return $booking->farmer_id === $user->id;
+        return $booking->customer_id === $user->id;
     }
 
     public function accept(User $user, Booking $booking): bool
     {
-        if ($booking->status !== BookingStatus::Pending) {
-            return false;
-        }
+        return $booking->status === BookingStatus::Pending
+            && $booking->provider_id === $user->id;
+    }
 
-        // Owner accepting their own booking, or any owner if not yet assigned
-        return $user->isOwner();
+    /**
+     * Any member (except the requester) may claim an unclaimed open request.
+     */
+    public function claim(User $user, Booking $booking): bool
+    {
+        return $booking->isOpen() && $booking->customer_id !== $user->id;
     }
 
     public function decline(User $user, Booking $booking): bool
     {
-        if ($booking->status !== BookingStatus::Pending) {
-            return false;
-        }
-
-        return $user->isOwner() && ($booking->owner_id === null || $booking->owner_id === $user->id);
+        return $booking->status === BookingStatus::Pending
+            && $booking->provider_id === $user->id;
     }
 
     public function start(User $user, Booking $booking): bool
     {
+        // Goods orders have no in-progress step.
+        if ($booking->isOrder()) {
+            return false;
+        }
+
         if (! in_array($booking->status, [BookingStatus::Accepted, BookingStatus::Scheduled], true)) {
             return false;
         }
 
-        return $booking->owner_id === $user->id || $booking->operator_id === $user->id;
+        return $booking->provider_id === $user->id || $booking->operator_id === $user->id;
     }
 
     public function complete(User $user, Booking $booking): bool
     {
-        if ($booking->status !== BookingStatus::InProgress) {
+        $isParty = $booking->provider_id === $user->id || $booking->operator_id === $user->id;
+        if (! $isParty) {
             return false;
         }
 
-        return $booking->owner_id === $user->id || $booking->operator_id === $user->id;
+        return $booking->isOrder()
+            ? $booking->status === BookingStatus::Accepted
+            : $booking->status === BookingStatus::InProgress;
     }
 
     public function pay(User $user, Booking $booking): bool
     {
-        return $booking->farmer_id === $user->id && in_array($booking->status, [
-            BookingStatus::Completed,
-            BookingStatus::InProgress,
-        ], true);
+        $payable = $booking->isOrder()
+            ? [BookingStatus::Completed]
+            : [BookingStatus::Completed, BookingStatus::InProgress];
+
+        return $booking->customer_id === $user->id
+            && in_array($booking->status, $payable, true);
     }
 
     public function review(User $user, Booking $booking): bool
@@ -81,7 +97,7 @@ class BookingPolicy
     protected function isParticipant(User $user, Booking $booking): bool
     {
         return in_array($user->id, array_filter([
-            $booking->farmer_id, $booking->owner_id, $booking->operator_id,
+            $booking->customer_id, $booking->provider_id, $booking->operator_id,
         ]), true);
     }
 }

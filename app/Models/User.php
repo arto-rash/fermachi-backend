@@ -52,24 +52,24 @@ class User extends Authenticatable
         return $this->hasMany(Farm::class);
     }
 
-    public function ownedTractors(): HasMany
+    public function listings(): HasMany
     {
-        return $this->hasMany(Tractor::class, 'owner_id');
+        return $this->hasMany(Listing::class, 'provider_id');
     }
 
-    public function operatedTractors(): HasMany
+    public function operatedListings(): HasMany
     {
-        return $this->hasMany(Tractor::class, 'operator_id');
+        return $this->hasMany(Listing::class, 'operator_id');
     }
 
-    public function bookingsAsFarmer(): HasMany
+    public function ordersAsCustomer(): HasMany
     {
-        return $this->hasMany(Booking::class, 'farmer_id');
+        return $this->hasMany(Booking::class, 'customer_id');
     }
 
-    public function bookingsAsOwner(): HasMany
+    public function bookingsAsProvider(): HasMany
     {
-        return $this->hasMany(Booking::class, 'owner_id');
+        return $this->hasMany(Booking::class, 'provider_id');
     }
 
     public function bookingsAsOperator(): HasMany
@@ -90,16 +90,6 @@ class User extends Authenticatable
     public function deviceTokens(): HasMany
     {
         return $this->hasMany(DeviceToken::class);
-    }
-
-    public function isFarmer(): bool
-    {
-        return $this->hasRole(UserRole::Farmer->value);
-    }
-
-    public function isOwner(): bool
-    {
-        return $this->hasRole(UserRole::Owner->value);
     }
 
     public function isOperator(): bool

@@ -12,14 +12,25 @@ class BookingResource extends JsonResource
         return [
             'id' => $this->id,
             'reference' => $this->reference,
+            'kind' => $this->kind?->value,
             'status' => $this->status?->value,
+            'is_open' => $this->listing_id === null && $this->provider_id === null
+                && $this->status?->value === 'pending',
+            'distance_km' => isset($this->distance_km) ? round((float) $this->distance_km, 2) : null,
             'currency' => $this->currency,
             'estimated_hectares' => $this->estimated_hectares !== null ? (float) $this->estimated_hectares : null,
             'actual_hectares' => $this->actual_hectares !== null ? (float) $this->actual_hectares : null,
             'estimated_hours' => $this->estimated_hours,
             'actual_hours' => $this->actual_hours,
+            'quantity' => $this->quantity !== null ? (float) $this->quantity : null,
+            'unit_price' => $this->unit_price !== null ? (float) $this->unit_price : null,
             'quoted_price' => $this->quoted_price !== null ? (float) $this->quoted_price : null,
             'final_price' => $this->final_price !== null ? (float) $this->final_price : null,
+            'location' => [
+                'lat' => $this->location_lat !== null ? (float) $this->location_lat : null,
+                'lng' => $this->location_lng !== null ? (float) $this->location_lng : null,
+                'address' => $this->location_address,
+            ],
             'notes' => $this->notes,
             'completion_notes' => $this->completion_notes,
             'cancellation_reason' => $this->cancellation_reason,
@@ -28,12 +39,12 @@ class BookingResource extends JsonResource
             'started_at' => $this->started_at?->toIso8601String(),
             'completed_at' => $this->completed_at?->toIso8601String(),
             'cancelled_at' => $this->cancelled_at?->toIso8601String(),
-            'farmer' => UserResource::make($this->whenLoaded('farmer')),
-            'owner' => UserResource::make($this->whenLoaded('owner')),
+            'customer' => UserResource::make($this->whenLoaded('customer')),
+            'provider' => UserResource::make($this->whenLoaded('provider')),
             'operator' => UserResource::make($this->whenLoaded('operator')),
             'farm' => FarmResource::make($this->whenLoaded('farm')),
-            'service' => ServiceResource::make($this->whenLoaded('service')),
-            'tractor' => TractorResource::make($this->whenLoaded('tractor')),
+            'category' => CategoryResource::make($this->whenLoaded('category')),
+            'listing' => ListingResource::make($this->whenLoaded('listing')),
         ];
     }
 }

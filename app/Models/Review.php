@@ -15,7 +15,7 @@ class Review extends Model
         'booking_id',
         'reviewer_id',
         'reviewee_id',
-        'tractor_id',
+        'listing_id',
         'rating',
         'comment',
         'direction',
@@ -43,8 +43,8 @@ class Review extends Model
         return $this->belongsTo(User::class, 'reviewee_id');
     }
 
-    public function tractor(): BelongsTo
+    public function listing(): BelongsTo
     {
-        return $this->belongsTo(Tractor::class);
+        return $this->belongsTo(Listing::class);
     }
 }

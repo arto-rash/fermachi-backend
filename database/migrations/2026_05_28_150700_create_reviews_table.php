@@ -13,15 +13,15 @@ return new class extends Migration
             $table->foreignId('booking_id')->constrained()->cascadeOnDelete();
             $table->foreignId('reviewer_id')->constrained('users')->cascadeOnDelete();
             $table->foreignId('reviewee_id')->constrained('users')->cascadeOnDelete();
-            $table->foreignId('tractor_id')->nullable()->constrained()->nullOnDelete();
+            $table->foreignId('listing_id')->nullable()->constrained()->nullOnDelete();
             $table->unsignedTinyInteger('rating'); // 1-5
             $table->text('comment')->nullable();
-            $table->string('direction'); // farmer_to_owner | owner_to_farmer
+            $table->string('direction'); // customer_to_provider | provider_to_customer
             $table->timestamps();
 
             $table->unique(['booking_id', 'reviewer_id']);
             $table->index('reviewee_id');
-            $table->index('tractor_id');
+            $table->index('listing_id');
         });
     }
 

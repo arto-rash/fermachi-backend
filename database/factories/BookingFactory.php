@@ -2,9 +2,9 @@
 
 namespace Database\Factories;
 
+use App\Enums\BookingKind;
 use App\Enums\BookingStatus;
-use App\Models\Farm;
-use App\Models\Service;
+use App\Models\Listing;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -16,9 +16,9 @@ class BookingFactory extends Factory
     public function definition(): array
     {
         return [
-            'farmer_id' => User::factory(),
-            'farm_id' => Farm::factory(),
-            'service_id' => Service::factory(),
+            'kind' => BookingKind::Booking->value,
+            'customer_id' => User::factory(),
+            'listing_id' => Listing::factory(),
             'status' => BookingStatus::Pending->value,
             'requested_at' => now(),
             'scheduled_for' => now()->addDays(fake()->numberBetween(1, 14)),
@@ -53,6 +53,23 @@ class BookingFactory extends Factory
             'status' => BookingStatus::Cancelled->value,
             'cancelled_at' => now()->subHour(),
             'cancellation_reason' => 'Hava şəraiti uyğun deyildi',
+        ]);
+    }
+
+    /**
+     * A goods purchase — quantity-based, no scheduling or operator.
+     */
+    public function order(): static
+    {
+        return $this->state(fn () => [
+            'kind' => BookingKind::Order->value,
+            'listing_id' => Listing::factory()->goods(),
+            'scheduled_for' => null,
+            'operator_id' => null,
+            'estimated_hectares' => null,
+            'estimated_hours' => null,
+            'quantity' => fake()->randomFloat(2, 1, 100),
+            'unit_price' => fake()->randomFloat(2, 1, 50),
         ]);
     }
 }

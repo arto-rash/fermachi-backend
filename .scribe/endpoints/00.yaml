@@ -14,8 +14,9 @@ endpoints:
       subgroupDescription: ''
       title: 'Register a new user.'
       description: |-
-        Creates a user with one of the consumer-facing roles (farmer / owner / operator)
-        and returns a Sanctum bearer token.
+        Every user gets the base `member` capability — a single account can both
+        buy (place bookings/orders) and sell (publish listings). Returns a Sanctum
+        bearer token.
       authenticated: true
       deprecated: false
     headers:
@@ -71,20 +72,6 @@ endpoints:
         exampleWasSpecified: false
         nullable: false
         deprecated: false
-      role:
-        custom: []
-        name: role
-        description: ''
-        required: true
-        example: farmer
-        type: string
-        enumValues:
-          - farmer
-          - owner
-          - operator
-        exampleWasSpecified: false
-        nullable: false
-        deprecated: false
       country:
         custom: []
         name: country
@@ -134,7 +121,6 @@ endpoints:
       email: zbailey@example.net
       phone: i
       password: architecto
-      role: farmer
       country: ng
       region: z
       home_lat: -90
@@ -254,7 +240,7 @@ endpoints:
         headers:
           cache-control: 'no-cache, private'
           content-type: application/json
-          access-control-allow-origin: '*'
+          access-control-allow-origin: 'http://localhost:3000'
         description: null
     responseFields: []
     auth:

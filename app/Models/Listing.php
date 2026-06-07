@@ -2,47 +2,50 @@
 
 namespace App\Models;
 
-use App\Enums\TractorStatus;
+use App\Enums\ListingStatus;
+use App\Enums\ListingType;
+use App\Enums\PriceUnit;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-class Tractor extends Model
+class Listing extends Model
 {
-    /** @use HasFactory<\Database\Factories\TractorFactory> */
+    /** @use HasFactory<\Database\Factories\ListingFactory> */
     use HasFactory, SoftDeletes;
 
     protected $fillable = [
-        'owner_id',
+        'provider_id',
         'operator_id',
-        'name',
-        'make',
-        'model',
-        'year',
-        'horsepower',
-        'registration_number',
+        'category_id',
+        'type',
+        'title',
+        'description',
         'status',
-        'hourly_rate',
-        'daily_rate',
-        'per_hectare_rate',
+        'price',
+        'price_unit',
+        'currency',
         'current_lat',
         'current_lng',
         'service_radius_km',
+        'quantity_available',
+        'unit',
         'photo_url',
-        'description',
+        'attributes',
     ];
 
     protected function casts(): array
     {
         return [
-            'status' => TractorStatus::class,
-            'hourly_rate' => 'decimal:2',
-            'daily_rate' => 'decimal:2',
-            'per_hectare_rate' => 'decimal:2',
+            'type' => ListingType::class,
+            'status' => ListingStatus::class,
+            'price_unit' => PriceUnit::class,
+            'attributes' => 'array',
+            'price' => 'decimal:2',
+            'quantity_available' => 'decimal:2',
             'current_lat' => 'decimal:7',
             'current_lng' => 'decimal:7',
             'service_radius_km' => 'decimal:2',
@@ -50,9 +53,9 @@ class Tractor extends Model
         ];
     }
 
-    public function owner(): BelongsTo
+    public function provider(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'owner_id');
+        return $this->belongsTo(User::class, 'provider_id');
     }
 
     public function operator(): BelongsTo
@@ -60,18 +63,9 @@ class Tractor extends Model
         return $this->belongsTo(User::class, 'operator_id');
     }
 
-    public function implements(): BelongsToMany
+    public function category(): BelongsTo
     {
-        return $this->belongsToMany(Implement::class, 'implement_tractor')
-            ->withPivot(['is_owned', 'notes'])
-            ->withTimestamps();
-    }
-
-    public function services(): BelongsToMany
-    {
-        return $this->belongsToMany(Service::class, 'service_tractor')
-            ->withPivot('rate')
-            ->withTimestamps();
+        return $this->belongsTo(Category::class);
     }
 
     public function bookings(): HasMany
@@ -86,11 +80,22 @@ class Tractor extends Model
 
     public function scopeAvailable(Builder $q): Builder
     {
-        return $q->where('status', TractorStatus::Available->value);
+        return $q->where('status', ListingStatus::Available->value);
+    }
+
+    public function scopeOfType(Builder $q, ListingType|string $type): Builder
+    {
+        return $q->where('type', $type instanceof ListingType ? $type->value : $type);
+    }
+
+    public function scopeOfCategory(Builder $q, int $categoryId): Builder
+    {
+        return $q->where('category_id', $categoryId);
     }
 
     /**
      * Approximate distance filter (haversine) — Postgres-friendly raw SQL.
+     * Listings without coordinates (e.g. goods) are naturally excluded.
      */
     public function scopeWithinRadius(Builder $q, float $lat, float $lng, float $km): Builder
     {
@@ -99,7 +104,7 @@ class Tractor extends Model
         return $q->whereNotNull('current_lat')
             ->whereNotNull('current_lng')
             ->whereRaw("$expr <= ?", [$lat, $lng, $lat, $km])
-            ->selectRaw("tractors.*, $expr AS distance_km", [$lat, $lng, $lat])
+            ->selectRaw("listings.*, $expr AS distance_km", [$lat, $lng, $lat])
             ->orderBy('distance_km');
     }
 }

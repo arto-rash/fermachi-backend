@@ -20,7 +20,8 @@ class StoreFarmRequest extends FormRequest
             'country' => ['nullable', 'string', 'size:2'],
             'latitude' => ['required', 'numeric', 'between:-90,90'],
             'longitude' => ['required', 'numeric', 'between:-180,180'],
-            'size_hectares' => ['required', 'numeric', 'min:0.1'],
+            'size_hectares' => ['nullable', 'numeric', 'min:0.1'],
+            'boundary' => ['nullable', 'array'], // GeoJSON Polygon geometry
             'primary_crop' => ['nullable', 'string', 'max:80'],
             'soil_type' => ['nullable', 'string', 'max:80'],
             'notes' => ['nullable', 'string'],

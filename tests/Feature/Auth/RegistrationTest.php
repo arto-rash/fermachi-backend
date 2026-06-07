@@ -16,34 +16,33 @@ class RegistrationTest extends TestCase
         $this->seed(RoleSeeder::class);
     }
 
-    public function test_a_farmer_can_register_and_receive_a_token(): void
+    public function test_a_user_can_register_and_receive_a_token(): void
     {
         $response = $this->postJson('/api/auth/register', [
-            'name' => 'Test Farmer',
-            'email' => 'farmer.test@example.com',
+            'name' => 'Test Member',
+            'email' => 'member.test@example.com',
             'password' => 'password',
             'password_confirmation' => 'password',
-            'role' => 'farmer',
         ]);
 
         $response->assertCreated()
-            ->assertJsonStructure(['token', 'user' => ['id', 'name', 'email', 'roles']]);
+            ->assertJsonStructure(['token', 'user' => ['id', 'name', 'email', 'roles']])
+            ->assertJsonPath('user.roles', ['member']);
 
-        $this->assertDatabaseHas('users', ['email' => 'farmer.test@example.com']);
+        $this->assertDatabaseHas('users', ['email' => 'member.test@example.com']);
     }
 
     public function test_login_returns_a_token_for_valid_credentials(): void
     {
         $this->postJson('/api/auth/register', [
-            'name' => 'Test Owner',
-            'email' => 'owner.test@example.com',
+            'name' => 'Another Member',
+            'email' => 'member2.test@example.com',
             'password' => 'password',
             'password_confirmation' => 'password',
-            'role' => 'owner',
         ])->assertCreated();
 
         $response = $this->postJson('/api/auth/login', [
-            'email' => 'owner.test@example.com',
+            'email' => 'member2.test@example.com',
             'password' => 'password',
         ]);
 

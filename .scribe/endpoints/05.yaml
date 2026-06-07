@@ -64,7 +64,7 @@ endpoints:
         name: method
         description: ''
         required: true
-        example: bank_transfer
+        example: cash
         type: string
         enumValues:
           - cash
@@ -88,7 +88,7 @@ endpoints:
     cleanBodyParameters:
       amount: 27
       currency: ngz
-      method: bank_transfer
+      method: cash
       provider_reference: m
     fileParameters: []
     responses: []
@@ -146,7 +146,7 @@ endpoints:
         headers:
           cache-control: 'no-cache, private'
           content-type: application/json
-          access-control-allow-origin: '*'
+          access-control-allow-origin: 'http://localhost:3000'
         description: null
     responseFields: []
     auth:

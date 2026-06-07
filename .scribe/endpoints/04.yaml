@@ -1,5 +1,8 @@
 name: Bookings
-description: ''
+description: |-
+
+  Bookings cover scheduled rental/service jobs (`kind=booking`) and goods
+  purchases (`kind=order`).
 endpoints:
   -
     custom: []
@@ -9,7 +12,10 @@ endpoints:
     metadata:
       custom: []
       groupName: Bookings
-      groupDescription: ''
+      groupDescription: |-
+
+        Bookings cover scheduled rental/service jobs (`kind=booking`) and goods
+        purchases (`kind=order`).
       subgroup: ''
       subgroupDescription: ''
       title: ''
@@ -35,7 +41,7 @@ endpoints:
         headers:
           cache-control: 'no-cache, private'
           content-type: application/json
-          access-control-allow-origin: '*'
+          access-control-allow-origin: 'http://localhost:3000'
         description: null
     responseFields: []
     auth:
@@ -53,7 +59,10 @@ endpoints:
     metadata:
       custom: []
       groupName: Bookings
-      groupDescription: ''
+      groupDescription: |-
+
+        Bookings cover scheduled rental/service jobs (`kind=booking`) and goods
+        purchases (`kind=order`).
       subgroup: ''
       subgroupDescription: ''
       title: ''
@@ -69,43 +78,21 @@ endpoints:
     queryParameters: []
     cleanQueryParameters: []
     bodyParameters:
+      listing_id:
+        custom: []
+        name: listing_id
+        description: 'The <code>id</code> of an existing record in the listings table.'
+        required: true
+        example: 16
+        type: integer
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
       farm_id:
         custom: []
         name: farm_id
         description: ''
-        required: true
-        example: 16
-        type: integer
-        enumValues: []
-        exampleWasSpecified: false
-        nullable: false
-        deprecated: false
-      service_id:
-        custom: []
-        name: service_id
-        description: 'The <code>id</code> of an existing record in the services table.'
-        required: true
-        example: 16
-        type: integer
-        enumValues: []
-        exampleWasSpecified: false
-        nullable: false
-        deprecated: false
-      tractor_id:
-        custom: []
-        name: tractor_id
-        description: 'The <code>id</code> of an existing record in the tractors table.'
-        required: false
-        example: 16
-        type: integer
-        enumValues: []
-        exampleWasSpecified: false
-        nullable: true
-        deprecated: false
-      implement_id:
-        custom: []
-        name: implement_id
-        description: 'The <code>id</code> of an existing record in the implements table.'
         required: false
         example: 16
         type: integer
@@ -117,12 +104,12 @@ endpoints:
         custom: []
         name: scheduled_for
         description: 'Must be a valid date. Must be a date after <code>now</code>.'
-        required: true
-        example: '2052-06-21'
+        required: false
+        example: '2052-06-30'
         type: string
         enumValues: []
         exampleWasSpecified: false
-        nullable: false
+        nullable: true
         deprecated: false
       estimated_hectares:
         custom: []
@@ -146,24 +133,46 @@ endpoints:
         exampleWasSpecified: false
         nullable: true
         deprecated: false
-      pickup_lat:
+      quantity:
         custom: []
-        name: pickup_lat
-        description: 'Must be between -90 and 90.'
+        name: quantity
+        description: 'Must be at least 0.01.'
         required: false
-        example: -89
+        example: 12
         type: number
         enumValues: []
         exampleWasSpecified: false
         nullable: true
         deprecated: false
-      pickup_lng:
+      location_lat:
         custom: []
-        name: pickup_lng
-        description: 'Must be between -180 and 180.'
+        name: location_lat
+        description: 'This field is required when <code>location_lng</code> is present. Must be between -90 and 90.'
+        required: false
+        example: -90
+        type: number
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: true
+        deprecated: false
+      location_lng:
+        custom: []
+        name: location_lng
+        description: 'This field is required when <code>location_lat</code> is present. Must be between -180 and 180.'
         required: false
         example: -180
         type: number
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: true
+        deprecated: false
+      location_address:
+        custom: []
+        name: location_address
+        description: 'Must not be greater than 255 characters.'
+        required: false
+        example: 'y'
+        type: string
         enumValues: []
         exampleWasSpecified: false
         nullable: true
@@ -173,23 +182,23 @@ endpoints:
         name: notes
         description: 'Must not be greater than 2000 characters.'
         required: false
-        example: i
+        example: v
         type: string
         enumValues: []
         exampleWasSpecified: false
         nullable: true
         deprecated: false
     cleanBodyParameters:
+      listing_id: 16
       farm_id: 16
-      service_id: 16
-      tractor_id: 16
-      implement_id: 16
-      scheduled_for: '2052-06-21'
+      scheduled_for: '2052-06-30'
       estimated_hectares: 39
       estimated_hours: 7
-      pickup_lat: -89
-      pickup_lng: -180
-      notes: i
+      quantity: 12
+      location_lat: -90
+      location_lng: -180
+      location_address: 'y'
+      notes: v
     fileParameters: []
     responses: []
     responseFields: []
@@ -208,7 +217,10 @@ endpoints:
     metadata:
       custom: []
       groupName: Bookings
-      groupDescription: ''
+      groupDescription: |-
+
+        Bookings cover scheduled rental/service jobs (`kind=booking`) and goods
+        purchases (`kind=order`).
       subgroup: ''
       subgroupDescription: ''
       title: ''
@@ -246,7 +258,7 @@ endpoints:
         headers:
           cache-control: 'no-cache, private'
           content-type: application/json
-          access-control-allow-origin: '*'
+          access-control-allow-origin: 'http://localhost:3000'
         description: null
     responseFields: []
     auth:
@@ -264,7 +276,10 @@ endpoints:
     metadata:
       custom: []
       groupName: Bookings
-      groupDescription: ''
+      groupDescription: |-
+
+        Bookings cover scheduled rental/service jobs (`kind=booking`) and goods
+        purchases (`kind=order`).
       subgroup: ''
       subgroupDescription: ''
       title: ''
@@ -311,7 +326,10 @@ endpoints:
     metadata:
       custom: []
       groupName: Bookings
-      groupDescription: ''
+      groupDescription: |-
+
+        Bookings cover scheduled rental/service jobs (`kind=booking`) and goods
+        purchases (`kind=order`).
       subgroup: ''
       subgroupDescription: ''
       title: ''
@@ -339,17 +357,6 @@ endpoints:
     queryParameters: []
     cleanQueryParameters: []
     bodyParameters:
-      tractor_id:
-        custom: []
-        name: tractor_id
-        description: 'The <code>id</code> of an existing record in the tractors table.'
-        required: true
-        example: 16
-        type: integer
-        enumValues: []
-        exampleWasSpecified: false
-        nullable: false
-        deprecated: false
       operator_id:
         custom: []
         name: operator_id
@@ -377,17 +384,16 @@ endpoints:
         name: scheduled_for
         description: 'Must be a valid date. Must be a date after <code>now</code>.'
         required: false
-        example: '2052-06-21'
+        example: '2052-06-30'
         type: string
         enumValues: []
         exampleWasSpecified: false
         nullable: true
         deprecated: false
     cleanBodyParameters:
-      tractor_id: 16
       operator_id: 16
       quoted_price: 39
-      scheduled_for: '2052-06-21'
+      scheduled_for: '2052-06-30'
     fileParameters: []
     responses: []
     responseFields: []
@@ -406,7 +412,10 @@ endpoints:
     metadata:
       custom: []
       groupName: Bookings
-      groupDescription: ''
+      groupDescription: |-
+
+        Bookings cover scheduled rental/service jobs (`kind=booking`) and goods
+        purchases (`kind=order`).
       subgroup: ''
       subgroupDescription: ''
       title: ''
@@ -453,7 +462,10 @@ endpoints:
     metadata:
       custom: []
       groupName: Bookings
-      groupDescription: ''
+      groupDescription: |-
+
+        Bookings cover scheduled rental/service jobs (`kind=booking`) and goods
+        purchases (`kind=order`).
       subgroup: ''
       subgroupDescription: ''
       title: ''
@@ -500,7 +512,10 @@ endpoints:
     metadata:
       custom: []
       groupName: Bookings
-      groupDescription: ''
+      groupDescription: |-
+
+        Bookings cover scheduled rental/service jobs (`kind=booking`) and goods
+        purchases (`kind=order`).
       subgroup: ''
       subgroupDescription: ''
       title: ''
@@ -550,12 +565,23 @@ endpoints:
         exampleWasSpecified: false
         nullable: true
         deprecated: false
+      quantity:
+        custom: []
+        name: quantity
+        description: 'Must be at least 0.'
+        required: false
+        example: 84
+        type: number
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: true
+        deprecated: false
       final_price:
         custom: []
         name: final_price
         description: 'Must be at least 0.'
         required: true
-        example: 84
+        example: 12
         type: number
         enumValues: []
         exampleWasSpecified: false
@@ -566,7 +592,7 @@ endpoints:
         name: completion_notes
         description: 'Must not be greater than 2000 characters.'
         required: false
-        example: z
+        example: m
         type: string
         enumValues: []
         exampleWasSpecified: false
@@ -575,8 +601,9 @@ endpoints:
     cleanBodyParameters:
       actual_hectares: 27
       actual_hours: 22
-      final_price: 84
-      completion_notes: z
+      quantity: 84
+      final_price: 12
+      completion_notes: m
     fileParameters: []
     responses: []
     responseFields: []
@@ -595,7 +622,10 @@ endpoints:
     metadata:
       custom: []
       groupName: Bookings
-      groupDescription: ''
+      groupDescription: |-
+
+        Bookings cover scheduled rental/service jobs (`kind=booking`) and goods
+        purchases (`kind=order`).
       subgroup: ''
       subgroupDescription: ''
       title: ''
