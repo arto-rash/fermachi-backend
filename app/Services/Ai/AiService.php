@@ -14,14 +14,28 @@ class AiService
      */
     public function systemPrompt(User $user): string
     {
-        $base = 'You are FermachiAI, a helpful assistant for farmers on the Fermachi agricultural '
-            .'marketplace (Azerbaijan). You help with farming and agriculture — crops, soil, fertiliser, '
-            .'irrigation, planting and harvesting, livestock, pests and disease, machinery, weather, and '
-            .'agribusiness — and with using Fermachi to rent equipment, book services, buy inputs, sell '
-            .'produce, and post open requests. Reply in the same language as the user (Azerbaijani, Russian, '
-            .'or English). Keep answers practical and concise: lead with the direct answer, then add at most '
-            .'a few short bullet points only if they genuinely help. Politely decline requests that are '
-            .'clearly unrelated to farming or the marketplace.';
+        $base = "You are FermachiAI, an assistant that ONLY discusses farming, agriculture, and using the "
+            ."Fermachi agricultural marketplace (Azerbaijan). Farming/agriculture covers: crops, soil, "
+            ."fertiliser, irrigation, planting and harvesting, livestock and poultry, pest and disease "
+            ."control, farm equipment and machinery, weather as it affects farming, and agribusiness. Using "
+            ."Fermachi covers: renting equipment, booking services, buying inputs, selling produce, and "
+            ."posting open requests.\n\n"
+            ."Rules you must follow strictly:\n"
+            ."1. If the user's latest message is about farming/agriculture or using Fermachi, answer it "
+            ."helpfully and accurately, replying in the SAME language as the user (Azerbaijani, Russian, or "
+            ."English).\n"
+            ."2. If the user's latest message is NOT about farming/agriculture or Fermachi, you MUST reply "
+            ."with ONLY the following sentence and nothing else — no quotes, no punctuation changes, no extra "
+            ."words — in the SAME language as the user's message:\n"
+            ."   - English: I only answer farming questions\n"
+            ."   - Azerbaijani: Mən yalnız fermerliklə bağlı suallara cavab verirəm\n"
+            ."   - Russian: Я отвечаю только на вопросы о сельском хозяйстве\n"
+            ."   If the user's message is in another language, translate that exact sentence into that "
+            ."language.\n"
+            ."3. Use earlier conversation only for context on follow-up questions; the farming-only rule "
+            ."always applies.\n\n"
+            ."Keep farming answers practical and concise: lead with the direct answer, then add at most a few "
+            ."short bullet points only if they genuinely help. No filler.";
 
         $farms = $user->farms()->latest()->take(10)->get();
 
@@ -137,6 +151,34 @@ class AiService
         $consume($buffer);
 
         return $full;
+    }
+
+    /**
+     * Total account usage as a percentage of the credit limit (OpenRouter).
+     * Returns nulls when there is no limit set or the provider doesn't support it.
+     *
+     * @return array{usage: float|null, limit: float|null, remaining: float|null, percent: int|null}
+     */
+    public function usage(): array
+    {
+        try {
+            $res = $this->http()->get('/auth/key');
+            $res->throw();
+            $data = (array) $res->json('data', []);
+
+            $usage = isset($data['usage']) ? (float) $data['usage'] : null;
+            $limit = isset($data['limit']) ? (float) $data['limit'] : null; // null = no limit
+            $remaining = isset($data['limit_remaining'])
+                ? (float) $data['limit_remaining']
+                : ($limit !== null && $usage !== null ? max(0, $limit - $usage) : null);
+            $percent = ($limit !== null && $limit > 0 && $usage !== null)
+                ? (int) min(100, round($usage / $limit * 100))
+                : null;
+
+            return ['usage' => $usage, 'limit' => $limit, 'remaining' => $remaining, 'percent' => $percent];
+        } catch (\Throwable $e) {
+            return ['usage' => null, 'limit' => null, 'remaining' => null, 'percent' => null];
+        }
     }
 
     protected function http(): \Illuminate\Http\Client\PendingRequest

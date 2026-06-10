@@ -23,6 +23,14 @@ class AiConversationController extends Controller
 {
     public function __construct(protected AiService $ai) {}
 
+    /**
+     * Total AI credit usage as a percentage (for the usage bar in the UI).
+     */
+    public function usage(Request $request): JsonResponse
+    {
+        return response()->json($this->ai->usage());
+    }
+
     public function index(Request $request): AnonymousResourceCollection
     {
         $conversations = $request->user()->aiConversations()

@@ -102,4 +102,19 @@ class AiChatTest extends TestCase
         $this->deleteJson("/api/ai/conversations/$convId")->assertNoContent();
         $this->assertDatabaseMissing('ai_conversations', ['id' => $convId]);
     }
+
+    public function test_usage_returns_a_percentage_of_the_credit_limit(): void
+    {
+        Http::fake([
+            '*/auth/key' => Http::response([
+                'data' => ['usage' => 0.3, 'limit' => 10, 'limit_remaining' => 9.7],
+            ], 200),
+        ]);
+        Sanctum::actingAs($this->user);
+
+        $this->getJson('/api/ai/usage')
+            ->assertOk()
+            ->assertJsonPath('percent', 3)   // 0.3 / 10 = 3%
+            ->assertJsonPath('limit', 10);
+    }
 }
