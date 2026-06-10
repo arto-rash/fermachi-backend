@@ -49,6 +49,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::patch('bookings/{booking}/cancel', [BookingController::class, 'cancel']);
     Route::patch('bookings/{booking}/accept', [BookingController::class, 'accept']);
     Route::patch('bookings/{booking}/decline', [BookingController::class, 'decline']);
+    Route::patch('bookings/{booking}/propose-price', [BookingController::class, 'proposePrice']);
+    Route::patch('bookings/{booking}/agree-price', [BookingController::class, 'agreePrice']);
     Route::patch('bookings/{booking}/start', [BookingController::class, 'start']);
     Route::patch('bookings/{booking}/complete', [BookingController::class, 'complete']);
     Route::post('bookings/{booking}/review', [BookingController::class, 'review']);

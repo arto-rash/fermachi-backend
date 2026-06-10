@@ -64,17 +64,19 @@ class OrderFlowTest extends TestCase
         $this->assertSame(500.0, (float) $create->json('data.quoted_price'));
 
         // 2. Provider confirms the order (no start/in-progress step for goods).
+        // Confirming at the listed price locks the agreement.
         Sanctum::actingAs($this->provider);
         $this->patchJson("/api/bookings/$orderId/accept")
             ->assertOk()
-            ->assertJsonPath('data.status', BookingStatus::Accepted->value);
+            ->assertJsonPath('data.status', BookingStatus::Accepted->value)
+            ->assertJsonPath('data.agreed_price', 500);
 
-        // 3. Provider fulfils the order.
+        // 3. Provider fulfils the order — the bill is the agreed price.
         $this->patchJson("/api/bookings/$orderId/complete", [
-            'final_price' => 500,
             'quantity' => 200,
         ])->assertOk()
-            ->assertJsonPath('data.status', BookingStatus::Completed->value);
+            ->assertJsonPath('data.status', BookingStatus::Completed->value)
+            ->assertJsonPath('data.final_price', 500);
 
         // Stock is drawn down.
         $this->goods->refresh();
@@ -115,7 +117,6 @@ class OrderFlowTest extends TestCase
         Sanctum::actingAs($this->provider);
         $this->patchJson("/api/bookings/$orderId/accept")->assertOk();
         $this->patchJson("/api/bookings/$orderId/complete", [
-            'final_price' => 2500,
             'quantity' => 1000,
         ])->assertOk();
 

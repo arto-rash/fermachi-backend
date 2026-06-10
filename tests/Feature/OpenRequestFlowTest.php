@@ -96,6 +96,36 @@ class OpenRequestFlowTest extends TestCase
         $this->assertEquals(1, $this->customer->fresh()->notifications()->count());
     }
 
+    public function test_claim_with_price_starts_negotiation_and_customer_agrees(): void
+    {
+        Sanctum::actingAs($this->customer);
+        $bookingId = $this->postJson('/api/bookings', [
+            'category_id' => $this->tractor->id,
+            'scheduled_for' => now()->addDays(2)->toIso8601String(),
+            'location_lat' => 40.40,
+            'location_lng' => 49.86,
+        ])->json('data.id');
+
+        // Provider claims with an opening price proposal.
+        Sanctum::actingAs($this->provider);
+        $claim = $this->patchJson("/api/bookings/$bookingId/claim", ['quoted_price' => 450])
+            ->assertOk()
+            ->assertJsonPath('data.quoted_price', 450);
+        $this->assertNull($claim->json('data.agreed_price'));
+
+        // No agreed price yet — the job cannot start.
+        $this->patchJson("/api/bookings/$bookingId/start")->assertForbidden();
+
+        // Customer agrees; now the provider can start.
+        Sanctum::actingAs($this->customer);
+        $this->patchJson("/api/bookings/$bookingId/agree-price")
+            ->assertOk()
+            ->assertJsonPath('data.agreed_price', 450);
+
+        Sanctum::actingAs($this->provider);
+        $this->patchJson("/api/bookings/$bookingId/start")->assertOk();
+    }
+
     public function test_customer_cannot_claim_their_own_request(): void
     {
         Sanctum::actingAs($this->customer);

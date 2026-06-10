@@ -75,32 +75,43 @@ class BookingFlowTest extends TestCase
         // provider is resolved from the chosen listing
         $this->assertEquals($this->provider->id, $create->json('data.provider.id'));
 
-        // 2. Provider accepts — no tractor assignment needed any more.
+        // 2. Provider accepts with a different price — that's a proposal, not a deal.
         Sanctum::actingAs($this->provider);
 
-        $this->patchJson("/api/bookings/$bookingId/accept", [
+        $accept = $this->patchJson("/api/bookings/$bookingId/accept", [
             'quoted_price' => 350,
         ])->assertOk()
             ->assertJsonPath('data.status', BookingStatus::Accepted->value);
+        $this->assertNull($accept->json('data.agreed_price'));
 
-        // 3. Provider starts the job.
+        // The job cannot start until the customer agrees to the price.
+        $this->patchJson("/api/bookings/$bookingId/start")->assertForbidden();
+
+        // 3. Customer agrees to the proposed price — the deal is locked.
+        Sanctum::actingAs($this->customer);
+        $this->patchJson("/api/bookings/$bookingId/agree-price")
+            ->assertOk()
+            ->assertJsonPath('data.agreed_price', 350);
+
+        // 4. Provider starts the job.
+        Sanctum::actingAs($this->provider);
         $this->patchJson("/api/bookings/$bookingId/start")
             ->assertOk()
             ->assertJsonPath('data.status', BookingStatus::InProgress->value);
 
-        // 4. Provider completes with a final price.
+        // 5. Provider completes — the bill is the agreed price, not a new one.
         $this->patchJson("/api/bookings/$bookingId/complete", [
-            'final_price' => 360,
             'actual_hectares' => 5.2,
             'actual_hours' => 6,
             'completion_notes' => 'Finished without issue.',
         ])->assertOk()
-            ->assertJsonPath('data.status', BookingStatus::Completed->value);
+            ->assertJsonPath('data.status', BookingStatus::Completed->value)
+            ->assertJsonPath('data.final_price', 350);
 
-        // 5. Customer pays.
+        // 6. Customer pays.
         Sanctum::actingAs($this->customer);
         $this->postJson("/api/bookings/$bookingId/payments", [
-            'amount' => 360,
+            'amount' => 350,
             'method' => 'mobile_money',
         ])->assertCreated()
             ->assertJsonPath('data.status', PaymentStatus::Completed->value);
@@ -111,7 +122,7 @@ class BookingFlowTest extends TestCase
             'status' => PaymentStatus::Completed->value,
         ]);
 
-        // 6. Customer leaves a review.
+        // 7. Customer leaves a review.
         $this->postJson("/api/bookings/$bookingId/review", [
             'rating' => 5,
             'comment' => 'Excellent service!',
@@ -135,6 +146,89 @@ class BookingFlowTest extends TestCase
         $this->patchJson("/api/bookings/$booking/cancel", [
             'reason' => 'Plans changed.',
         ])->assertOk()->assertJsonPath('data.status', BookingStatus::Cancelled->value);
+    }
+
+    public function test_customer_can_counter_offer_and_provider_agrees(): void
+    {
+        Sanctum::actingAs($this->customer);
+        $booking = $this->createBooking();
+
+        Sanctum::actingAs($this->provider);
+        $this->patchJson("/api/bookings/$booking/accept", ['quoted_price' => 400])->assertOk();
+
+        // Customer counters; provider can't agree with their own proposal.
+        Sanctum::actingAs($this->customer);
+        $this->patchJson("/api/bookings/$booking/propose-price", ['price' => 320])
+            ->assertOk()
+            ->assertJsonPath('data.quoted_price', 320)
+            ->assertJsonPath('data.agreed_price', null);
+
+        $this->patchJson("/api/bookings/$booking/agree-price")->assertForbidden();
+
+        Sanctum::actingAs($this->provider);
+        $this->patchJson("/api/bookings/$booking/agree-price")
+            ->assertOk()
+            ->assertJsonPath('data.agreed_price', 320);
+    }
+
+    public function test_accepting_without_changing_the_quote_locks_the_listed_price(): void
+    {
+        Sanctum::actingAs($this->customer);
+        $booking = $this->createBooking(); // per_hour 50 × 6h = 300 estimate
+
+        Sanctum::actingAs($this->provider);
+        $this->patchJson("/api/bookings/$booking/accept")
+            ->assertOk()
+            ->assertJsonPath('data.agreed_price', 300);
+    }
+
+    public function test_customer_cannot_cancel_accepted_booking_within_6_hours_of_start(): void
+    {
+        Sanctum::actingAs($this->customer);
+        $booking = $this->postJson('/api/bookings', [
+            'listing_id' => $this->listing->id,
+            'farm_id' => $this->farm->id,
+            'scheduled_for' => now()->addHours(4)->toIso8601String(),
+            'estimated_hours' => 6,
+        ])->json('data.id');
+
+        Sanctum::actingAs($this->provider);
+        $this->patchJson("/api/bookings/$booking/accept")->assertOk();
+
+        // Less than 6 hours to the start — too late to walk away.
+        Sanctum::actingAs($this->customer);
+        $this->patchJson("/api/bookings/$booking/cancel", ['reason' => 'Too expensive.'])
+            ->assertForbidden();
+    }
+
+    public function test_customer_can_cancel_accepted_booking_more_than_6_hours_before_start(): void
+    {
+        Sanctum::actingAs($this->customer);
+        $booking = $this->createBooking(); // scheduled in 2 days
+
+        Sanctum::actingAs($this->provider);
+        $this->patchJson("/api/bookings/$booking/accept", ['quoted_price' => 9999])->assertOk();
+
+        // No agreement on price — customer walks away in time.
+        Sanctum::actingAs($this->customer);
+        $this->patchJson("/api/bookings/$booking/cancel", ['reason' => 'Could not agree on price.'])
+            ->assertOk()
+            ->assertJsonPath('data.status', BookingStatus::Cancelled->value);
+    }
+
+    public function test_estimated_hectares_default_to_the_farm_size(): void
+    {
+        $this->farm->update(['size_hectares' => 12.5]);
+
+        Sanctum::actingAs($this->customer);
+        $res = $this->postJson('/api/bookings', [
+            'listing_id' => $this->listing->id,
+            'farm_id' => $this->farm->id,
+            'scheduled_for' => now()->addDays(2)->toIso8601String(),
+            'estimated_hours' => 6,
+        ])->assertCreated();
+
+        $this->assertSame(12.5, (float) $res->json('data.estimated_hectares'));
     }
 
     public function test_provider_can_decline_a_pending_booking(): void

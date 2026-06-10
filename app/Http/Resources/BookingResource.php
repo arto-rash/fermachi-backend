@@ -25,7 +25,12 @@ class BookingResource extends JsonResource
             'quantity' => $this->quantity !== null ? (float) $this->quantity : null,
             'unit_price' => $this->unit_price !== null ? (float) $this->unit_price : null,
             'quoted_price' => $this->quoted_price !== null ? (float) $this->quoted_price : null,
+            'agreed_price' => $this->agreed_price !== null ? (float) $this->agreed_price : null,
+            'price_proposed_by' => $this->price_proposed_by,
+            'price_agreed_at' => $this->price_agreed_at?->toIso8601String(),
             'final_price' => $this->final_price !== null ? (float) $this->final_price : null,
+            // Customers can cancel an accepted job up to 6h before the start.
+            'cancellable_until' => $this->scheduled_for?->copy()->subHours(6)->toIso8601String(),
             'location' => [
                 'lat' => $this->location_lat !== null ? (float) $this->location_lat : null,
                 'lng' => $this->location_lng !== null ? (float) $this->location_lng : null,

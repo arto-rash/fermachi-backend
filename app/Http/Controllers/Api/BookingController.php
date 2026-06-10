@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\BookingKind;
 use App\Enums\BookingStatus;
 use App\Enums\ListingStatus;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AcceptBookingRequest;
 use App\Http\Requests\CompleteBookingRequest;
+use App\Http\Requests\ProposePriceRequest;
 use App\Http\Requests\StoreBookingRequest;
 use App\Http\Requests\StoreReviewRequest;
 use App\Http\Resources\BookingResource;
@@ -18,7 +20,13 @@ use App\Models\Conversation;
 use App\Models\Farm;
 use App\Models\Listing;
 use App\Models\User;
+use App\Notifications\BookingAcceptedNotification;
+use App\Notifications\BookingCancelledNotification;
+use App\Notifications\BookingCompletedNotification;
+use App\Notifications\BookingRequestedNotification;
 use App\Notifications\NearbyRequestNotification;
+use App\Notifications\PriceAgreedNotification;
+use App\Notifications\PriceProposedNotification;
 use App\Notifications\RequestClaimedNotification;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -77,13 +85,17 @@ class BookingController extends Controller
         $listing = Listing::findOrFail($data['listing_id']);
         $kind = $listing->type->bookingKind();
 
+        $farm = ! empty($data['farm_id']) ? Farm::find($data['farm_id']) : null;
+
         // Resolve job/delivery location: explicit coordinates win, else the farm's.
-        $lat = $data['location_lat'] ?? null;
-        $lng = $data['location_lng'] ?? null;
-        if (($lat === null || $lng === null) && ! empty($data['farm_id'])) {
-            $farm = Farm::find($data['farm_id']);
-            $lat = $farm?->latitude;
-            $lng = $farm?->longitude;
+        $lat = $data['location_lat'] ?? $farm?->latitude;
+        $lng = $data['location_lng'] ?? $farm?->longitude;
+
+        // Field work on a registered farm defaults to the farm's full area.
+        if ($kind !== BookingKind::Order
+            && empty($data['estimated_hectares'])
+            && $farm?->size_hectares !== null) {
+            $data['estimated_hectares'] = (float) $farm->size_hectares;
         }
 
         $booking = Booking::create([
@@ -108,7 +120,10 @@ class BookingController extends Controller
             'quoted_price' => $this->estimatePrice($listing, $data),
         ]);
 
-        return BookingResource::make($booking->load(self::RELATIONS))
+        $booking->load(self::RELATIONS);
+        $booking->provider?->notify(new BookingRequestedNotification($booking));
+
+        return BookingResource::make($booking)
             ->response()
             ->setStatusCode(201);
     }
@@ -122,12 +137,16 @@ class BookingController extends Controller
     {
         $category = Category::findOrFail($data['category_id']);
 
-        $lat = $data['location_lat'] ?? null;
-        $lng = $data['location_lng'] ?? null;
-        if (($lat === null || $lng === null) && ! empty($data['farm_id'])) {
-            $farm = Farm::find($data['farm_id']);
-            $lat = $farm?->latitude;
-            $lng = $farm?->longitude;
+        $farm = ! empty($data['farm_id']) ? Farm::find($data['farm_id']) : null;
+
+        $lat = $data['location_lat'] ?? $farm?->latitude;
+        $lng = $data['location_lng'] ?? $farm?->longitude;
+
+        // Field work on a registered farm defaults to the farm's full area.
+        if ($category->type->bookingKind() !== BookingKind::Order
+            && empty($data['estimated_hectares'])
+            && $farm?->size_hectares !== null) {
+            $data['estimated_hectares'] = (float) $farm->size_hectares;
         }
 
         $booking = Booking::create([
@@ -197,18 +216,29 @@ class BookingController extends Controller
 
     /**
      * A provider/operator claims an open request: becomes its provider, opens chat.
+     * They may include an opening price proposal for the customer to agree to.
      */
     public function claim(Request $request, Booking $booking): BookingResource
     {
         $this->authorize('claim', $booking);
 
+        $data = $request->validate([
+            'quoted_price' => ['nullable', 'numeric', 'min:0.01', 'max:9999999'],
+        ]);
+
         $user = $request->user();
 
-        DB::transaction(function () use ($booking, $user) {
+        DB::transaction(function () use ($booking, $user, $data) {
             $booking->update([
                 'provider_id' => $user->id,
                 'operator_id' => $user->hasRole(UserRole::Operator->value) ? $user->id : $booking->operator_id,
                 'status' => BookingStatus::Accepted->value,
+                ...(isset($data['quoted_price']) ? [
+                    'quoted_price' => $data['quoted_price'],
+                    'price_proposed_by' => $user->id,
+                    'agreed_price' => null,
+                    'price_agreed_at' => null,
+                ] : []),
             ]);
 
             $this->ensureConversation($booking, $user->id);
@@ -234,11 +264,32 @@ class BookingController extends Controller
         $data = $request->validated();
 
         DB::transaction(function () use ($booking, $data, $request) {
+            $quoted = isset($data['quoted_price']) ? (float) $data['quoted_price'] : null;
+
+            // Pricing on accept: confirming the existing quote (or accepting a
+            // listing-priced booking as-is) locks the agreement; quoting a
+            // different amount is a proposal the customer still has to agree to.
+            if ($quoted !== null && ($booking->quoted_price === null || $quoted !== (float) $booking->quoted_price)) {
+                $priceFields = [
+                    'quoted_price' => $quoted,
+                    'price_proposed_by' => $request->user()->id,
+                    'agreed_price' => null,
+                    'price_agreed_at' => null,
+                ];
+            } elseif ($booking->quoted_price !== null && ! $booking->hasAgreedPrice()) {
+                $priceFields = [
+                    'agreed_price' => $booking->quoted_price,
+                    'price_agreed_at' => now(),
+                ];
+            } else {
+                $priceFields = [];
+            }
+
             $booking->update([
                 'operator_id' => $data['operator_id'] ?? $booking->operator_id,
                 'status' => BookingStatus::Accepted->value,
-                'quoted_price' => $data['quoted_price'] ?? $booking->quoted_price,
                 'scheduled_for' => $data['scheduled_for'] ?? $booking->scheduled_for,
+                ...$priceFields,
             ]);
 
             // Reserve a rented/serviced asset; goods stay listed until fulfilled.
@@ -249,7 +300,54 @@ class BookingController extends Controller
             $this->ensureConversation($booking, $request->user()->id);
         });
 
-        return BookingResource::make($booking->fresh()->load(self::RELATIONS));
+        $booking->refresh()->load(self::RELATIONS);
+        $booking->customer?->notify(new BookingAcceptedNotification($booking));
+
+        return BookingResource::make($booking);
+    }
+
+    /**
+     * Either party proposes (or counter-proposes) a price. Any previous
+     * agreement is voided until the other side agrees to the new amount.
+     */
+    public function proposePrice(ProposePriceRequest $request, Booking $booking): BookingResource
+    {
+        $this->authorize('proposePrice', $booking);
+
+        $user = $request->user();
+
+        $booking->update([
+            'quoted_price' => $request->validated('price'),
+            'price_proposed_by' => $user->id,
+            'agreed_price' => null,
+            'price_agreed_at' => null,
+        ]);
+
+        $booking->load(self::RELATIONS);
+        $counterparty = $user->id === $booking->customer_id ? $booking->provider : $booking->customer;
+        $counterparty?->notify(new PriceProposedNotification($booking, $user));
+
+        return BookingResource::make($booking);
+    }
+
+    /**
+     * The counterparty accepts the proposed price — the deal is locked and the
+     * job can proceed. `final_price` will be this amount at completion.
+     */
+    public function agreePrice(Request $request, Booking $booking): BookingResource
+    {
+        $this->authorize('agreePrice', $booking);
+
+        $booking->update([
+            'agreed_price' => $booking->quoted_price,
+            'price_agreed_at' => now(),
+        ]);
+
+        $booking->load(self::RELATIONS);
+        $proposer = $booking->price_proposed_by === $booking->customer_id ? $booking->customer : $booking->provider;
+        $proposer?->notify(new PriceAgreedNotification($booking, $request->user()));
+
+        return BookingResource::make($booking);
     }
 
     public function decline(Request $request, Booking $booking): BookingResource
@@ -284,13 +382,19 @@ class BookingController extends Controller
             $booking->update([
                 ...$request->validated(),
                 'status' => BookingStatus::Completed->value,
+                // The bill is what both sides agreed to beforehand — the
+                // provider cannot set a different amount at completion.
+                'final_price' => $booking->agreed_price ?? $booking->quoted_price,
                 'completed_at' => now(),
             ]);
 
             $this->releaseListing($booking);
         });
 
-        return BookingResource::make($booking->fresh()->load(self::RELATIONS));
+        $booking->refresh()->load(self::RELATIONS);
+        $booking->customer?->notify(new BookingCompletedNotification($booking));
+
+        return BookingResource::make($booking);
     }
 
     public function cancel(Request $request, Booking $booking): BookingResource
@@ -307,6 +411,11 @@ class BookingController extends Controller
             && $booking->listing
             && $booking->listing->status === ListingStatus::Busy) {
             $booking->listing->update(['status' => ListingStatus::Available->value]);
+        }
+
+        $booking->load(self::RELATIONS);
+        foreach (array_unique(array_filter([$booking->provider_id, $booking->operator_id])) as $partyId) {
+            User::find($partyId)?->notify(new BookingCancelledNotification($booking));
         }
 
         return BookingResource::make($booking);
@@ -396,11 +505,15 @@ class BookingController extends Controller
         $lng = (float) $booking->location_lng;
         $haversine = '6371 * acos(cos(radians(?)) * cos(radians(%1$s)) * cos(radians(%2$s) - radians(?)) + sin(radians(?)) * sin(radians(%1$s)))';
 
+        // Providers offering this category: in range, or with no coordinates set
+        // (we can't place them, so don't silently exclude them).
         $providerIds = Listing::query()
             ->available()
             ->where('category_id', $booking->category_id)
-            ->whereNotNull('current_lat')
-            ->whereRaw(sprintf($haversine, 'current_lat', 'current_lng').' <= ?', [$lat, $lng, $lat, $radiusKm])
+            ->where(function ($q) use ($haversine, $lat, $lng, $radiusKm) {
+                $q->whereNull('current_lat')
+                    ->orWhereRaw(sprintf($haversine, 'current_lat', 'current_lng').' <= ?', [$lat, $lng, $lat, $radiusKm]);
+            })
             ->pluck('provider_id');
 
         $operatorIds = User::query()

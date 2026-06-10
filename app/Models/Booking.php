@@ -40,6 +40,9 @@ class Booking extends Model
         'quantity',
         'unit_price',
         'quoted_price',
+        'agreed_price',
+        'price_proposed_by',
+        'price_agreed_at',
         'final_price',
         'currency',
         'location_lat',
@@ -65,6 +68,8 @@ class Booking extends Model
             'quantity' => 'decimal:2',
             'unit_price' => 'decimal:2',
             'quoted_price' => 'decimal:2',
+            'agreed_price' => 'decimal:2',
+            'price_agreed_at' => 'datetime',
             'final_price' => 'decimal:2',
             'location_lat' => 'decimal:7',
             'location_lng' => 'decimal:7',
@@ -96,6 +101,20 @@ class Booking extends Model
         return $this->listing_id === null
             && $this->provider_id === null
             && $this->status === BookingStatus::Pending;
+    }
+
+    public function hasAgreedPrice(): bool
+    {
+        return $this->agreed_price !== null;
+    }
+
+    /**
+     * Customers may cancel an accepted job only up to this moment —
+     * 6 hours before the scheduled start. Null when nothing is scheduled.
+     */
+    public function cancellationDeadline(): ?\Illuminate\Support\Carbon
+    {
+        return $this->scheduled_for?->copy()->subHours(6);
     }
 
     public function customer(): BelongsTo
