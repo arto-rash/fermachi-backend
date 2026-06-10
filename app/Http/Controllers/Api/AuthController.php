@@ -87,6 +87,29 @@ class AuthController extends Controller
     }
 
     /**
+     * Update the authenticated user's profile.
+     */
+    public function updateProfile(Request $request): UserResource
+    {
+        $user = $request->user();
+
+        $data = $request->validate([
+            'name' => ['sometimes', 'required', 'string', 'max:120'],
+            'phone' => ['nullable', 'string', 'max:32', 'unique:users,phone,'.$user->id],
+            'avatar_url' => ['nullable', 'string', 'max:2048'],
+            'region' => ['nullable', 'string', 'max:120'],
+            'country' => ['nullable', 'string', 'size:2'],
+            'locale' => ['nullable', 'string', 'max:8'],
+            'home_lat' => ['nullable', 'numeric', 'between:-90,90'],
+            'home_lng' => ['nullable', 'numeric', 'between:-180,180'],
+        ]);
+
+        $user->update($data);
+
+        return UserResource::make($user->fresh());
+    }
+
+    /**
      * Revoke the current access token.
      */
     public function logout(Request $request): JsonResponse

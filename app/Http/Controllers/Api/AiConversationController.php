@@ -85,8 +85,12 @@ class AiConversationController extends Controller
             'stream' => ['nullable', 'boolean'],
         ]);
 
+        // Is this the first message? If so, we'll auto-title the chat after the reply.
+        $isFirst = $conversation->messages()->count() === 0;
+
         $conversation->messages()->create(['role' => 'user', 'content' => $data['content']]);
         $conversation->forceFill([
+            // Temporary fallback title; replaced by a short AI-generated one below.
             'title' => $conversation->title ?: Str::limit(trim($data['content']), 60, '…'),
             'last_message_at' => now(),
         ])->save();
@@ -97,6 +101,7 @@ class AiConversationController extends Controller
         if (! $wantsStream) {
             $text = $this->ai->complete($conversation);
             $assistant = $conversation->messages()->create(['role' => 'assistant', 'content' => $text]);
+            $this->maybeAutoTitle($conversation, $isFirst, $data['content']);
             $conversation->update(['last_message_at' => now()]);
 
             return response()->json([
@@ -105,7 +110,7 @@ class AiConversationController extends Controller
             ]);
         }
 
-        return response()->stream(function () use ($conversation) {
+        return response()->stream(function () use ($conversation, $isFirst, $data) {
             $full = '';
             try {
                 $full = $this->ai->stream($conversation, function (string $delta) {
@@ -119,9 +124,10 @@ class AiConversationController extends Controller
             }
 
             $assistant = $conversation->messages()->create(['role' => 'assistant', 'content' => $full]);
+            $this->maybeAutoTitle($conversation, $isFirst, $data['content']);
             $conversation->update(['last_message_at' => now()]);
 
-            echo 'data: '.json_encode(['type' => 'done', 'message_id' => $assistant->id])."\n\n";
+            echo 'data: '.json_encode(['type' => 'done', 'message_id' => $assistant->id, 'title' => $conversation->title])."\n\n";
             $this->flushOutput();
         }, 200, [
             'Content-Type' => 'text/event-stream',
@@ -129,6 +135,21 @@ class AiConversationController extends Controller
             'Connection' => 'keep-alive',
             'X-Accel-Buffering' => 'no', // disable nginx buffering so chunks arrive live
         ]);
+    }
+
+    /**
+     * On the first exchange, replace the fallback title with a short, generalized
+     * AI-generated one (best-effort).
+     */
+    protected function maybeAutoTitle(AiConversation $conversation, bool $isFirst, string $firstMessage): void
+    {
+        if (! $isFirst) {
+            return;
+        }
+        $title = $this->ai->generateTitle($firstMessage);
+        if ($title) {
+            $conversation->title = $title;
+        }
     }
 
     protected function authorizeOwner(Request $request, AiConversation $conversation): void

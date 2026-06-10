@@ -56,7 +56,10 @@ class AiService
             })->implode("\n");
 
             $base .= "\n\nThe user already has these farms registered on Fermachi — use them as context "
-                ."without re-asking:\n".$lines;
+                ."without re-asking:\n".$lines
+                ."\n\nWhen the user asks about their farms in general (plural — e.g. \"my farms\", "
+                ."\"bağlarım\", \"мои поля\"), give specific guidance for EVERY one of the farms listed "
+                ."above, addressing each by name — do not cover only some of them.";
         } else {
             $base .= "\n\nThe user has not registered any farms on Fermachi yet; suggest adding one when relevant.";
         }
@@ -154,6 +157,35 @@ class AiService
         $consume($buffer);
 
         return $full;
+    }
+
+    /**
+     * Generate a short, generalized chat title from the first message
+     * (3–5 words, same language), instead of copying the message verbatim.
+     */
+    public function generateTitle(string $message): ?string
+    {
+        try {
+            $res = $this->http()->post('/chat/completions', [
+                'model' => config('ai.model'),
+                'temperature' => 0.2,
+                'max_tokens' => 24,
+                'messages' => [
+                    ['role' => 'system', 'content' => 'Generate a very short title (3 to 5 words, max 6) '
+                        .'that summarizes the topic of the user\'s message. Reply with ONLY the title — no '
+                        .'quotes, no surrounding or trailing punctuation. Use the same language as the message.'],
+                    ['role' => 'user', 'content' => $message],
+                ],
+            ]);
+            $res->throw();
+
+            $title = trim((string) data_get($res->json(), 'choices.0.message.content', ''));
+            $title = trim($title, " \t\n\r\0\x0B\"'.,:;");
+
+            return $title !== '' ? \Illuminate\Support\Str::limit($title, 60, '') : null;
+        } catch (\Throwable $e) {
+            return null;
+        }
     }
 
     /**

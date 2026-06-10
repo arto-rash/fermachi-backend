@@ -48,8 +48,10 @@ class AiChatTest extends TestCase
         $res->assertJsonPath('message.role', 'assistant')
             ->assertJsonPath('message.content', 'Sow in spring.');
 
-        // Title is derived from the first user message.
-        $this->assertDatabaseHas('ai_conversations', ['id' => $convId, 'title' => 'When should I plant maize?']);
+        // The chat gets an auto-generated (non-empty) title rather than a copy of the message.
+        $conv = \App\Models\AiConversation::find($convId);
+        $this->assertNotNull($conv->title);
+        $this->assertNotEmpty($conv->title);
         $this->assertDatabaseHas('ai_messages', ['ai_conversation_id' => $convId, 'role' => 'user']);
         $this->assertDatabaseHas('ai_messages', ['ai_conversation_id' => $convId, 'role' => 'assistant']);
     }

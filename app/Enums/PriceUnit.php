@@ -23,8 +23,9 @@ enum PriceUnit: string
         return match ($this) {
             self::PerHour => 'hours',
             self::PerHectare => 'hectares',
-            self::PerItem, self::PerKg => 'quantity',
-            self::PerTrip, self::PerDay => null,
+            // per_item/kg quantity, plus per_day = number of days and
+            // per_trip = number of trips (all multiply price × amount).
+            self::PerItem, self::PerKg, self::PerDay, self::PerTrip => 'quantity',
         };
     }
 
