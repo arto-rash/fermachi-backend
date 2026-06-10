@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AdminController;
+use App\Http\Controllers\Api\AiConversationController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BookingController;
 use App\Http\Controllers\Api\CategoryController;
@@ -10,6 +11,7 @@ use App\Http\Controllers\Api\ListingDiscoveryController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\ProviderListingController;
+use App\Http\Controllers\Api\UploadController;
 use Illuminate\Support\Facades\Route;
 
 // Public auth
@@ -59,6 +61,16 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::prefix('provider')->group(function () {
         Route::apiResource('listings', ProviderListingController::class);
     });
+
+    // Image uploads (listing photos, avatars)
+    Route::post('uploads/image', [UploadController::class, 'image']);
+
+    // FermachiAI — saved AI chats per user
+    Route::get('ai/conversations', [AiConversationController::class, 'index']);
+    Route::post('ai/conversations', [AiConversationController::class, 'store']);
+    Route::get('ai/conversations/{conversation}', [AiConversationController::class, 'show']);
+    Route::delete('ai/conversations/{conversation}', [AiConversationController::class, 'destroy']);
+    Route::post('ai/conversations/{conversation}/messages', [AiConversationController::class, 'messages']);
 
     // Messaging
     Route::get('conversations', [ConversationController::class, 'index']);

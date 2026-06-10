@@ -92,6 +92,11 @@ class User extends Authenticatable
         return $this->hasMany(DeviceToken::class);
     }
 
+    public function aiConversations(): HasMany
+    {
+        return $this->hasMany(AiConversation::class);
+    }
+
     public function isOperator(): bool
     {
         return $this->hasRole(UserRole::Operator->value);

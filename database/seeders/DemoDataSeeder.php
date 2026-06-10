@@ -25,6 +25,9 @@ class DemoDataSeeder extends Seeder
         $fertilizerCat = $categories['fertilizer'];
         $agronomyCat = $categories['agronomy'];
 
+        // Self-hosted demo image URL (served from public/seed via APP_URL).
+        $img = fn (string $file): string => rtrim((string) config('app.url'), '/').'/seed/'.$file;
+
         // --- Platform staff -------------------------------------------------
         $admin = User::factory()->create([
             'name' => 'Anar Adminov',
@@ -73,6 +76,7 @@ class DemoDataSeeder extends Seeder
             'current_lat' => 40.6828,
             'current_lng' => 46.3606,
             'service_radius_km' => 100,
+            'photo_url' => $img('tractor-1.jpg'),
             'attributes' => [
                 'make' => 'MTZ Belarus',
                 'model' => '1221.3',
@@ -93,6 +97,7 @@ class DemoDataSeeder extends Seeder
             'unit' => 'kg',
             'quantity_available' => 5000,
             'currency' => 'AZN',
+            'photo_url' => $img('field-1.jpg'),
             'attributes' => ['variety' => 'Qırmızı buğda', 'grade' => 'A'],
             'description' => 'Yüksək cücərmə qabiliyyətli sertifikatlı buğda toxumu.',
         ]);
@@ -156,6 +161,7 @@ class DemoDataSeeder extends Seeder
             'current_lat' => 41.2000,
             'current_lng' => 47.1500,
             'service_radius_km' => 60,
+            'photo_url' => $img('service-2.jpg'),
             'attributes' => ['crew_size' => 1, 'skills' => ['agronomy', 'soil']],
             'description' => 'Sahə gəzintisi ilə aqrotexniki məsləhət.',
         ]);
@@ -169,6 +175,7 @@ class DemoDataSeeder extends Seeder
             'unit' => 'kg',
             'quantity_available' => 3000,
             'currency' => 'AZN',
+            'photo_url' => $img('produce-1.jpg'),
             'attributes' => ['variety' => 'Karbamid 46%', 'grade' => 'A'],
         ]);
 

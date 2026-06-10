@@ -17,6 +17,19 @@ use Illuminate\Database\Eloquent\Factories\Factory;
  */
 class ListingFactory extends Factory
 {
+    /** A self-hosted demo image URL appropriate for the listing type. */
+    public static function seedImage(string $type): string
+    {
+        $pools = [
+            'rental' => ['tractor-1.jpg', 'tractor-2.jpg', 'harvester-1.jpg', 'drone-1.jpg', 'irrigation-1.jpg'],
+            'service' => ['service-1.jpg', 'service-2.jpg', 'irrigation-1.jpg', 'produce-1.jpg'],
+            'goods' => ['produce-1.jpg', 'livestock-1.jpg', 'field-1.jpg'],
+        ];
+        $files = $pools[$type] ?? $pools['rental'];
+
+        return rtrim((string) config('app.url'), '/').'/seed/'.fake()->randomElement($files);
+    }
+
     public function definition(): array
     {
         // MTZ Belarus is by far the most common make in Azerbaijan / the CIS region.
@@ -39,6 +52,7 @@ class ListingFactory extends Factory
             'current_lat' => fake()->latitude(38.4, 41.9),
             'current_lng' => fake()->longitude(44.8, 50.4),
             'service_radius_km' => fake()->randomElement([25, 50, 75, 100]),
+            'photo_url' => self::seedImage('rental'),
             'attributes' => [
                 'make' => $make,
                 'model' => fake()->bothify('??-####'),
@@ -71,6 +85,7 @@ class ListingFactory extends Factory
             'service_radius_km' => fake()->randomElement([25, 50, 75]),
             'quantity_available' => null,
             'unit' => null,
+            'photo_url' => self::seedImage('service'),
             'attributes' => [
                 'crew_size' => fake()->numberBetween(1, 8),
                 'skills' => fake()->randomElements(['agronomy', 'spraying', 'irrigation', 'soil'], 2),
@@ -91,6 +106,7 @@ class ListingFactory extends Factory
             'service_radius_km' => null,
             'quantity_available' => fake()->randomFloat(2, 50, 5000),
             'unit' => fake()->randomElement(['kg', 'ton', 'sack']),
+            'photo_url' => self::seedImage('goods'),
             'attributes' => [
                 'variety' => fake()->word(),
                 'grade' => fake()->randomElement(['A', 'B']),
