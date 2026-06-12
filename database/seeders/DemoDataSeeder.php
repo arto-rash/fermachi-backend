@@ -270,14 +270,44 @@ class DemoDataSeeder extends Seeder
             'farm_id' => $demoFarm->id,
         ]);
 
+        // --- Registered machinery — gates who can take which jobs, and who
+        //     hears about a nearby open request for that category. -----------
+        $svc = fn (array $slugs): array => $categories->only($slugs)->pluck('id')->all();
+
+        $ownerTractor = $owner->equipment()->create([
+            'category_id' => $tractorCat->id,
+            'name' => 'Mavi Nəhəng — MTZ Belarus 1221.3',
+            'serial_number' => 'MTZ-1221-0007',
+        ]);
+        $ownerTractor->functions()->sync($svc(['plowing', 'harrowing', 'baling', 'transport']));
+
+        $operatorTractor = $operator->equipment()->create([
+            'category_id' => $tractorCat->id,
+            'name' => 'John Deere 6155M',
+            'serial_number' => 'JD-6155-2231',
+        ]);
+        $operatorTractor->functions()->sync($svc(['plowing', 'planting', 'harrowing']));
+
+        $demoDrone = $demo->equipment()->create([
+            'category_id' => $categories['drone']->id,
+            'name' => 'DJI Agras T40',
+            'serial_number' => 'DJI-T40-1188',
+        ]);
+        $demoDrone->functions()->sync($svc(['spraying']));
+
         // --- A wider population of dual-capability members ------------------
-        $members = User::factory()->count(6)->create()->each(function (User $u) use ($tractorCat) {
+        $members = User::factory()->count(6)->create()->each(function (User $u) use ($tractorCat, $svc) {
             $u->assignRole(UserRole::Member->value);
             Farm::factory()->create(['user_id' => $u->id]);
             Listing::factory()->create([
                 'provider_id' => $u->id,
                 'category_id' => $tractorCat->id,
             ]);
+            $tractor = $u->equipment()->create([
+                'category_id' => $tractorCat->id,
+                'name' => 'Traktor',
+            ]);
+            $tractor->functions()->sync($svc(['plowing', 'harrowing']));
         });
 
         // Random rental bookings — always against someone else's listing.

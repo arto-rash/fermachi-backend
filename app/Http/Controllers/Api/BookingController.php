@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Enums\BookingKind;
 use App\Enums\BookingStatus;
 use App\Enums\ListingStatus;
+use App\Enums\ListingType;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AcceptBookingRequest;
@@ -617,8 +618,10 @@ class BookingController extends Controller
     }
 
     /**
-     * Notify candidates near an open request: providers with an available listing
-     * in the same category within range, plus operators whose home is in range.
+     * Notify candidates near an open request who can actually do the work:
+     * users owning matching equipment whose home is in range, plus providers
+     * already listing the category in range. Only equipment/listing holders for
+     * this category hear about it — a drone job never pings a tractor owner.
      */
     protected function notifyNearbyProviders(Booking $booking, float $radiusKm = 100): void
     {
@@ -628,6 +631,7 @@ class BookingController extends Controller
 
         $lat = (float) $booking->location_lat;
         $lng = (float) $booking->location_lng;
+        $category = $booking->category;
         $haversine = '6371 * acos(cos(radians(?)) * cos(radians(%1$s)) * cos(radians(%2$s) - radians(?)) + sin(radians(?)) * sin(radians(%1$s)))';
 
         // Providers offering this category: in range, or with no coordinates set
@@ -641,13 +645,28 @@ class BookingController extends Controller
             })
             ->pluck('provider_id');
 
-        $operatorIds = User::query()
-            ->role(UserRole::Operator->value)
-            ->whereNotNull('home_lat')
-            ->whereRaw(sprintf($haversine, 'home_lat', 'home_lng').' <= ?', [$lat, $lng, $lat, $radiusKm])
-            ->pluck('id');
+        // Users who own active equipment able to do this category's work, whose
+        // home is in range (or unset). This is the new capability-based reach:
+        // only matching-equipment owners are pinged about a job they can take.
+        $equipmentUserIds = collect();
+        if ($category !== null) {
+            $equipmentUserIds = User::query()
+                ->whereHas('equipment', function ($q) use ($category) {
+                    $q->where('is_active', true);
+                    if ($category->type === ListingType::Service) {
+                        $q->whereHas('functions', fn ($f) => $f->where('categories.id', $category->id));
+                    } else {
+                        $q->where('category_id', $category->id);
+                    }
+                })
+                ->where(function ($q) use ($haversine, $lat, $lng, $radiusKm) {
+                    $q->whereNull('home_lat')
+                        ->orWhereRaw(sprintf($haversine, 'home_lat', 'home_lng').' <= ?', [$lat, $lng, $lat, $radiusKm]);
+                })
+                ->pluck('id');
+        }
 
-        $recipientIds = $providerIds->merge($operatorIds)
+        $recipientIds = $providerIds->merge($equipmentUserIds)
             ->unique()
             ->reject(fn ($id) => (int) $id === (int) $booking->customer_id);
 

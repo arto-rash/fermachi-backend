@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BookingController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\ConversationController;
+use App\Http\Controllers\Api\EquipmentController;
 use App\Http\Controllers\Api\FarmController;
 use App\Http\Controllers\Api\ListingDiscoveryController;
 use App\Http\Controllers\Api\NotificationController;
@@ -37,6 +38,10 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Farms (farmer-owned)
     Route::apiResource('farms', FarmController::class);
+
+    // Equipment / machinery (user-owned). Owning matching equipment gates
+    // claiming a category's job and targets nearby open-request notifications.
+    Route::apiResource('equipment', EquipmentController::class)->parameters(['equipment' => 'equipment']);
 
     // Open requests posted by customers, discoverable + claimable by providers
     Route::get('requests/open', [BookingController::class, 'openRequests']);

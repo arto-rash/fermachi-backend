@@ -61,8 +61,10 @@ class BookingPolicy
     }
 
     /**
-     * Any member (except the requester) may claim an unclaimed open request,
-     * as long as its scheduled time hasn't already passed.
+     * A member (except the requester) may claim an unclaimed open request, as
+     * long as its scheduled time hasn't passed AND they own equipment able to
+     * do the work: only a tractor owner can take a tractor job, only a drone
+     * owner a drone job, etc. (Listing the category counts as owning the gear.)
      */
     public function claim(User $user, Booking $booking): Response
     {
@@ -72,6 +74,13 @@ class BookingPolicy
 
         if ($booking->isExpired()) {
             return Response::deny('The scheduled time has passed — this request has expired.');
+        }
+
+        if ($booking->category !== null && ! $user->canServeCategory($booking->category)) {
+            return Response::deny(
+                'You need registered '.$booking->category->name.
+                ' equipment to take this job. Add it under My Equipment first.'
+            );
         }
 
         return Response::allow();

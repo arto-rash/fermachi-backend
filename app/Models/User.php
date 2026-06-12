@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\ListingType;
 use App\Enums\UserRole;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -95,6 +96,51 @@ class User extends Authenticatable
     public function aiConversations(): HasMany
     {
         return $this->hasMany(AiConversation::class);
+    }
+
+    /** The machinery this user owns. */
+    public function equipment(): HasMany
+    {
+        return $this->hasMany(Equipment::class);
+    }
+
+    /**
+     * Whether this user owns active equipment able to take on a job in the
+     * given category. Equipment-type (rental) categories match the equipment's
+     * own type; service categories match equipment that lists the service as
+     * one of its functions.
+     */
+    public function hasEquipmentForCategory(Category $category): bool
+    {
+        return $this->equipment()
+            ->active()
+            ->where(function ($q) use ($category) {
+                if ($category->type === ListingType::Service) {
+                    $q->whereHas('functions', fn ($f) => $f->where('categories.id', $category->id));
+                } else {
+                    $q->where('category_id', $category->id);
+                }
+            })
+            ->exists();
+    }
+
+    /**
+     * Whether this user may take on a job in the given category. Goods orders
+     * need no equipment. Otherwise they must own matching equipment OR already
+     * list that category — you can't list a tractor you don't have, so existing
+     * providers keep working without re-registering their gear.
+     */
+    public function canServeCategory(Category $category): bool
+    {
+        if ($category->type === ListingType::Goods) {
+            return true;
+        }
+
+        if ($this->hasEquipmentForCategory($category)) {
+            return true;
+        }
+
+        return $this->listings()->where('category_id', $category->id)->exists();
     }
 
     public function isOperator(): bool
