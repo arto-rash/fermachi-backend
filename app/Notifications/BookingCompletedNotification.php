@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\Booking;
+use App\Notifications\Concerns\LocalizesNotification;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Notification;
 
@@ -11,7 +12,7 @@ use Illuminate\Notifications\Notification;
  */
 class BookingCompletedNotification extends Notification
 {
-    use Queueable;
+    use LocalizesNotification, Queueable;
 
     public function __construct(public Booking $booking) {}
 
@@ -29,9 +30,14 @@ class BookingCompletedNotification extends Notification
 
         return [
             'type' => 'booking_completed',
-            'title' => 'Job completed',
-            'body' => "{$this->booking->reference} is complete."
-                .($price !== null ? " Amount due: {$price} {$currency}." : ''),
+            'title' => $this->lang('booking_completed.title', $notifiable),
+            'body' => $price !== null
+                ? $this->lang('booking_completed.body', $notifiable, [
+                    'reference' => $this->booking->reference,
+                    'price' => $price,
+                    'currency' => $currency,
+                ])
+                : $this->lang('booking_completed.body_no_price', $notifiable, ['reference' => $this->booking->reference]),
             'booking_id' => $this->booking->id,
             'reference' => $this->booking->reference,
             'price' => $price,

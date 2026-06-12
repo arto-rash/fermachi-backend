@@ -62,6 +62,8 @@ class StoreBookingRequest extends FormRequest
             'estimated_hectares' => ['nullable', 'numeric', 'min:0.1'],
             'estimated_hours' => ['nullable', 'integer', 'min:1', 'max:240'],
             'quantity' => ['nullable', 'numeric', 'min:0.01'],
+            // Goods only: how the goods reach the buyer.
+            'delivery_method' => ['nullable', 'string', Rule::in(['pickup', 'seller_delivery', 'platform'])],
             'location_lat' => ['nullable', 'numeric', 'between:-90,90', 'required_with:location_lng'],
             'location_lng' => ['nullable', 'numeric', 'between:-180,180', 'required_with:location_lat'],
             'location_address' => ['nullable', 'string', 'max:255'],
@@ -116,6 +118,29 @@ class StoreBookingRequest extends FormRequest
         if ($type === ListingType::Goods) {
             if (! $this->filled('quantity')) {
                 $validator->errors()->add('quantity', 'Quantity is required for goods.');
+            }
+
+            // Delivery rules: platform transport isn't live yet; seller delivery
+            // needs a destination (a farm or dropped pin).
+            if ($this->input('delivery_method') === 'platform') {
+                $validator->errors()->add('delivery_method', 'Platform transportation is coming soon — choose pickup or seller delivery for now.');
+            }
+            if ($this->input('delivery_method') === 'seller_delivery'
+                && ! $this->filled('farm_id')
+                && ! ($this->filled('location_lat') && $this->filled('location_lng'))) {
+                $validator->errors()->add('delivery_method', 'Provide a delivery destination (a farm or a location).');
+            }
+
+            // No overselling: an order can't exceed the listing's tracked stock.
+            $listing = $this->listing();
+            if ($listing
+                && $listing->quantity_available !== null
+                && $this->filled('quantity')
+                && (float) $this->input('quantity') > (float) $listing->quantity_available) {
+                $validator->errors()->add(
+                    'quantity',
+                    "Only {$listing->quantity_available} {$listing->unit} available.",
+                );
             }
 
             return;

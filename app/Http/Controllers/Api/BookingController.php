@@ -24,6 +24,7 @@ use App\Notifications\BookingAcceptedNotification;
 use App\Notifications\BookingCancelledNotification;
 use App\Notifications\BookingCompletedNotification;
 use App\Notifications\BookingRequestedNotification;
+use App\Notifications\BookingWithdrawnNotification;
 use App\Notifications\NearbyRequestNotification;
 use App\Notifications\PriceAgreedNotification;
 use App\Notifications\PriceProposedNotification;
@@ -112,6 +113,10 @@ class BookingController extends Controller
             'estimated_hours' => $data['estimated_hours'] ?? null,
             'quantity' => $data['quantity'] ?? null,
             'unit_price' => $listing->price,
+            // Goods orders carry a delivery choice; buyer pickup is the free default.
+            'delivery_method' => $kind === BookingKind::Order
+                ? ($data['delivery_method'] ?? 'pickup')
+                : null,
             'currency' => $listing->currency ?? 'AZN',
             'location_lat' => $lat,
             'location_lng' => $lng,
@@ -193,7 +198,9 @@ class BookingController extends Controller
         $query = Booking::query()
             ->with(['customer', 'category', 'farm'])
             ->open()
-            ->where('customer_id', '!=', $user->id); // never your own request
+            ->where('customer_id', '!=', $user->id) // never your own request
+            // Hide expired requests — their scheduled time has already passed.
+            ->where(fn ($q) => $q->whereNull('scheduled_for')->orWhere('scheduled_for', '>=', now()));
 
         if ($request->filled('category_id')) {
             $query->where('category_id', $request->integer('category_id'));
@@ -263,33 +270,73 @@ class BookingController extends Controller
 
         $data = $request->validated();
 
+        // No double-booking: a rented/serviced asset already reserved by another
+        // active job cannot be accepted into a second one.
+        if (! $booking->isOrder()
+            && $booking->listing
+            && $booking->listing->status === ListingStatus::Busy) {
+            abort(422, 'This listing is already busy with another job.');
+        }
+
+        // Goods: don't accept an order the stock can no longer cover.
+        if ($booking->isOrder()
+            && $booking->listing
+            && $booking->listing->quantity_available !== null
+            && $booking->quantity !== null
+            && (float) $booking->quantity > (float) $booking->listing->quantity_available) {
+            abort(422, 'Not enough stock left to fulfil this order.');
+        }
+
         DB::transaction(function () use ($booking, $data, $request) {
             $quoted = isset($data['quoted_price']) ? (float) $data['quoted_price'] : null;
 
             // Pricing on accept: confirming the existing quote (or accepting a
             // listing-priced booking as-is) locks the agreement; quoting a
             // different amount is a proposal the customer still has to agree to.
-            if ($quoted !== null && ($booking->quoted_price === null || $quoted !== (float) $booking->quoted_price)) {
-                $priceFields = [
-                    'quoted_price' => $quoted,
+            $priceChanged = $quoted !== null
+                && ($booking->quoted_price === null || $quoted !== (float) $booking->quoted_price);
+
+            // Rescheduling needs CONSENT: a different time from the provider is
+            // a proposal the customer must agree to, never a silent change.
+            $newTime = isset($data['scheduled_for'])
+                && (! $booking->scheduled_for
+                    || ! $booking->scheduled_for->equalTo($data['scheduled_for']));
+
+            // Seller-delivery fee is part of the terms too — setting/changing it
+            // requires the customer's agreement, same as the price.
+            $deliveryFee = isset($data['delivery_fee']) ? (float) $data['delivery_fee'] : null;
+            $deliveryChanged = $deliveryFee !== null
+                && $booking->delivery_method === 'seller_delivery'
+                && ($booking->delivery_fee === null || $deliveryFee !== (float) $booking->delivery_fee);
+
+            if ($priceChanged || $newTime || $deliveryChanged) {
+                $fields = [
                     'price_proposed_by' => $request->user()->id,
                     'agreed_price' => null,
                     'price_agreed_at' => null,
                 ];
+                if ($priceChanged) {
+                    $fields['quoted_price'] = $quoted;
+                }
+                if ($newTime) {
+                    $fields['proposed_scheduled_for'] = $data['scheduled_for'];
+                }
+                if ($deliveryChanged) {
+                    $fields['delivery_fee'] = $deliveryFee;
+                }
             } elseif ($booking->quoted_price !== null && ! $booking->hasAgreedPrice()) {
-                $priceFields = [
+                $fields = [
                     'agreed_price' => $booking->quoted_price,
                     'price_agreed_at' => now(),
                 ];
             } else {
-                $priceFields = [];
+                $fields = [];
             }
 
             $booking->update([
                 'operator_id' => $data['operator_id'] ?? $booking->operator_id,
                 'status' => BookingStatus::Accepted->value,
-                'scheduled_for' => $data['scheduled_for'] ?? $booking->scheduled_for,
-                ...$priceFields,
+                ...$fields,
             ]);
 
             // Reserve a rented/serviced asset; goods stay listed until fulfilled.
@@ -307,17 +354,22 @@ class BookingController extends Controller
     }
 
     /**
-     * Either party proposes (or counter-proposes) a price. Any previous
-     * agreement is voided until the other side agrees to the new amount.
+     * Either party proposes (or counter-proposes) new terms — a price, a new
+     * time, or both. Any previous agreement is voided until the other side
+     * agrees to the new terms.
      */
     public function proposePrice(ProposePriceRequest $request, Booking $booking): BookingResource
     {
         $this->authorize('proposePrice', $booking);
 
         $user = $request->user();
+        $data = $request->validated();
 
         $booking->update([
-            'quoted_price' => $request->validated('price'),
+            ...(isset($data['price']) ? ['quoted_price' => $data['price']] : []),
+            ...(isset($data['scheduled_for']) ? ['proposed_scheduled_for' => $data['scheduled_for']] : []),
+            ...(isset($data['delivery_fee']) && $booking->delivery_method === 'seller_delivery'
+                ? ['delivery_fee' => $data['delivery_fee']] : []),
             'price_proposed_by' => $user->id,
             'agreed_price' => null,
             'price_agreed_at' => null,
@@ -331,21 +383,75 @@ class BookingController extends Controller
     }
 
     /**
-     * The counterparty accepts the proposed price — the deal is locked and the
-     * job can proceed. `final_price` will be this amount at completion.
+     * The counterparty accepts the proposed terms — the price is locked
+     * (`final_price` will be this amount) and any proposed new time becomes
+     * the real schedule.
      */
     public function agreePrice(Request $request, Booking $booking): BookingResource
     {
         $this->authorize('agreePrice', $booking);
 
         $booking->update([
-            'agreed_price' => $booking->quoted_price,
-            'price_agreed_at' => now(),
+            ...($booking->quoted_price !== null ? [
+                'agreed_price' => $booking->quoted_price,
+                'price_agreed_at' => now(),
+            ] : []),
+            ...($booking->proposed_scheduled_for !== null ? [
+                'scheduled_for' => $booking->proposed_scheduled_for,
+                'proposed_scheduled_for' => null,
+            ] : []),
         ]);
 
         $booking->load(self::RELATIONS);
         $proposer = $booking->price_proposed_by === $booking->customer_id ? $booking->customer : $booking->provider;
         $proposer?->notify(new PriceAgreedNotification($booking, $request->user()));
+
+        return BookingResource::make($booking);
+    }
+
+    /**
+     * The provider backs out of a job they accepted (before work starts).
+     * An open request reopens for other providers; a direct listing booking is
+     * declined. Either way the customer is told immediately.
+     */
+    public function withdraw(Request $request, Booking $booking): BookingResource
+    {
+        $this->authorize('withdraw', $booking);
+
+        $reason = $request->input('reason');
+        $wasOpenRequest = $booking->listing_id === null;
+
+        DB::transaction(function () use ($booking, $reason, $wasOpenRequest) {
+            // Free a reserved asset either way.
+            if (! $booking->isOrder()
+                && $booking->listing
+                && $booking->listing->status === ListingStatus::Busy) {
+                $booking->listing->update(['status' => ListingStatus::Available->value]);
+            }
+
+            if ($wasOpenRequest) {
+                // Reopen for everyone else: drop the provider + any negotiated terms.
+                $booking->update([
+                    'provider_id' => null,
+                    'operator_id' => null,
+                    'status' => BookingStatus::Pending->value,
+                    'quoted_price' => null,
+                    'agreed_price' => null,
+                    'price_proposed_by' => null,
+                    'price_agreed_at' => null,
+                    'proposed_scheduled_for' => null,
+                    'cancellation_reason' => $reason,
+                ]);
+            } else {
+                $booking->update([
+                    'status' => BookingStatus::Declined->value,
+                    'cancellation_reason' => $reason,
+                ]);
+            }
+        });
+
+        $booking->refresh()->load(self::RELATIONS);
+        $booking->customer?->notify(new BookingWithdrawnNotification($booking, $wasOpenRequest));
 
         return BookingResource::make($booking);
     }
@@ -401,10 +507,22 @@ class BookingController extends Controller
     {
         $this->authorize('cancel', $booking);
 
+        // Late cancellation of a committed job costs a fee (% of the agreed
+        // price). Pending requests and early cancellations are free.
+        $fee = null;
+        if ($booking->status !== BookingStatus::Pending && $booking->agreed_price !== null) {
+            $deadline = $booking->cancellationDeadline();
+            if ($deadline !== null && now()->gt($deadline)) {
+                $percent = (float) config('marketplace.late_cancel_fee_percent', 15);
+                $fee = round((float) $booking->agreed_price * $percent / 100, 2);
+            }
+        }
+
         $booking->update([
             'status' => BookingStatus::Cancelled->value,
             'cancelled_at' => now(),
             'cancellation_reason' => $request->input('reason'),
+            'cancellation_fee' => $fee,
         ]);
 
         if (! $booking->isOrder()

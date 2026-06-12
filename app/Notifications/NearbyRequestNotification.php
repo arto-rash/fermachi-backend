@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\Booking;
+use App\Notifications\Concerns\LocalizesNotification;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Notification;
 
@@ -11,7 +12,7 @@ use Illuminate\Notifications\Notification;
  */
 class NearbyRequestNotification extends Notification
 {
-    use Queueable;
+    use LocalizesNotification, Queueable;
 
     public function __construct(public Booking $booking) {}
 
@@ -28,10 +29,10 @@ class NearbyRequestNotification extends Notification
 
         return [
             'type' => 'open_request',
-            'title' => 'New request nearby',
+            'title' => $this->lang('open_request.title', $notifiable),
             'body' => $category
-                ? "Someone nearby needs: {$category}."
-                : 'A new request was posted near you.',
+                ? $this->lang('open_request.body', $notifiable, ['category' => $category])
+                : $this->lang('open_request.body_generic', $notifiable),
             'booking_id' => $this->booking->id,
             'reference' => $this->booking->reference,
             'category' => $category,

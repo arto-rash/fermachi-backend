@@ -93,8 +93,11 @@ class BookingFlowTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.agreed_price', 350);
 
-        // 4. Provider starts the job.
+        // 4. Provider starts the job — but only near the scheduled time.
         Sanctum::actingAs($this->provider);
+        $this->patchJson("/api/bookings/$bookingId/start")->assertForbidden(); // 2 days early
+
+        $this->travelTo(now()->addDays(2)->subHour());
         $this->patchJson("/api/bookings/$bookingId/start")
             ->assertOk()
             ->assertJsonPath('data.status', BookingStatus::InProgress->value);
@@ -182,7 +185,7 @@ class BookingFlowTest extends TestCase
             ->assertJsonPath('data.agreed_price', 300);
     }
 
-    public function test_customer_cannot_cancel_accepted_booking_within_6_hours_of_start(): void
+    public function test_late_cancellation_of_an_accepted_booking_incurs_a_fee(): void
     {
         Sanctum::actingAs($this->customer);
         $booking = $this->postJson('/api/bookings', [
@@ -193,12 +196,42 @@ class BookingFlowTest extends TestCase
         ])->json('data.id');
 
         Sanctum::actingAs($this->provider);
-        $this->patchJson("/api/bookings/$booking/accept")->assertOk();
+        $this->patchJson("/api/bookings/$booking/accept")->assertOk(); // agreed at 300
 
-        // Less than 6 hours to the start — too late to walk away.
+        // Less than 6 hours to the start — allowed, but a 15% fee applies.
         Sanctum::actingAs($this->customer);
         $this->patchJson("/api/bookings/$booking/cancel", ['reason' => 'Too expensive.'])
-            ->assertForbidden();
+            ->assertOk()
+            ->assertJsonPath('data.status', BookingStatus::Cancelled->value)
+            ->assertJsonPath('data.cancellation_fee', 45)   // 15% of 300
+            ->assertJsonPath('data.total_due', 45);
+
+        // The fee is payable — and only at the exact amount.
+        $this->postJson("/api/bookings/$booking/payments", ['amount' => 10, 'method' => 'cash'])
+            ->assertStatus(422);
+        $this->postJson("/api/bookings/$booking/payments", ['amount' => 45, 'method' => 'cash'])
+            ->assertCreated();
+    }
+
+    public function test_late_cancellation_without_an_agreed_price_is_free(): void
+    {
+        Sanctum::actingAs($this->customer);
+        $booking = $this->postJson('/api/bookings', [
+            'listing_id' => $this->listing->id,
+            'farm_id' => $this->farm->id,
+            'scheduled_for' => now()->addHours(4)->toIso8601String(),
+            'estimated_hours' => 6,
+        ])->json('data.id');
+
+        // Provider accepts but quotes a DIFFERENT price — no agreement yet.
+        Sanctum::actingAs($this->provider);
+        $this->patchJson("/api/bookings/$booking/accept", ['quoted_price' => 999])->assertOk();
+
+        // No agreement = no monetary commitment = no fee, even inside the window.
+        Sanctum::actingAs($this->customer);
+        $this->patchJson("/api/bookings/$booking/cancel")
+            ->assertOk()
+            ->assertJsonPath('data.cancellation_fee', null);
     }
 
     public function test_customer_can_cancel_accepted_booking_more_than_6_hours_before_start(): void

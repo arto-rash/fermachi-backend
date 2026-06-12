@@ -29,8 +29,15 @@ class BookingResource extends JsonResource
             'price_proposed_by' => $this->price_proposed_by,
             'price_agreed_at' => $this->price_agreed_at?->toIso8601String(),
             'final_price' => $this->final_price !== null ? (float) $this->final_price : null,
-            // Customers can cancel an accepted job up to 6h before the start.
-            'cancellable_until' => $this->scheduled_for?->copy()->subHours(6)->toIso8601String(),
+            // Late-cancellation fee owed (set when cancelling inside the window).
+            'cancellation_fee' => $this->cancellation_fee !== null ? (float) $this->cancellation_fee : null,
+            // Goods delivery: pickup (free) | seller_delivery (fee below) | platform (soon).
+            'delivery_method' => $this->delivery_method,
+            'delivery_fee' => $this->delivery_fee !== null ? (float) $this->delivery_fee : null,
+            // What the customer owes right now (price + delivery, or the fee).
+            'total_due' => $this->totalDue(),
+            // Free cancellation deadline; later cancellations incur the fee.
+            'cancellable_until' => $this->cancellationDeadline()?->toIso8601String(),
             'location' => [
                 'lat' => $this->location_lat !== null ? (float) $this->location_lat : null,
                 'lng' => $this->location_lng !== null ? (float) $this->location_lng : null,
@@ -41,6 +48,10 @@ class BookingResource extends JsonResource
             'cancellation_reason' => $this->cancellation_reason,
             'requested_at' => $this->requested_at?->toIso8601String(),
             'scheduled_for' => $this->scheduled_for?->toIso8601String(),
+            // A pending schedule-change proposal awaiting the other side's consent.
+            'proposed_scheduled_for' => $this->proposed_scheduled_for?->toIso8601String(),
+            // Pending + scheduled time already passed → can no longer be accepted.
+            'is_expired' => $this->isExpired(),
             'started_at' => $this->started_at?->toIso8601String(),
             'completed_at' => $this->completed_at?->toIso8601String(),
             'cancelled_at' => $this->cancelled_at?->toIso8601String(),

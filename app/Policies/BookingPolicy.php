@@ -17,6 +17,7 @@ class BookingPolicy
     /** Statuses during which the price can still be negotiated. */
     protected const NEGOTIABLE = [BookingStatus::Pending, BookingStatus::Accepted, BookingStatus::Scheduled];
 
+
     public function before(User $user): ?bool
     {
         return $user->isAdmin() ? true : null;
@@ -28,8 +29,9 @@ class BookingPolicy
     }
 
     /**
-     * Customers may back out while the request is still pending, or — once a
-     * provider has committed — up to 6 hours before the scheduled start.
+     * Customers may back out while the request is still pending (free), or
+     * after acceptance: free until the free-cancel deadline, with a
+     * late-cancellation fee after it (computed in the controller).
      * Work that has begun can no longer be cancelled.
      */
     public function cancel(User $user, Booking $booking): Response
@@ -42,28 +44,58 @@ class BookingPolicy
             return Response::deny('This booking can no longer be cancelled.');
         }
 
-        if ($booking->status !== BookingStatus::Pending) {
-            $deadline = $booking->cancellationDeadline();
-            if ($deadline !== null && now()->gt($deadline)) {
-                return Response::deny('Accepted bookings can be cancelled up to 6 hours before the scheduled time.');
-            }
+        return Response::allow();
+    }
+
+    public function accept(User $user, Booking $booking): Response
+    {
+        if ($booking->status !== BookingStatus::Pending || $booking->provider_id !== $user->id) {
+            return Response::deny('Only the provider of a pending booking can accept it.');
+        }
+
+        if ($booking->isExpired()) {
+            return Response::deny('The scheduled time has passed — this request has expired. Ask the customer to book again.');
         }
 
         return Response::allow();
     }
 
-    public function accept(User $user, Booking $booking): bool
+    /**
+     * Any member (except the requester) may claim an unclaimed open request,
+     * as long as its scheduled time hasn't already passed.
+     */
+    public function claim(User $user, Booking $booking): Response
     {
-        return $booking->status === BookingStatus::Pending
-            && $booking->provider_id === $user->id;
+        if (! $booking->isOpen() || $booking->customer_id === $user->id) {
+            return Response::deny('This request is not open for claiming.');
+        }
+
+        if ($booking->isExpired()) {
+            return Response::deny('The scheduled time has passed — this request has expired.');
+        }
+
+        return Response::allow();
     }
 
     /**
-     * Any member (except the requester) may claim an unclaimed open request.
+     * A provider may back out of a job they accepted, as long as work hasn't
+     * started. Open requests reopen for others; direct bookings are declined.
      */
-    public function claim(User $user, Booking $booking): bool
+    public function withdraw(User $user, Booking $booking): Response
     {
-        return $booking->isOpen() && $booking->customer_id !== $user->id;
+        if ($booking->provider_id !== $user->id) {
+            return Response::deny('Only the provider can withdraw.');
+        }
+
+        $allowed = $booking->isOrder()
+            ? [BookingStatus::Accepted]
+            : [BookingStatus::Accepted, BookingStatus::Scheduled];
+
+        if (! in_array($booking->status, $allowed, true)) {
+            return Response::deny('This booking can no longer be withdrawn from.');
+        }
+
+        return Response::allow();
     }
 
     public function decline(User $user, Booking $booking): bool
@@ -85,11 +117,14 @@ class BookingPolicy
 
     /**
      * Only the party who did NOT make the current proposal can agree to it.
+     * A proposal can be a price, a new time, or both.
      */
     public function agreePrice(User $user, Booking $booking): bool
     {
-        return $booking->quoted_price !== null
-            && ! $booking->hasAgreedPrice()
+        $hasOpenProposal = ($booking->quoted_price !== null && ! $booking->hasAgreedPrice())
+            || $booking->proposed_scheduled_for !== null;
+
+        return $hasOpenProposal
             && $booking->price_proposed_by !== null
             && $booking->price_proposed_by !== $user->id
             && in_array($booking->status, self::NEGOTIABLE, true)
@@ -113,6 +148,13 @@ class BookingPolicy
 
         if (! $booking->hasAgreedPrice()) {
             return Response::deny('Agree on a price with the customer before starting the job.');
+        }
+
+        // No starting a job days ahead of time: at most N hours early.
+        $window = (int) config('marketplace.start_window_hours', 2);
+        if ($booking->scheduled_for !== null
+            && now()->lt($booking->scheduled_for->copy()->subHours($window))) {
+            return Response::deny('The job can only be started close to its scheduled time.');
         }
 
         return Response::allow();
@@ -141,16 +183,25 @@ class BookingPolicy
 
     public function pay(User $user, Booking $booking): Response
     {
-        $payable = $booking->isOrder()
-            ? [BookingStatus::Completed]
-            : [BookingStatus::Completed, BookingStatus::InProgress];
-
-        if ($booking->customer_id !== $user->id || ! in_array($booking->status, $payable, true)) {
-            return Response::deny('This booking cannot be paid right now.');
+        if ($booking->customer_id !== $user->id) {
+            return Response::deny('Only the customer can pay.');
         }
 
         if ($booking->payments()->where('status', 'completed')->exists()) {
             return Response::deny('This booking has already been paid.');
+        }
+
+        $payable = $booking->isOrder()
+            ? [BookingStatus::Completed]
+            : [BookingStatus::Completed, BookingStatus::InProgress];
+
+        // A cancelled booking is payable when a late-cancellation fee is owed.
+        $owesCancellationFee = $booking->status === BookingStatus::Cancelled
+            && $booking->cancellation_fee !== null
+            && (float) $booking->cancellation_fee > 0;
+
+        if (! in_array($booking->status, $payable, true) && ! $owesCancellationFee) {
+            return Response::deny('This booking cannot be paid right now.');
         }
 
         return Response::allow();

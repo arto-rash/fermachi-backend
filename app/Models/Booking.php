@@ -30,6 +30,7 @@ class Booking extends Model
         'status',
         'requested_at',
         'scheduled_for',
+        'proposed_scheduled_for',
         'started_at',
         'completed_at',
         'cancelled_at',
@@ -44,6 +45,9 @@ class Booking extends Model
         'price_proposed_by',
         'price_agreed_at',
         'final_price',
+        'cancellation_fee',
+        'delivery_method',
+        'delivery_fee',
         'currency',
         'location_lat',
         'location_lng',
@@ -60,6 +64,7 @@ class Booking extends Model
             'status' => BookingStatus::class,
             'requested_at' => 'datetime',
             'scheduled_for' => 'datetime',
+            'proposed_scheduled_for' => 'datetime',
             'started_at' => 'datetime',
             'completed_at' => 'datetime',
             'cancelled_at' => 'datetime',
@@ -71,6 +76,8 @@ class Booking extends Model
             'agreed_price' => 'decimal:2',
             'price_agreed_at' => 'datetime',
             'final_price' => 'decimal:2',
+            'cancellation_fee' => 'decimal:2',
+            'delivery_fee' => 'decimal:2',
             'location_lat' => 'decimal:7',
             'location_lng' => 'decimal:7',
         ];
@@ -109,12 +116,49 @@ class Booking extends Model
     }
 
     /**
-     * Customers may cancel an accepted job only up to this moment —
-     * 6 hours before the scheduled start. Null when nothing is scheduled.
+     * A still-pending booking whose scheduled time already passed: nobody took
+     * the job in time, so it can no longer be accepted or claimed.
+     */
+    public function isExpired(): bool
+    {
+        return $this->status === BookingStatus::Pending
+            && $this->scheduled_for !== null
+            && $this->scheduled_for->isPast();
+    }
+
+    /**
+     * Customers may cancel an accepted job for FREE up to this moment
+     * (config: free_cancel_window_hours before the scheduled start). Later
+     * cancellations are still possible but incur the late-cancellation fee.
+     * Null when nothing is scheduled.
      */
     public function cancellationDeadline(): ?\Illuminate\Support\Carbon
     {
-        return $this->scheduled_for?->copy()->subHours(6);
+        return $this->scheduled_for?->copy()
+            ->subHours((int) config('marketplace.free_cancel_window_hours', 6));
+    }
+
+    /**
+     * What the customer owes right now: the late-cancellation fee for a
+     * cancelled booking, otherwise the agreed/billed price plus the delivery
+     * fee when the seller delivers. Null when nothing is owed (yet).
+     */
+    public function totalDue(): ?float
+    {
+        if ($this->status === BookingStatus::Cancelled) {
+            return $this->cancellation_fee !== null ? (float) $this->cancellation_fee : null;
+        }
+
+        $base = $this->final_price ?? $this->agreed_price;
+        if ($base === null) {
+            return null;
+        }
+
+        $delivery = $this->delivery_method === 'seller_delivery' && $this->delivery_fee !== null
+            ? (float) $this->delivery_fee
+            : 0.0;
+
+        return round((float) $base + $delivery, 2);
     }
 
     public function customer(): BelongsTo

@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\Booking;
+use App\Notifications\Concerns\LocalizesNotification;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Notification;
 
@@ -11,7 +12,7 @@ use Illuminate\Notifications\Notification;
  */
 class BookingAcceptedNotification extends Notification
 {
-    use Queueable;
+    use LocalizesNotification, Queueable;
 
     public function __construct(public Booking $booking) {}
 
@@ -24,14 +25,10 @@ class BookingAcceptedNotification extends Notification
     /** @return array<string, mixed> */
     public function toArray(object $notifiable): array
     {
-        $provider = $this->booking->provider?->name;
-
         return [
             'type' => 'booking_accepted',
-            'title' => 'Booking accepted',
-            'body' => ($provider ? "{$provider} accepted" : 'Your booking was accepted')
-                .($provider ? " {$this->booking->reference}" : '')
-                .($this->booking->hasAgreedPrice() ? '.' : '. Agree on the price to continue.'),
+            'title' => $this->lang('booking_accepted.title', $notifiable),
+            'body' => $this->lang('booking_accepted.body', $notifiable, ['reference' => $this->booking->reference]),
             'booking_id' => $this->booking->id,
             'reference' => $this->booking->reference,
         ];

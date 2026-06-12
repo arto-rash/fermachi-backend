@@ -18,6 +18,7 @@ class UserResource extends JsonResource
             'roles' => $this->getRoleNames(),
             'country' => $this->country,
             'region' => $this->region,
+            'locale' => $this->locale,
             'home_lat' => $this->home_lat,
             'home_lng' => $this->home_lng,
             'rating_avg' => (float) $this->rating_avg,

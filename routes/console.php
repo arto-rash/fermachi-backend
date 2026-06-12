@@ -1,8 +1,37 @@
 <?php
 
+use App\Enums\BookingStatus;
+use App\Models\Booking;
+use App\Notifications\BookingExpiredNotification;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+// Pending requests nobody accepted before their scheduled time are dead weight:
+// they can't be accepted any more (policy blocks it), so close them out and
+// tell the customer to rebook. Runs hourly via the scheduler.
+Artisan::command('bookings:expire-pending', function () {
+    $expired = Booking::query()
+        ->where('status', BookingStatus::Pending->value)
+        ->whereNotNull('scheduled_for')
+        ->where('scheduled_for', '<', now())
+        ->with('customer')
+        ->get();
+
+    foreach ($expired as $booking) {
+        $booking->update([
+            'status' => BookingStatus::Cancelled->value,
+            'cancelled_at' => now(),
+            'cancellation_reason' => 'expired',
+        ]);
+        $booking->customer?->notify(new BookingExpiredNotification($booking));
+    }
+
+    $this->info("Expired {$expired->count()} pending booking(s).");
+})->purpose('Cancel pending bookings whose scheduled time has passed');
+
+Schedule::command('bookings:expire-pending')->hourly();

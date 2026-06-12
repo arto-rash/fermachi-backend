@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\Booking;
+use App\Notifications\Concerns\LocalizesNotification;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Notification;
 
@@ -11,7 +12,7 @@ use Illuminate\Notifications\Notification;
  */
 class BookingCancelledNotification extends Notification
 {
-    use Queueable;
+    use LocalizesNotification, Queueable;
 
     public function __construct(public Booking $booking) {}
 
@@ -24,11 +25,18 @@ class BookingCancelledNotification extends Notification
     /** @return array<string, mixed> */
     public function toArray(object $notifiable): array
     {
+        $fee = $this->booking->cancellation_fee !== null ? (float) $this->booking->cancellation_fee : null;
+
         return [
             'type' => 'booking_cancelled',
-            'title' => 'Booking cancelled',
-            'body' => "{$this->booking->reference} was cancelled by the customer."
-                .($this->booking->cancellation_reason ? " Reason: {$this->booking->cancellation_reason}" : ''),
+            'title' => $this->lang('booking_cancelled.title', $notifiable),
+            'body' => $fee !== null && $fee > 0
+                ? $this->lang('booking_cancelled.body_with_fee', $notifiable, [
+                    'reference' => $this->booking->reference,
+                    'fee' => $fee,
+                    'currency' => $this->booking->currency ?? 'AZN',
+                ])
+                : $this->lang('booking_cancelled.body', $notifiable, ['reference' => $this->booking->reference]),
             'booking_id' => $this->booking->id,
             'reference' => $this->booking->reference,
         ];

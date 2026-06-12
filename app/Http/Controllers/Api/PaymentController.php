@@ -22,6 +22,14 @@ class PaymentController extends Controller
     {
         $this->authorize('pay', $booking);
 
+        // The amount is not negotiable at payment time: it must equal what is
+        // owed (agreed price + delivery fee, or the late-cancellation fee).
+        // Never trust the client-side number.
+        $due = $booking->totalDue();
+        if ($due !== null && abs((float) $request->input('amount') - $due) > 0.01) {
+            abort(422, 'Payment amount must match the amount due: '.$due.' '.($booking->currency ?? 'AZN').'.');
+        }
+
         $payment = Payment::create([
             'booking_id' => $booking->id,
             'payer_id' => $request->user()->id,

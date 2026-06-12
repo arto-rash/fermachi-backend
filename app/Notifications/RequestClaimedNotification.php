@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\Booking;
+use App\Notifications\Concerns\LocalizesNotification;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Notification;
 
@@ -11,7 +12,7 @@ use Illuminate\Notifications\Notification;
  */
 class RequestClaimedNotification extends Notification
 {
-    use Queueable;
+    use LocalizesNotification, Queueable;
 
     public function __construct(public Booking $booking) {}
 
@@ -24,14 +25,10 @@ class RequestClaimedNotification extends Notification
     /** @return array<string, mixed> */
     public function toArray(object $notifiable): array
     {
-        $provider = $this->booking->provider?->name;
-
         return [
             'type' => 'request_claimed',
-            'title' => 'Your request was accepted',
-            'body' => $provider
-                ? "{$provider} accepted your request. You can chat now."
-                : 'A provider accepted your request. You can chat now.',
+            'title' => $this->lang('request_claimed.title', $notifiable),
+            'body' => $this->lang('request_claimed.body', $notifiable, ['reference' => $this->booking->reference]),
             'booking_id' => $this->booking->id,
             'reference' => $this->booking->reference,
         ];

@@ -4,6 +4,7 @@ namespace App\Notifications;
 
 use App\Models\Booking;
 use App\Models\User;
+use App\Notifications\Concerns\LocalizesNotification;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Notification;
 
@@ -12,7 +13,7 @@ use Illuminate\Notifications\Notification;
  */
 class PriceProposedNotification extends Notification
 {
-    use Queueable;
+    use LocalizesNotification, Queueable;
 
     public function __construct(public Booking $booking, public User $proposer) {}
 
@@ -30,8 +31,12 @@ class PriceProposedNotification extends Notification
 
         return [
             'type' => 'price_proposed',
-            'title' => 'New price proposal',
-            'body' => "{$this->proposer->name} proposed {$price} {$currency} for {$this->booking->reference}. Agree or counter-offer.",
+            'title' => $this->lang('price_proposed.title', $notifiable),
+            'body' => $this->lang('price_proposed.body', $notifiable, [
+                'reference' => $this->booking->reference,
+                'price' => $price,
+                'currency' => $currency,
+            ]),
             'booking_id' => $this->booking->id,
             'reference' => $this->booking->reference,
             'price' => $price,
