@@ -16,7 +16,9 @@ return [
     |
     */
 
-    'paths' => ['api/*'],
+    // 'broadcasting/auth' is the Echo private-channel authorizer, called by the
+    // browser from the web app's origin — it must be CORS-allowed too.
+    'paths' => ['api/*', 'broadcasting/auth'],
 
     'allowed_methods' => ['*'],
 

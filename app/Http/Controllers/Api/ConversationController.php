@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Events\MessageSent;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreMessageRequest;
 use App\Http\Resources\ConversationResource;
@@ -68,6 +69,14 @@ class ConversationController extends Controller
             $request->user()->id,
             ['last_read_at' => now()]
         );
+
+        // Push it to the other participants in real time. Never let a transport
+        // hiccup (e.g. Reverb down) fail the send — polling is the fallback.
+        try {
+            broadcast(new MessageSent($message->load('sender', 'conversation.participants')));
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         return MessageResource::make($message->load('sender'));
     }
