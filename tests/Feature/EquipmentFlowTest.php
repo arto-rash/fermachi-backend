@@ -93,6 +93,25 @@ class EquipmentFlowTest extends TestCase
         $this->assertEquals([$this->plowing->id], $res->json('data.function_ids'));
     }
 
+    public function test_functions_are_limited_to_what_the_equipment_type_supports(): void
+    {
+        $user = User::factory()->create();
+        $user->assignRole(UserRole::Member->value);
+        Sanctum::actingAs($user);
+
+        $agronomy = Category::where('slug', 'agronomy')->firstOrFail();
+
+        // A tractor can plow, but it can't give agronomy advice — that function
+        // is dropped even though it's a valid service category.
+        $res = $this->postJson('/api/equipment', [
+            'name' => 'Tractor',
+            'category_id' => $this->tractor->id,
+            'function_ids' => [$this->plowing->id, $agronomy->id],
+        ])->assertCreated();
+
+        $this->assertEquals([$this->plowing->id], $res->json('data.function_ids'));
+    }
+
     public function test_user_without_matching_equipment_cannot_claim_a_tractor_job(): void
     {
         $bookingId = $this->postTractorRequest();

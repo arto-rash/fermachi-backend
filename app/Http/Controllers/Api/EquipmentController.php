@@ -23,6 +23,20 @@ use Illuminate\Support\Facades\DB;
  */
 class EquipmentController extends Controller
 {
+    /**
+     * Which service functions each equipment TYPE can perform (by category slug).
+     * A tractor pulls implements (plough, drill, baler, trailer…) but can't give
+     * agronomy advice; a drone only sprays. Types not listed (and free-text
+     * "Other") accept any service. Mirrored in the mobile + web forms.
+     */
+    protected const TYPE_FUNCTIONS = [
+        'tractor' => ['plowing', 'harrowing', 'planting', 'spraying', 'baling', 'transport'],
+        'harvester' => ['harvesting'],
+        'drone' => ['spraying'],
+        'sprayer-rig' => ['spraying'],
+        'irrigation' => [],
+    ];
+
     public function index(Request $request): AnonymousResourceCollection
     {
         return EquipmentResource::collection(
@@ -35,7 +49,7 @@ class EquipmentController extends Controller
         $equipment = DB::transaction(function () use ($request) {
             $data = $request->validated();
             $equipment = $request->user()->equipment()->create(Arr::except($data, ['function_ids']));
-            $equipment->functions()->sync($this->serviceFunctionIds($data['function_ids'] ?? []));
+            $equipment->functions()->sync($this->serviceFunctionIds($data['function_ids'] ?? [], $data['category_id'] ?? null));
 
             return $equipment;
         });
@@ -60,7 +74,9 @@ class EquipmentController extends Controller
             $data = $request->validated();
             $equipment->update(Arr::except($data, ['function_ids']));
             if (array_key_exists('function_ids', $data)) {
-                $equipment->functions()->sync($this->serviceFunctionIds($data['function_ids'] ?? []));
+                $equipment->functions()->sync(
+                    $this->serviceFunctionIds($data['function_ids'] ?? [], $equipment->category_id)
+                );
             }
         });
 
@@ -76,22 +92,29 @@ class EquipmentController extends Controller
     }
 
     /**
-     * Keep only the ids that are real `service` categories — functions describe
-     * the work a machine performs, which is always a service.
+     * Keep only the ids that are real `service` categories AND that the chosen
+     * equipment type can actually perform (a tractor can't do agronomy advice).
+     * Unknown / "Other" types (null or absent from the map) accept any service.
      *
      * @param  array<int, int>  $ids
      * @return array<int, int>
      */
-    protected function serviceFunctionIds(array $ids): array
+    protected function serviceFunctionIds(array $ids, ?int $typeCategoryId): array
     {
         if (empty($ids)) {
             return [];
         }
 
-        return Category::query()
+        $query = Category::query()
             ->whereIn('id', $ids)
-            ->where('type', ListingType::Service->value)
-            ->pluck('id')
-            ->all();
+            ->where('type', ListingType::Service->value);
+
+        // Restrict to the functions this equipment TYPE supports, when known.
+        $typeSlug = $typeCategoryId ? Category::find($typeCategoryId)?->slug : null;
+        if ($typeSlug !== null && array_key_exists($typeSlug, self::TYPE_FUNCTIONS)) {
+            $query->whereIn('slug', self::TYPE_FUNCTIONS[$typeSlug]);
+        }
+
+        return $query->pluck('id')->all();
     }
 }
