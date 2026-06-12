@@ -11,4 +11,8 @@ return [
 
     // A job may be started at most this many hours before its scheduled time.
     'start_window_hours' => env('MARKET_START_WINDOW_HOURS', 2),
+
+    // Platform commission taken on every payment, as a fraction (0.05 = 5%).
+    // The buyer pays the full amount; the provider's payout is net of this.
+    'commission_rate' => (float) env('MARKET_COMMISSION_RATE', 0.05),
 ];

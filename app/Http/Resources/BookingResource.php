@@ -36,6 +36,9 @@ class BookingResource extends JsonResource
             'delivery_fee' => $this->delivery_fee !== null ? (float) $this->delivery_fee : null,
             // What the customer owes right now (price + delivery, or the fee).
             'total_due' => $this->totalDue(),
+            // Platform commission rate and the provider's net after it.
+            'commission_rate' => $this->commissionRate(),
+            'provider_net' => $this->providerNet(),
             // Free cancellation deadline; later cancellations incur the fee.
             'cancellable_until' => $this->cancellationDeadline()?->toIso8601String(),
             'location' => [

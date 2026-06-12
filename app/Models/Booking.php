@@ -161,6 +161,26 @@ class Booking extends Model
         return round((float) $base + $delivery, 2);
     }
 
+    /** Platform commission rate applied to payouts (e.g. 0.05 = 5%). */
+    public function commissionRate(): float
+    {
+        return (float) config('marketplace.commission_rate', 0.05);
+    }
+
+    /**
+     * What the provider nets after the platform commission, based on the
+     * amount currently due. Null when nothing is due yet.
+     */
+    public function providerNet(): ?float
+    {
+        $due = $this->totalDue();
+        if ($due === null) {
+            return null;
+        }
+
+        return round($due * (1 - $this->commissionRate()), 2);
+    }
+
     public function customer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'customer_id');

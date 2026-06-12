@@ -20,6 +20,8 @@ class Payment extends Model
         'payee_id',
         'reference',
         'amount',
+        'commission_amount',
+        'payout_amount',
         'currency',
         'method',
         'provider',
@@ -35,6 +37,8 @@ class Payment extends Model
     {
         return [
             'amount' => 'decimal:2',
+            'commission_amount' => 'decimal:2',
+            'payout_amount' => 'decimal:2',
             'refunded_amount' => 'decimal:2',
             'method' => PaymentMethod::class,
             'status' => PaymentStatus::class,

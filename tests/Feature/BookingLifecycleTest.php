@@ -340,6 +340,29 @@ class BookingLifecycleTest extends TestCase
 
     // ---------------------------------------------------------------- payment integrity
 
+    public function test_payment_records_5_percent_commission_and_provider_payout(): void
+    {
+        $id = $this->makeBooking(); // agreed at 300
+        Sanctum::actingAs($this->provider);
+        $this->patchJson("/api/bookings/$id/accept")->assertOk();
+        $this->travelTo(now()->addDays(2)->subHour());
+        $this->patchJson("/api/bookings/$id/start")->assertOk();
+        $this->patchJson("/api/bookings/$id/complete")->assertOk();
+
+        Sanctum::actingAs($this->customer);
+        // Booking exposes the rate and the provider's net up front.
+        $this->getJson("/api/bookings/$id")
+            ->assertJsonPath('data.commission_rate', 0.05)
+            ->assertJsonPath('data.provider_net', 285); // 300 − 5%
+
+        // The payment splits buyer amount into commission + payout.
+        $this->postJson("/api/bookings/$id/payments", ['amount' => 300, 'method' => 'cash'])
+            ->assertCreated()
+            ->assertJsonPath('data.amount', 300)
+            ->assertJsonPath('data.commission_amount', 15)
+            ->assertJsonPath('data.payout_amount', 285);
+    }
+
     public function test_payment_amount_must_match_the_agreed_price(): void
     {
         $id = $this->makeBooking();

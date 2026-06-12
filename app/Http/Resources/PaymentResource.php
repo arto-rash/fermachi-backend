@@ -14,6 +14,8 @@ class PaymentResource extends JsonResource
             'reference' => $this->reference,
             'booking_id' => $this->booking_id,
             'amount' => (float) $this->amount,
+            'commission_amount' => $this->commission_amount !== null ? (float) $this->commission_amount : null,
+            'payout_amount' => $this->payout_amount !== null ? (float) $this->payout_amount : null,
             'currency' => $this->currency,
             'method' => $this->method?->value,
             'provider' => $this->provider,
