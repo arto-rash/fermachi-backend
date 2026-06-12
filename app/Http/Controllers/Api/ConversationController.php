@@ -21,6 +21,14 @@ class ConversationController extends Controller
 
         $conversations = Conversation::whereHas('participants', fn ($q) => $q->where('users.id', $user->id))
             ->with('participants')
+            // Unread = messages from others sent after my last_read_at (never read → all).
+            ->withCount(['messages as unread_count' => fn ($q) => $q
+                ->where('sender_id', '!=', $user->id)
+                ->whereRaw(
+                    'messages.created_at > COALESCE((SELECT cp.last_read_at FROM conversation_participants cp WHERE cp.conversation_id = conversations.id AND cp.user_id = ?), to_timestamp(0))',
+                    [$user->id],
+                ),
+            ])
             ->orderByDesc('last_message_at')
             ->paginate(20);
 

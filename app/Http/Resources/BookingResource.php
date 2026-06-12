@@ -44,6 +44,11 @@ class BookingResource extends JsonResource
             'started_at' => $this->started_at?->toIso8601String(),
             'completed_at' => $this->completed_at?->toIso8601String(),
             'cancelled_at' => $this->cancelled_at?->toIso8601String(),
+            // Action-state flags so clients can hide done actions (pay/review).
+            'is_paid' => $this->whenLoaded('payments', fn () => $this->payments
+                ->contains(fn ($p) => ($p->status->value ?? $p->status) === 'completed')),
+            'has_my_review' => $this->whenLoaded('reviews', fn () => $request->user() !== null
+                && $this->reviews->contains('reviewer_id', $request->user()->id)),
             'customer' => UserResource::make($this->whenLoaded('customer')),
             'provider' => UserResource::make($this->whenLoaded('provider')),
             'operator' => UserResource::make($this->whenLoaded('operator')),

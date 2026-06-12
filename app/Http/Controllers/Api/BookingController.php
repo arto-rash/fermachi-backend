@@ -42,7 +42,7 @@ use Illuminate\Support\Facades\Notification;
  */
 class BookingController extends Controller
 {
-    protected const RELATIONS = ['customer', 'provider', 'operator', 'farm', 'category', 'listing'];
+    protected const RELATIONS = ['customer', 'provider', 'operator', 'farm', 'category', 'listing', 'payments', 'reviews'];
 
     public function index(Request $request): AnonymousResourceCollection
     {
@@ -426,6 +426,13 @@ class BookingController extends Controller
         $this->authorize('review', $booking);
 
         $user = $request->user();
+
+        abort_if(
+            $booking->reviews()->where('reviewer_id', $user->id)->exists(),
+            422,
+            'You have already reviewed this booking.',
+        );
+
         $isCustomer = $user->id === $booking->customer_id;
         $reviewee = $isCustomer ? $booking->provider_id : $booking->customer_id;
         $direction = $isCustomer ? 'customer_to_provider' : 'provider_to_customer';

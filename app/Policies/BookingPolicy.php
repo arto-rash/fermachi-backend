@@ -139,14 +139,21 @@ class BookingPolicy
         return Response::allow();
     }
 
-    public function pay(User $user, Booking $booking): bool
+    public function pay(User $user, Booking $booking): Response
     {
         $payable = $booking->isOrder()
             ? [BookingStatus::Completed]
             : [BookingStatus::Completed, BookingStatus::InProgress];
 
-        return $booking->customer_id === $user->id
-            && in_array($booking->status, $payable, true);
+        if ($booking->customer_id !== $user->id || ! in_array($booking->status, $payable, true)) {
+            return Response::deny('This booking cannot be paid right now.');
+        }
+
+        if ($booking->payments()->where('status', 'completed')->exists()) {
+            return Response::deny('This booking has already been paid.');
+        }
+
+        return Response::allow();
     }
 
     public function review(User $user, Booking $booking): bool

@@ -14,6 +14,8 @@ class ConversationResource extends JsonResource
             'booking_id' => $this->booking_id,
             'subject' => $this->subject,
             'last_message_at' => $this->last_message_at?->toIso8601String(),
+            // Present on the list endpoint (computed via withCount); 0 elsewhere.
+            'unread_count' => (int) ($this->unread_count ?? 0),
             'participants' => UserResource::collection($this->whenLoaded('participants')),
             'messages' => MessageResource::collection($this->whenLoaded('messages')),
         ];
