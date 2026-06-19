@@ -94,7 +94,7 @@ class Listing extends Model
     }
 
     /**
-     * Approximate distance filter (haversine) — Postgres-friendly raw SQL.
+     * Approximate distance filter (haversine) – Postgres-friendly raw SQL.
      * Listings without coordinates (e.g. goods) are naturally excluded.
      */
     public function scopeWithinRadius(Builder $q, float $lat, float $lng, float $km): Builder

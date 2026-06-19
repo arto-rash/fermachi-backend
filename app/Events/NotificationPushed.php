@@ -10,7 +10,7 @@ use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
 /**
- * A database notification was just created for a user — pushed live to their
+ * A database notification was just created for a user – pushed live to their
  * channel so the bell badge + list update instantly (no polling needed).
  * ShouldBroadcastNow → sent synchronously, no queue worker required.
  */

@@ -34,13 +34,19 @@ class BookingResource extends JsonResource
             // Goods delivery: pickup (free) | seller_delivery (fee below) | platform (soon).
             'delivery_method' => $this->delivery_method,
             'delivery_fee' => $this->delivery_fee !== null ? (float) $this->delivery_fee : null,
-            // What the customer owes right now (price + delivery, or the fee).
+            // What the customer owes right now: transaction value + buyer fee
+            // (or the cancellation fee at face value).
             'total_due' => $this->totalDue(),
-            // Platform commission rate and the provider's net after it.
+            // Buyer-side commission baked into total_due (the 5% service fee).
+            'buyer_commission_rate' => $this->buyerCommissionRate(),
+            'buyer_fee' => $this->buyerFee(),
+            // Seller-side commission rate and the provider's net after it.
             'commission_rate' => $this->commissionRate(),
             'provider_net' => $this->providerNet(),
             // Free cancellation deadline; later cancellations incur the fee.
             'cancellable_until' => $this->cancellationDeadline()?->toIso8601String(),
+            // Earliest a job may be started (clients hide the start button until then).
+            'startable_at' => $this->startWindowOpensAt()?->toIso8601String(),
             'location' => [
                 'lat' => $this->location_lat !== null ? (float) $this->location_lat : null,
                 'lng' => $this->location_lng !== null ? (float) $this->location_lng : null,

@@ -13,7 +13,7 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 /**
  * @group Provider: Listings
  *
- * CRUD for listings owned by the authenticated user. Any user can provide —
+ * CRUD for listings owned by the authenticated user. Any user can provide –
  * no special role is required.
  */
 class ProviderListingController extends Controller

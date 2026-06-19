@@ -19,7 +19,7 @@ class PushDatabaseNotification
 
     public function handle(NotificationSent $event): void
     {
-        // Only react once per notification — when its DB row is written.
+        // Only react once per notification – when its DB row is written.
         if ($event->channel !== 'database' || ! $event->notifiable instanceof User) {
             return;
         }
@@ -32,7 +32,7 @@ class PushDatabaseNotification
         $title = (string) ($data['title'] ?? config('app.name', 'Fermachi'));
         $body = (string) ($data['body'] ?? '');
 
-        // Live in-app update (WebSocket) — instant, no queue worker. A transport
+        // Live in-app update (WebSocket) – instant, no queue worker. A transport
         // failure (e.g. Reverb down) must not break the action that notified.
         try {
             broadcast(new NotificationPushed(

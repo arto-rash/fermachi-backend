@@ -17,7 +17,7 @@ class AcceptBookingRequest extends FormRequest
             'operator_id' => ['nullable', 'integer', 'exists:users,id'],
             'quoted_price' => ['nullable', 'numeric', 'min:0'],
             'scheduled_for' => ['nullable', 'date', 'after:now'],
-            // Seller-delivery fee (goods orders) — needs customer consent like price.
+            // Seller-delivery fee (goods orders) – needs customer consent like price.
             'delivery_fee' => ['nullable', 'numeric', 'min:0', 'max:999999'],
         ];
     }

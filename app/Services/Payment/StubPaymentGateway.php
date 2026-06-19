@@ -10,10 +10,17 @@ class StubPaymentGateway implements PaymentGateway
 {
     public function charge(Payment $payment): Payment
     {
-        // Platform commission is taken from every charge; the rest is the
-        // provider's payout.
-        $rate = (float) config('marketplace.commission_rate', 0.05);
-        $commission = round((float) $payment->amount * $rate, 2);
+        // The provider's payout is the authoritative net from the booking
+        // (transaction value minus the seller commission). The platform's cut is
+        // whatever the buyer paid above that – i.e. the seller commission plus
+        // the buyer commission already baked into the charged amount.
+        $amount = (float) $payment->amount;
+        $payout = $payment->booking?->providerNet();
+        if ($payout === null) {
+            // No booking context: fall back to the seller-side rate only.
+            $payout = round($amount * (1 - (float) config('marketplace.commission_rate', 0.05)), 2);
+        }
+        $commission = round($amount - $payout, 2);
 
         $payment->forceFill([
             'provider' => 'stub',
@@ -21,7 +28,7 @@ class StubPaymentGateway implements PaymentGateway
             'status' => PaymentStatus::Completed->value,
             'processed_at' => now(),
             'commission_amount' => $commission,
-            'payout_amount' => round((float) $payment->amount - $commission, 2),
+            'payout_amount' => $payout,
         ])->save();
 
         return $payment;

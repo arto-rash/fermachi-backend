@@ -54,7 +54,7 @@ class BookingPolicy
         }
 
         if ($booking->isExpired()) {
-            return Response::deny('The scheduled time has passed — this request has expired. Ask the customer to book again.');
+            return Response::deny('The scheduled time has passed – this request has expired. Ask the customer to book again.');
         }
 
         return Response::allow();
@@ -73,7 +73,7 @@ class BookingPolicy
         }
 
         if ($booking->isExpired()) {
-            return Response::deny('The scheduled time has passed — this request has expired.');
+            return Response::deny('The scheduled time has passed – this request has expired.');
         }
 
         if ($booking->category !== null && ! $user->canServeCategory($booking->category)) {

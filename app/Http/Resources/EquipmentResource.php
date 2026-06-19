@@ -22,7 +22,7 @@ class EquipmentResource extends JsonResource
             // Service functions this machine can perform.
             'functions' => CategoryResource::collection($this->whenLoaded('functions')),
             'function_ids' => $this->whenLoaded('functions', fn () => $this->functions->pluck('id')->values()),
-            // GPS tracking — "coming_soon" until per-OEM telematics is wired.
+            // GPS tracking – "coming_soon" until per-OEM telematics is wired.
             'tracking_status' => $this->tracking_status,
             'last_lat' => $this->last_lat !== null ? (float) $this->last_lat : null,
             'last_lng' => $this->last_lng !== null ? (float) $this->last_lng : null,

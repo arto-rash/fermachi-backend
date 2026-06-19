@@ -38,7 +38,7 @@ class DemoDataSeeder extends Seeder
         ]);
         $admin->assignRole(UserRole::Admin->value);
 
-        // Operator — can also transact as a member.
+        // Operator – can also transact as a member.
         $operator = User::factory()->create([
             'name' => 'Tural Həsənov',
             'email' => 'operator@fermachi.test',
@@ -63,13 +63,13 @@ class DemoDataSeeder extends Seeder
         ]);
         $owner->assignRole(UserRole::Member->value);
 
-        // The flagship tractor rental — MTZ Belarus is the workhorse here.
+        // The flagship tractor rental – MTZ Belarus is the workhorse here.
         $demoTractor = Listing::factory()->create([
             'provider_id' => $owner->id,
             'operator_id' => $operator->id,
             'category_id' => $tractorCat->id,
             'type' => ListingType::Rental->value,
-            'title' => 'Mavi Nəhəng — MTZ Belarus 1221.3',
+            'title' => 'Mavi Nəhəng – MTZ Belarus 1221.3',
             'price' => 80,
             'price_unit' => 'per_hour',
             'currency' => 'AZN',
@@ -127,7 +127,7 @@ class DemoDataSeeder extends Seeder
             'notes' => 'Şəkinin Oxud kəndi yaxınlığında ailə təsərrüfatı.',
         ]);
 
-        // --- Dual-capability member ("demo@") — sells AND buys ---------------
+        // --- Dual-capability member ("demo@") – sells AND buys ---------------
         $demo = User::factory()->create([
             'name' => 'Günel Quliyeva',
             'email' => 'demo@fermachi.test',
@@ -154,7 +154,7 @@ class DemoDataSeeder extends Seeder
         Listing::factory()->service()->create([
             'provider_id' => $demo->id,
             'category_id' => $agronomyCat->id,
-            'title' => 'Aqronom məsləhəti — bağçılıq',
+            'title' => 'Aqronom məsləhəti – bağçılıq',
             'price' => 40,
             'price_unit' => 'per_hour',
             'currency' => 'AZN',
@@ -270,13 +270,13 @@ class DemoDataSeeder extends Seeder
             'farm_id' => $demoFarm->id,
         ]);
 
-        // --- Registered machinery — gates who can take which jobs, and who
+        // --- Registered machinery – gates who can take which jobs, and who
         //     hears about a nearby open request for that category. -----------
         $svc = fn (array $slugs): array => $categories->only($slugs)->pluck('id')->all();
 
         $ownerTractor = $owner->equipment()->create([
             'category_id' => $tractorCat->id,
-            'name' => 'Mavi Nəhəng — MTZ Belarus 1221.3',
+            'name' => 'Mavi Nəhəng – MTZ Belarus 1221.3',
             'serial_number' => 'MTZ-1221-0007',
         ]);
         $ownerTractor->functions()->sync($svc(['plowing', 'harrowing', 'baling', 'transport']));
@@ -310,7 +310,7 @@ class DemoDataSeeder extends Seeder
             $tractor->functions()->sync($svc(['plowing', 'harrowing']));
         });
 
-        // Random rental bookings — always against someone else's listing.
+        // Random rental bookings – always against someone else's listing.
         $rentals = Listing::query()->where('type', ListingType::Rental->value)->get();
 
         $members->each(function (User $member) use ($rentals) {

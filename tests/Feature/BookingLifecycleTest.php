@@ -320,27 +320,28 @@ class BookingLifecycleTest extends TestCase
         $this->assertNull($accept->json('data.agreed_price'));
         $this->assertSame(30.0, (float) $accept->json('data.delivery_fee'));
 
-        // Buyer agrees → goods price locks at 200, total due = 230.
+        // Buyer agrees → goods price locks at 200; with delivery the base is 230
+        // and total due adds the 5% buyer commission → 241.5.
         Sanctum::actingAs($this->customer);
         $this->patchJson("/api/bookings/$id/agree-price")
             ->assertOk()
             ->assertJsonPath('data.agreed_price', 200)
-            ->assertJsonPath('data.total_due', 230);
+            ->assertJsonPath('data.total_due', 241.5);
 
-        // Seller fulfils; buyer must pay exactly 230.
+        // Seller fulfils; buyer must pay exactly 241.5.
         Sanctum::actingAs($this->provider);
         $this->patchJson("/api/bookings/$id/complete", ['quantity' => 100])->assertOk();
 
         Sanctum::actingAs($this->customer);
-        $this->postJson("/api/bookings/$id/payments", ['amount' => 200, 'method' => 'cash'])
-            ->assertStatus(422);
         $this->postJson("/api/bookings/$id/payments", ['amount' => 230, 'method' => 'cash'])
+            ->assertStatus(422);
+        $this->postJson("/api/bookings/$id/payments", ['amount' => 241.5, 'method' => 'cash'])
             ->assertCreated();
     }
 
     // ---------------------------------------------------------------- payment integrity
 
-    public function test_payment_records_5_percent_commission_and_provider_payout(): void
+    public function test_payment_records_commission_split_for_buyer_and_seller(): void
     {
         $id = $this->makeBooking(); // agreed at 300
         Sanctum::actingAs($this->provider);
@@ -350,20 +351,24 @@ class BookingLifecycleTest extends TestCase
         $this->patchJson("/api/bookings/$id/complete")->assertOk();
 
         Sanctum::actingAs($this->customer);
-        // Booking exposes the rate and the provider's net up front.
+        // Both sides are exposed up front: buyer pays 315 (300 + 5%), provider
+        // nets 285 (300 − 5%); the platform's cut is the 30 in between.
         $this->getJson("/api/bookings/$id")
             ->assertJsonPath('data.commission_rate', 0.05)
-            ->assertJsonPath('data.provider_net', 285); // 300 − 5%
+            ->assertJsonPath('data.buyer_commission_rate', 0.05)
+            ->assertJsonPath('data.buyer_fee', 15)        // 300 × 5%
+            ->assertJsonPath('data.total_due', 315)       // 300 + 5%
+            ->assertJsonPath('data.provider_net', 285);   // 300 − 5%
 
-        // The payment splits buyer amount into commission + payout.
-        $this->postJson("/api/bookings/$id/payments", ['amount' => 300, 'method' => 'cash'])
+        // The payment splits the buyer's charge into commission + payout.
+        $this->postJson("/api/bookings/$id/payments", ['amount' => 315, 'method' => 'cash'])
             ->assertCreated()
-            ->assertJsonPath('data.amount', 300)
-            ->assertJsonPath('data.commission_amount', 15)
+            ->assertJsonPath('data.amount', 315)
+            ->assertJsonPath('data.commission_amount', 30) // 5% buyer + 5% seller
             ->assertJsonPath('data.payout_amount', 285);
     }
 
-    public function test_payment_amount_must_match_the_agreed_price(): void
+    public function test_payment_amount_must_match_the_total_due(): void
     {
         $id = $this->makeBooking();
         Sanctum::actingAs($this->provider);
@@ -375,7 +380,10 @@ class BookingLifecycleTest extends TestCase
         Sanctum::actingAs($this->customer);
         $this->postJson("/api/bookings/$id/payments", ['amount' => 1, 'method' => 'cash'])
             ->assertStatus(422);
+        // The agreed price alone is no longer enough — the buyer fee is due too.
         $this->postJson("/api/bookings/$id/payments", ['amount' => 300, 'method' => 'cash'])
+            ->assertStatus(422);
+        $this->postJson("/api/bookings/$id/payments", ['amount' => 315, 'method' => 'cash'])
             ->assertCreated();
     }
 }

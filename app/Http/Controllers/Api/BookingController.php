@@ -182,7 +182,7 @@ class BookingController extends Controller
     }
 
     /**
-     * Open requests near a provider — ones they could claim. Ordered nearest-first.
+     * Open requests near a provider – ones they could claim. Ordered nearest-first.
      */
     public function openRequests(Request $request): AnonymousResourceCollection
     {
@@ -200,7 +200,7 @@ class BookingController extends Controller
             ->with(['customer', 'category', 'farm'])
             ->open()
             ->where('customer_id', '!=', $user->id) // never your own request
-            // Hide expired requests — their scheduled time has already passed.
+            // Hide expired requests – their scheduled time has already passed.
             ->where(fn ($q) => $q->whereNull('scheduled_for')->orWhere('scheduled_for', '>=', now()));
 
         if ($request->filled('category_id')) {
@@ -303,7 +303,7 @@ class BookingController extends Controller
                 && (! $booking->scheduled_for
                     || ! $booking->scheduled_for->equalTo($data['scheduled_for']));
 
-            // Seller-delivery fee is part of the terms too — setting/changing it
+            // Seller-delivery fee is part of the terms too – setting/changing it
             // requires the customer's agreement, same as the price.
             $deliveryFee = isset($data['delivery_fee']) ? (float) $data['delivery_fee'] : null;
             $deliveryChanged = $deliveryFee !== null
@@ -355,7 +355,7 @@ class BookingController extends Controller
     }
 
     /**
-     * Either party proposes (or counter-proposes) new terms — a price, a new
+     * Either party proposes (or counter-proposes) new terms – a price, a new
      * time, or both. Any previous agreement is voided until the other side
      * agrees to the new terms.
      */
@@ -384,7 +384,7 @@ class BookingController extends Controller
     }
 
     /**
-     * The counterparty accepts the proposed terms — the price is locked
+     * The counterparty accepts the proposed terms – the price is locked
      * (`final_price` will be this amount) and any proposed new time becomes
      * the real schedule.
      */
@@ -489,7 +489,7 @@ class BookingController extends Controller
             $booking->update([
                 ...$request->validated(),
                 'status' => BookingStatus::Completed->value,
-                // The bill is what both sides agreed to beforehand — the
+                // The bill is what both sides agreed to beforehand – the
                 // provider cannot set a different amount at completion.
                 'final_price' => $booking->agreed_price ?? $booking->quoted_price,
                 'completed_at' => now(),
@@ -621,7 +621,7 @@ class BookingController extends Controller
      * Notify candidates near an open request who can actually do the work:
      * users owning matching equipment whose home is in range, plus providers
      * already listing the category in range. Only equipment/listing holders for
-     * this category hear about it — a drone job never pings a tractor owner.
+     * this category hear about it – a drone job never pings a tractor owner.
      */
     protected function notifyNearbyProviders(Booking $booking, float $radiusKm = 100): void
     {

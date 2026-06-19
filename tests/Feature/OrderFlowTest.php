@@ -82,10 +82,10 @@ class OrderFlowTest extends TestCase
         $this->goods->refresh();
         $this->assertEquals(800.0, (float) $this->goods->quantity_available);
 
-        // 4. Customer pays.
+        // 4. Customer pays — the agreed 500 plus the 5% buyer commission = 525.
         Sanctum::actingAs($this->customer);
         $this->postJson("/api/bookings/$orderId/payments", [
-            'amount' => 500,
+            'amount' => 525,
             'method' => 'card',
         ])->assertCreated()
             ->assertJsonPath('data.status', PaymentStatus::Completed->value);

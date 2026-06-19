@@ -71,7 +71,7 @@ class ConversationController extends Controller
         );
 
         // Push it to the other participants in real time. Never let a transport
-        // hiccup (e.g. Reverb down) fail the send — polling is the fallback.
+        // hiccup (e.g. Reverb down) fail the send – polling is the fallback.
         try {
             broadcast(new MessageSent($message->load('sender', 'conversation.participants')));
         } catch (\Throwable $e) {

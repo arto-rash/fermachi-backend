@@ -18,7 +18,7 @@ class Equipment extends Model
     /** @use HasFactory<\Database\Factories\EquipmentFactory> */
     use HasFactory;
 
-    // "equipment" is uncountable — pin the table so it never pluralises oddly.
+    // "equipment" is uncountable – pin the table so it never pluralises oddly.
     protected $table = 'equipment';
 
     // GPS telematics isn't wired yet, so a new machine tracks as "coming soon".

@@ -12,7 +12,13 @@ return [
     // A job may be started at most this many hours before its scheduled time.
     'start_window_hours' => env('MARKET_START_WINDOW_HOURS', 2),
 
-    // Platform commission taken on every payment, as a fraction (0.05 = 5%).
-    // The buyer pays the full amount; the provider's payout is net of this.
+    // Platform commission is split across BOTH sides of a transaction:
+    //  - seller_commission (a.k.a. commission_rate) is deducted from the
+    //    provider's payout (provider nets base × (1 − rate));
+    //  - buyer_commission is added on top of the price the buyer pays
+    //    (buyer owes base × (1 + rate)).
+    // With both at 0.05 the platform takes 10% of the transaction in total.
+    // Cancellation penalty fees are NOT marked up (see Booking::totalDue).
     'commission_rate' => (float) env('MARKET_COMMISSION_RATE', 0.05),
+    'buyer_commission_rate' => (float) env('MARKET_BUYER_COMMISSION_RATE', 0.05),
 ];

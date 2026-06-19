@@ -111,10 +111,10 @@ class BookingFlowTest extends TestCase
             ->assertJsonPath('data.status', BookingStatus::Completed->value)
             ->assertJsonPath('data.final_price', 350);
 
-        // 6. Customer pays.
+        // 6. Customer pays — the agreed 350 plus the 5% buyer commission = 367.5.
         Sanctum::actingAs($this->customer);
         $this->postJson("/api/bookings/$bookingId/payments", [
-            'amount' => 350,
+            'amount' => 367.5,
             'method' => 'mobile_money',
         ])->assertCreated()
             ->assertJsonPath('data.status', PaymentStatus::Completed->value);

@@ -21,7 +21,7 @@ class AuthController extends Controller
     /**
      * Register a new user.
      *
-     * Every user gets the base `member` capability — a single account can both
+     * Every user gets the base `member` capability – a single account can both
      * buy (place bookings/orders) and sell (publish listings). Returns a Sanctum
      * bearer token.
      */

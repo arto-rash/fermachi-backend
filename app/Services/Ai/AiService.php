@@ -26,7 +26,7 @@ class AiService
             ."English).\n"
             ."2. If the user's latest message is NOT about farming/agriculture or Fermachi, reply with ONLY a "
             ."short refusal and nothing else (no quotes, no extra words). The refusal MUST be written in the "
-            ."SAME language as the user's latest message — first detect that language, then give the refusal "
+            ."SAME language as the user's latest message – first detect that language, then give the refusal "
             ."in it. The refusal means \"I only answer farming questions.\" Examples by language:\n"
             ."   - English: I only answer farming questions\n"
             ."   - Azerbaijani: Mən yalnız fermerliklə bağlı suallara cavab verirəm\n"
@@ -34,7 +34,7 @@ class AiService
             ."   - French: Je ne réponds qu'aux questions sur l'agriculture\n"
             ."   For any other language, translate the refusal into that language. NEVER default to English "
             ."when the user wrote in another language.\n"
-            ."3. ALWAYS respond in the same language as the user's latest message — this applies to both "
+            ."3. ALWAYS respond in the same language as the user's latest message – this applies to both "
             ."answers and refusals. Use earlier conversation only for context on follow-ups; the farming-only "
             ."rule always applies.\n\n"
             ."Keep farming answers practical and concise: lead with the direct answer, then add at most a few "
@@ -55,11 +55,11 @@ class AiService
                 return '- '.implode(', ', $parts);
             })->implode("\n");
 
-            $base .= "\n\nThe user already has these farms registered on Fermachi — use them as context "
+            $base .= "\n\nThe user already has these farms registered on Fermachi – use them as context "
                 ."without re-asking:\n".$lines
-                ."\n\nWhen the user asks about their farms in general (plural — e.g. \"my farms\", "
+                ."\n\nWhen the user asks about their farms in general (plural – e.g. \"my farms\", "
                 ."\"bağlarım\", \"мои поля\"), give specific guidance for EVERY one of the farms listed "
-                ."above, addressing each by name — do not cover only some of them.";
+                ."above, addressing each by name – do not cover only some of them.";
         } else {
             $base .= "\n\nThe user has not registered any farms on Fermachi yet; suggest adding one when relevant.";
         }
@@ -87,7 +87,7 @@ class AiService
     }
 
     /**
-     * Non-streaming completion — returns the assistant's full reply text.
+     * Non-streaming completion – returns the assistant's full reply text.
      */
     public function complete(AiConversation $conversation): string
     {
@@ -104,7 +104,7 @@ class AiService
     }
 
     /**
-     * Streaming completion — invokes $onDelta($chunk) per token and returns the full text.
+     * Streaming completion – invokes $onDelta($chunk) per token and returns the full text.
      * Properly flushes the trailing SSE buffer so the reply never cuts off (the bug in the demo).
      */
     public function stream(AiConversation $conversation, callable $onDelta): string
@@ -152,7 +152,7 @@ class AiService
             }
         }
 
-        // Flush any remaining buffered line (no trailing newline) — this is the
+        // Flush any remaining buffered line (no trailing newline) – this is the
         // fix for replies that otherwise get truncated at the very end.
         $consume($buffer);
 
@@ -172,7 +172,7 @@ class AiService
                 'max_tokens' => 24,
                 'messages' => [
                     ['role' => 'system', 'content' => 'Generate a very short title (3 to 5 words, max 6) '
-                        .'that summarizes the topic of the user\'s message. Reply with ONLY the title — no '
+                        .'that summarizes the topic of the user\'s message. Reply with ONLY the title – no '
                         .'quotes, no surrounding or trailing punctuation. Use the same language as the message.'],
                     ['role' => 'user', 'content' => $message],
                 ],

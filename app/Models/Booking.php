@@ -139,16 +139,25 @@ class Booking extends Model
     }
 
     /**
-     * What the customer owes right now: the late-cancellation fee for a
-     * cancelled booking, otherwise the agreed/billed price plus the delivery
-     * fee when the seller delivers. Null when nothing is owed (yet).
+     * The earliest moment a job may be started: no more than
+     * config(start_window_hours) before the scheduled start. Clients mirror
+     * this to hide the start button (and explain why) until it opens. Null when
+     * nothing is scheduled. Mirrors BookingPolicy::start.
      */
-    public function totalDue(): ?float
+    public function startWindowOpensAt(): ?\Illuminate\Support\Carbon
     {
-        if ($this->status === BookingStatus::Cancelled) {
-            return $this->cancellation_fee !== null ? (float) $this->cancellation_fee : null;
-        }
+        return $this->scheduled_for?->copy()
+            ->subHours((int) config('marketplace.start_window_hours', 2));
+    }
 
+    /**
+     * The transaction value commission is calculated on: the agreed/billed
+     * price plus the delivery fee when the seller delivers. Null when nothing
+     * is agreed yet. Cancellation penalty fees are handled separately and are
+     * NOT part of the commission base.
+     */
+    public function chargeBase(): ?float
+    {
         $base = $this->final_price ?? $this->agreed_price;
         if ($base === null) {
             return null;
@@ -161,24 +170,65 @@ class Booking extends Model
         return round((float) $base + $delivery, 2);
     }
 
-    /** Platform commission rate applied to payouts (e.g. 0.05 = 5%). */
+    /** Commission deducted from the provider's payout (0.05 = 5%). */
     public function commissionRate(): float
     {
         return (float) config('marketplace.commission_rate', 0.05);
     }
 
-    /**
-     * What the provider nets after the platform commission, based on the
-     * amount currently due. Null when nothing is due yet.
-     */
-    public function providerNet(): ?float
+    /** Commission added on top of what the buyer pays (0.05 = 5%). */
+    public function buyerCommissionRate(): float
     {
-        $due = $this->totalDue();
-        if ($due === null) {
+        return (float) config('marketplace.buyer_commission_rate', 0.05);
+    }
+
+    /**
+     * What the customer owes right now: the late-cancellation fee for a
+     * cancelled booking (charged at face value, no buyer fee on a penalty),
+     * otherwise the transaction value plus the buyer's commission. Null when
+     * nothing is owed (yet).
+     */
+    public function totalDue(): ?float
+    {
+        if ($this->status === BookingStatus::Cancelled) {
+            return $this->cancellation_fee !== null ? round((float) $this->cancellation_fee, 2) : null;
+        }
+
+        $base = $this->chargeBase();
+        if ($base === null) {
             return null;
         }
 
-        return round($due * (1 - $this->commissionRate()), 2);
+        return round($base * (1 + $this->buyerCommissionRate()), 2);
+    }
+
+    /** The buyer's commission portion of total_due (0 on cancellation fees). */
+    public function buyerFee(): ?float
+    {
+        if ($this->status === BookingStatus::Cancelled) {
+            return $this->cancellation_fee !== null ? 0.0 : null;
+        }
+
+        $base = $this->chargeBase();
+
+        return $base === null ? null : round($base * $this->buyerCommissionRate(), 2);
+    }
+
+    /**
+     * What the provider nets after the seller-side commission, based on the
+     * transaction value (or the cancellation fee). Null when nothing is due.
+     */
+    public function providerNet(): ?float
+    {
+        if ($this->status === BookingStatus::Cancelled) {
+            return $this->cancellation_fee !== null
+                ? round((float) $this->cancellation_fee * (1 - $this->commissionRate()), 2)
+                : null;
+        }
+
+        $base = $this->chargeBase();
+
+        return $base === null ? null : round($base * (1 - $this->commissionRate()), 2);
     }
 
     public function customer(): BelongsTo

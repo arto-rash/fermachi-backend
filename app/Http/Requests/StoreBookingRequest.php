@@ -33,7 +33,7 @@ class StoreBookingRequest extends FormRequest
     }
 
     /**
-     * The requested category — explicit for open requests, else from the listing.
+     * The requested category – explicit for open requests, else from the listing.
      */
     public function category(): ?Category
     {
@@ -123,7 +123,7 @@ class StoreBookingRequest extends FormRequest
             // Delivery rules: platform transport isn't live yet; seller delivery
             // needs a destination (a farm or dropped pin).
             if ($this->input('delivery_method') === 'platform') {
-                $validator->errors()->add('delivery_method', 'Platform transportation is coming soon — choose pickup or seller delivery for now.');
+                $validator->errors()->add('delivery_method', 'Platform transportation is coming soon – choose pickup or seller delivery for now.');
             }
             if ($this->input('delivery_method') === 'seller_delivery'
                 && ! $this->filled('farm_id')

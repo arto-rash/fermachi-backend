@@ -127,7 +127,7 @@ class User extends Authenticatable
     /**
      * Whether this user may take on a job in the given category. Goods orders
      * need no equipment. Otherwise they must own matching equipment OR already
-     * list that category — you can't list a tractor you don't have, so existing
+     * list that category – you can't list a tractor you don't have, so existing
      * providers keep working without re-registering their gear.
      */
     public function canServeCategory(Category $category): bool

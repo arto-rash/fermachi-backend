@@ -7,7 +7,7 @@ use Illuminate\Validation\Rule;
 
 /**
  * Used for both creating and updating equipment. `category_id` is the equipment
- * type (a rental category) — omit it and pass `type_other` for "Other".
+ * type (a rental category) – omit it and pass `type_other` for "Other".
  * `function_ids` are the service categories the machine can perform.
  */
 class StoreEquipmentRequest extends FormRequest
