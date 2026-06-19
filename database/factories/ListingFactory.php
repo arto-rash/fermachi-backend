@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\ApprovalStatus;
 use App\Enums\ListingStatus;
 use App\Enums\ListingType;
 use App\Enums\PriceUnit;
@@ -46,6 +47,7 @@ class ListingFactory extends Factory
             'title' => $make.' '.fake()->bothify('??-####'),
             'description' => fake()->sentence(),
             'status' => ListingStatus::Available->value,
+            'approval_status' => ApprovalStatus::Approved->value,
             'price' => fake()->randomFloat(2, 25, 100),
             'price_unit' => PriceUnit::PerHour->value,
             'currency' => 'AZN',
@@ -61,6 +63,12 @@ class ListingFactory extends Factory
                 'registration_number' => strtoupper(fake()->bothify('##-??-###')),
             ],
         ];
+    }
+
+    /** A listing awaiting moderation (hidden from public discovery). */
+    public function pending(): static
+    {
+        return $this->state(['approval_status' => ApprovalStatus::Pending->value]);
     }
 
     public function rental(): static

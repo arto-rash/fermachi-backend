@@ -45,4 +45,17 @@ return [
         'title' => 'Sorğunun vaxtı keçdi',
         'body' => ':reference planlaşdırılan vaxtadək qəbul edilmədi və qüvvədən düşdü. Yenidən yerləşdirə bilərsiniz.',
     ],
+    'listing_submitted' => [
+        'title' => 'Təsdiq gözləyən elan',
+        'body' => ':provider tərəfindən ":title" yoxlanılmağı gözləyir.',
+    ],
+    'listing_approved' => [
+        'title' => 'Elan təsdiqləndi',
+        'body' => '":title" artıq yayımdadır.',
+    ],
+    'listing_rejected' => [
+        'title' => 'Elan rədd edildi',
+        'body' => '":title" rədd edildi. Düzəliş edib yenidən göndərin.',
+        'body_with_reason' => '":title" rədd edildi: :reason',
+    ],
 ];

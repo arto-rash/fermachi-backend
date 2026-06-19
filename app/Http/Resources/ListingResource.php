@@ -32,6 +32,13 @@ class ListingResource extends JsonResource
             'rating_avg' => (float) $this->rating_avg,
             'rating_count' => $this->rating_count,
             'photo_url' => $this->photo_url,
+            // Always an array for clients (falls back to the legacy single photo).
+            'photos' => ! empty($this->photos)
+                ? array_values($this->photos)
+                : ($this->photo_url ? [$this->photo_url] : []),
+            'approval_status' => $this->approval_status?->value,
+            'approved_at' => $this->approved_at?->toIso8601String(),
+            'rejection_reason' => $this->rejection_reason,
             'provider' => UserResource::make($this->whenLoaded('provider')),
             'operator' => UserResource::make($this->whenLoaded('operator')),
         ];

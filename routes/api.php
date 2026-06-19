@@ -104,5 +104,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('bookings', [AdminController::class, 'bookings']);
         Route::get('payments', [AdminController::class, 'payments']);
         Route::get('stats', [AdminController::class, 'stats']);
+        Route::get('listings', [AdminController::class, 'listings']);
+        Route::patch('listings/{listing}/approve', [AdminController::class, 'approveListing']);
+        Route::patch('listings/{listing}/reject', [AdminController::class, 'rejectListing']);
     });
 });

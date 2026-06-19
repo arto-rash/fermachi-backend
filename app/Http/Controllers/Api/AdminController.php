@@ -2,17 +2,21 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\ApprovalStatus;
 use App\Enums\BookingStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\BookingResource;
+use App\Http\Resources\ListingResource;
 use App\Http\Resources\PaymentResource;
 use App\Http\Resources\UserResource;
 use App\Models\Booking;
 use App\Models\Listing;
 use App\Models\Payment;
 use App\Models\User;
+use App\Notifications\ListingApprovedNotification;
+use App\Notifications\ListingRejectedNotification;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -77,6 +81,51 @@ class AdminController extends Controller
         return BookingResource::collection($query->latest()->paginate(25));
     }
 
+    public function listings(Request $request): AnonymousResourceCollection
+    {
+        // Defaults to the moderation queue (pending); pass status=all|approved|rejected to filter.
+        $status = $request->filled('status')
+            ? $request->string('status')->toString()
+            : ApprovalStatus::Pending->value;
+
+        $query = Listing::query()->with(['provider', 'category']);
+        if ($status !== 'all') {
+            $query->where('approval_status', $status);
+        }
+
+        return ListingResource::collection($query->latest()->paginate(25));
+    }
+
+    public function approveListing(Request $request, Listing $listing): ListingResource
+    {
+        $listing->update([
+            'approval_status' => ApprovalStatus::Approved->value,
+            'approved_at' => now(),
+            'approved_by' => $request->user()->id,
+            'rejection_reason' => null,
+        ]);
+
+        $listing->provider?->notify(new ListingApprovedNotification($listing));
+
+        return ListingResource::make($listing->load(['provider', 'category']));
+    }
+
+    public function rejectListing(Request $request, Listing $listing): ListingResource
+    {
+        $data = $request->validate(['reason' => ['nullable', 'string', 'max:500']]);
+
+        $listing->update([
+            'approval_status' => ApprovalStatus::Rejected->value,
+            'rejection_reason' => $data['reason'] ?? null,
+            'approved_at' => null,
+            'approved_by' => null,
+        ]);
+
+        $listing->provider?->notify(new ListingRejectedNotification($listing));
+
+        return ListingResource::make($listing->load(['provider', 'category']));
+    }
+
     public function payments(Request $request): AnonymousResourceCollection
     {
         $query = Payment::query();
@@ -101,6 +150,7 @@ class AdminController extends Controller
             'listings' => [
                 'total' => Listing::count(),
                 'available' => Listing::available()->count(),
+                'pending_approval' => Listing::where('approval_status', ApprovalStatus::Pending->value)->count(),
                 'by_type' => Listing::query()
                     ->selectRaw('type, COUNT(*) as count')
                     ->groupBy('type')

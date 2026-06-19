@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\ApprovalStatus;
 use App\Enums\ListingStatus;
 use App\Enums\ListingType;
 use App\Enums\PriceUnit;
@@ -34,7 +35,12 @@ class Listing extends Model
         'quantity_available',
         'unit',
         'photo_url',
+        'photos',
         'attributes',
+        'approval_status',
+        'approved_at',
+        'approved_by',
+        'rejection_reason',
     ];
 
     protected function casts(): array
@@ -43,6 +49,9 @@ class Listing extends Model
             'type' => ListingType::class,
             'status' => ListingStatus::class,
             'price_unit' => PriceUnit::class,
+            'approval_status' => ApprovalStatus::class,
+            'approved_at' => 'datetime',
+            'photos' => 'array',
             'attributes' => 'array',
             'price' => 'decimal:2',
             'quantity_available' => 'decimal:2',
@@ -78,9 +87,20 @@ class Listing extends Model
         return $this->hasMany(Review::class);
     }
 
+    public function approvedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'approved_by');
+    }
+
     public function scopeAvailable(Builder $q): Builder
     {
         return $q->where('status', ListingStatus::Available->value);
+    }
+
+    /** Publicly visible: approved by an admin. */
+    public function scopeApproved(Builder $q): Builder
+    {
+        return $q->where('approval_status', ApprovalStatus::Approved->value);
     }
 
     public function scopeOfType(Builder $q, ListingType|string $type): Builder

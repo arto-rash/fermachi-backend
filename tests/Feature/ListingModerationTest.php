@@ -1,0 +1,171 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\ApprovalStatus;
+use App\Enums\ListingStatus;
+use App\Enums\ListingType;
+use App\Enums\PriceUnit;
+use App\Enums\UserRole;
+use App\Models\Category;
+use App\Models\User;
+use App\Notifications\ListingApprovedNotification;
+use App\Notifications\ListingRejectedNotification;
+use App\Notifications\ListingSubmittedNotification;
+use Database\Seeders\CatalogSeeder;
+use Database\Seeders\RoleSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
+use Laravel\Sanctum\Sanctum;
+use Tests\TestCase;
+
+class ListingModerationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected User $seller;
+
+    protected User $admin;
+
+    protected Category $tractor;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RoleSeeder::class);
+        $this->seed(CatalogSeeder::class);
+
+        $this->seller = User::factory()->create();
+        $this->seller->assignRole(UserRole::Member->value);
+
+        $this->admin = User::factory()->create();
+        $this->admin->assignRole(UserRole::Admin->value);
+
+        $this->tractor = Category::where('slug', 'tractor')->firstOrFail();
+    }
+
+    private function payload(array $overrides = []): array
+    {
+        return array_merge([
+            'category_id' => $this->tractor->id,
+            'type' => ListingType::Rental->value,
+            'title' => 'MTZ Belarus 82',
+            'price' => 60,
+            'price_unit' => PriceUnit::PerHour->value,
+            'currency' => 'AZN',
+            'status' => ListingStatus::Available->value,
+            'current_lat' => 40.4,
+            'current_lng' => 49.8,
+        ], $overrides);
+    }
+
+    private function createListing(array $overrides = []): int
+    {
+        Sanctum::actingAs($this->seller);
+
+        return $this->postJson('/api/provider/listings', $this->payload($overrides))->json('data.id');
+    }
+
+    public function test_new_listing_is_pending_hidden_and_admin_notified(): void
+    {
+        Notification::fake();
+        Sanctum::actingAs($this->seller);
+
+        $res = $this->postJson('/api/provider/listings', $this->payload())->assertCreated();
+        $res->assertJsonPath('data.approval_status', ApprovalStatus::Pending->value);
+        $id = $res->json('data.id');
+
+        // Not visible in public discovery while pending.
+        $this->getJson('/api/listings')->assertOk()->assertJsonMissing(['id' => $id]);
+
+        Notification::assertSentTo($this->admin, ListingSubmittedNotification::class);
+    }
+
+    public function test_admin_approve_publishes_and_notifies_seller(): void
+    {
+        Notification::fake();
+        $id = $this->createListing();
+
+        Sanctum::actingAs($this->admin);
+        $this->patchJson("/api/admin/listings/$id/approve")->assertOk()
+            ->assertJsonPath('data.approval_status', ApprovalStatus::Approved->value);
+
+        $this->getJson('/api/listings')->assertOk()->assertJsonFragment(['id' => $id]);
+        Notification::assertSentTo($this->seller, ListingApprovedNotification::class);
+    }
+
+    public function test_admin_reject_hides_and_notifies_with_reason(): void
+    {
+        Notification::fake();
+        $id = $this->createListing();
+
+        Sanctum::actingAs($this->admin);
+        $this->patchJson("/api/admin/listings/$id/reject", ['reason' => 'Blurry photos'])->assertOk()
+            ->assertJsonPath('data.approval_status', ApprovalStatus::Rejected->value)
+            ->assertJsonPath('data.rejection_reason', 'Blurry photos');
+
+        $this->getJson('/api/listings')->assertOk()->assertJsonMissing(['id' => $id]);
+        Notification::assertSentTo($this->seller, ListingRejectedNotification::class);
+    }
+
+    public function test_editing_content_sends_listing_back_to_pending(): void
+    {
+        $id = $this->createListing();
+        Sanctum::actingAs($this->admin);
+        $this->patchJson("/api/admin/listings/$id/approve")->assertOk();
+
+        Sanctum::actingAs($this->seller);
+        $this->putJson("/api/provider/listings/$id", $this->payload(['title' => 'Renamed tractor']))->assertOk()
+            ->assertJsonPath('data.approval_status', ApprovalStatus::Pending->value);
+
+        $this->getJson('/api/listings')->assertOk()->assertJsonMissing(['id' => $id]);
+    }
+
+    public function test_toggling_only_availability_keeps_it_approved(): void
+    {
+        $id = $this->createListing();
+        Sanctum::actingAs($this->admin);
+        $this->patchJson("/api/admin/listings/$id/approve")->assertOk();
+
+        // Minimal edit changing only availability (required fields resent unchanged).
+        Sanctum::actingAs($this->seller);
+        $this->putJson("/api/provider/listings/$id", [
+            'category_id' => $this->tractor->id,
+            'type' => ListingType::Rental->value,
+            'title' => 'MTZ Belarus 82',
+            'status' => ListingStatus::Busy->value,
+        ])->assertOk()->assertJsonPath('data.approval_status', ApprovalStatus::Approved->value);
+    }
+
+    public function test_listing_stores_multiple_photos(): void
+    {
+        Sanctum::actingAs($this->seller);
+        $this->postJson('/api/provider/listings', $this->payload([
+            'photo_urls' => ['https://x/a.jpg', 'https://x/b.jpg', 'https://x/c.jpg'],
+        ]))->assertCreated()
+            ->assertJsonPath('data.photos', ['https://x/a.jpg', 'https://x/b.jpg', 'https://x/c.jpg'])
+            ->assertJsonPath('data.photo_url', 'https://x/a.jpg');
+    }
+
+    public function test_non_admin_cannot_moderate(): void
+    {
+        $id = $this->createListing();
+
+        $other = User::factory()->create();
+        $other->assignRole(UserRole::Member->value);
+        Sanctum::actingAs($other);
+        $this->patchJson("/api/admin/listings/$id/approve")->assertForbidden();
+    }
+
+    public function test_admin_listings_queue_defaults_to_pending(): void
+    {
+        $this->createListing(); // pending
+        $approved = $this->createListing();
+        Sanctum::actingAs($this->admin);
+        $this->patchJson("/api/admin/listings/$approved/approve")->assertOk();
+
+        Sanctum::actingAs($this->admin);
+        $this->getJson('/api/admin/listings')->assertOk()
+            ->assertJsonMissing(['id' => $approved]); // approved one is not in the default pending queue
+    }
+}

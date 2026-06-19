@@ -47,4 +47,17 @@ return [
         'title' => 'Request expired',
         'body' => ':reference was not accepted before its scheduled time and has expired. You can post it again.',
     ],
+    'listing_submitted' => [
+        'title' => 'Listing awaiting approval',
+        'body' => ':title by :provider is waiting for review.',
+    ],
+    'listing_approved' => [
+        'title' => 'Listing approved',
+        'body' => ':title is now live.',
+    ],
+    'listing_rejected' => [
+        'title' => 'Listing rejected',
+        'body' => ':title was rejected. Edit it and resubmit.',
+        'body_with_reason' => ':title was rejected: :reason',
+    ],
 ];

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\ApprovalStatus;
 use App\Enums\ListingStatus;
 use App\Enums\ListingType;
 use App\Http\Controllers\Controller;
@@ -34,7 +35,9 @@ class ListingDiscoveryController extends Controller
 
         $query = Listing::query()
             ->with(['provider', 'operator', 'category'])
-            ->where('status', ListingStatus::Available->value);
+            ->where('status', ListingStatus::Available->value)
+            // Only admin-approved listings are publicly discoverable.
+            ->where('approval_status', ApprovalStatus::Approved->value);
 
         if ($request->filled('type')) {
             $query->ofType($request->string('type')->toString());
@@ -70,8 +73,14 @@ class ListingDiscoveryController extends Controller
         );
     }
 
-    public function show(Listing $listing): ListingResource
+    public function show(Request $request, Listing $listing): ListingResource
     {
+        // A non-approved listing is only visible to its owner or an admin.
+        if ($listing->approval_status !== ApprovalStatus::Approved) {
+            $user = $request->user();
+            abort_unless($user && ($user->id === $listing->provider_id || $user->isAdmin()), 404);
+        }
+
         return ListingResource::make(
             $listing->load(['provider', 'operator', 'category'])
         );
