@@ -249,7 +249,7 @@ class BookingController extends Controller
                 ] : []),
             ]);
 
-            $this->ensureConversation($booking, $user->id);
+            $this->ensureConversation($booking);
         });
 
         $booking->refresh()->loadMissing('provider');
@@ -345,7 +345,7 @@ class BookingController extends Controller
                 $booking->listing->update(['status' => ListingStatus::Busy->value]);
             }
 
-            $this->ensureConversation($booking, $request->user()->id);
+            $this->ensureConversation($booking);
         });
 
         $booking->refresh()->load(self::RELATIONS);
@@ -603,18 +603,31 @@ class BookingController extends Controller
         }
     }
 
-    protected function ensureConversation(Booking $booking, int $owningUserId): void
+    protected function ensureConversation(Booking $booking): void
     {
-        $conversation = $booking->conversation ?: Conversation::create([
-            'booking_id' => $booking->id,
-            'subject' => 'Booking '.$booking->reference,
-            'last_message_at' => now(),
-        ]);
+        // Already attached to a thread (e.g. an earlier booking between these users).
+        if ($booking->conversation_id) {
+            return;
+        }
 
-        $userIds = array_filter([
-            $booking->customer_id, $booking->provider_id, $booking->operator_id, $owningUserId,
-        ]);
-        $conversation->participants()->syncWithoutDetaching($userIds);
+        // Chat is between the two principals (customer + provider) and the thread is
+        // reused across bookings, so the whole history stays in one place and the
+        // list shows the person's name, not a booking reference.
+        $pair = array_values(array_unique(array_filter([$booking->customer_id, $booking->provider_id])));
+        if (count($pair) < 2) {
+            return;
+        }
+
+        $conversation = Conversation::query()
+            ->whereHas('participants', fn ($q) => $q->where('user_id', $pair[0]))
+            ->whereHas('participants', fn ($q) => $q->where('user_id', $pair[1]))
+            ->whereDoesntHave('participants', fn ($q) => $q->whereNotIn('user_id', $pair))
+            ->orderBy('id')
+            ->first()
+            ?? Conversation::create(['last_message_at' => now()]);
+
+        $conversation->participants()->syncWithoutDetaching($pair);
+        $booking->forceFill(['conversation_id' => $conversation->id])->save();
     }
 
     /**

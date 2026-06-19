@@ -12,6 +12,7 @@ class BookingResource extends JsonResource
         return [
             'id' => $this->id,
             'reference' => $this->reference,
+            'conversation_id' => $this->conversation_id,
             'kind' => $this->kind?->value,
             'status' => $this->status?->value,
             'is_open' => $this->listing_id === null && $this->provider_id === null

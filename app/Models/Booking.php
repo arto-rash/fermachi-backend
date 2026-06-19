@@ -9,7 +9,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 
@@ -271,9 +270,10 @@ class Booking extends Model
         return $this->hasMany(Review::class);
     }
 
-    public function conversation(): HasOne
+    public function conversation(): BelongsTo
     {
-        return $this->hasOne(Conversation::class);
+        // Per user-pair conversation this booking is attached to (bookings.conversation_id).
+        return $this->belongsTo(Conversation::class);
     }
 
     public function scopeForUser(Builder $q, User $user): Builder

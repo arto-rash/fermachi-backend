@@ -84,13 +84,20 @@ class OpenRequestFlowTest extends TestCase
             ->assertJsonPath('data.0.id', $bookingId);
 
         // Provider claims it.
-        $this->patchJson("/api/bookings/$bookingId/claim")
+        $claim = $this->patchJson("/api/bookings/$bookingId/claim")
             ->assertOk()
             ->assertJsonPath('data.status', BookingStatus::Accepted->value)
             ->assertJsonPath('data.provider.id', $this->provider->id);
 
-        // A conversation now exists for chat, with both parties.
-        $this->assertDatabaseHas('conversations', ['booking_id' => $bookingId]);
+        // A single user-pair conversation now backs the chat, with both parties.
+        $conversationId = $claim->json('data.conversation_id');
+        $this->assertNotNull($conversationId);
+        $this->assertDatabaseHas('conversation_participants', [
+            'conversation_id' => $conversationId, 'user_id' => $this->customer->id,
+        ]);
+        $this->assertDatabaseHas('conversation_participants', [
+            'conversation_id' => $conversationId, 'user_id' => $this->provider->id,
+        ]);
 
         // The customer was notified that their request was accepted.
         $this->assertEquals(1, $this->customer->fresh()->notifications()->count());
