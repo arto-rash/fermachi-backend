@@ -103,6 +103,30 @@ class OpenRequestFlowTest extends TestCase
         $this->assertEquals(1, $this->customer->fresh()->notifications()->count());
     }
 
+    public function test_two_bookings_between_the_same_users_share_one_conversation(): void
+    {
+        // Customer posts two separate open requests.
+        Sanctum::actingAs($this->customer);
+        $first = $this->postJson('/api/bookings', [
+            'category_id' => $this->tractor->id,
+            'scheduled_for' => now()->addDays(2)->toIso8601String(),
+            'location_lat' => 40.40, 'location_lng' => 49.86,
+        ])->json('data.id');
+        $second = $this->postJson('/api/bookings', [
+            'category_id' => $this->tractor->id,
+            'scheduled_for' => now()->addDays(3)->toIso8601String(),
+            'location_lat' => 40.40, 'location_lng' => 49.86,
+        ])->json('data.id');
+
+        // Provider claims both; they must land in the same per-user-pair thread.
+        Sanctum::actingAs($this->provider);
+        $c1 = $this->patchJson("/api/bookings/$first/claim")->assertOk()->json('data.conversation_id');
+        $c2 = $this->patchJson("/api/bookings/$second/claim")->assertOk()->json('data.conversation_id');
+
+        $this->assertNotNull($c1);
+        $this->assertSame($c1, $c2, 'Bookings between the same two users should share one conversation.');
+    }
+
     public function test_claim_with_price_starts_negotiation_and_customer_agrees(): void
     {
         Sanctum::actingAs($this->customer);
