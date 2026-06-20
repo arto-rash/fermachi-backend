@@ -58,4 +58,12 @@ return [
         'body' => '":title" отклонено. Измените и отправьте снова.',
         'body_with_reason' => '":title" отклонено: :reason',
     ],
+    'support_message' => [
+        'title' => 'Новое сообщение в поддержку',
+        'body' => ':name: :snippet',
+    ],
+    'support_reply' => [
+        'title' => 'Поддержка ответила',
+        'body' => ':snippet',
+    ],
 ];

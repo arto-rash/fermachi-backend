@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\ListingDiscoveryController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\ProviderListingController;
+use App\Http\Controllers\Api\SupportController;
 use App\Http\Controllers\Api\UploadController;
 use Illuminate\Support\Facades\Route;
 
@@ -89,6 +90,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('conversations/{conversation}/messages', [ConversationController::class, 'sendMessage']);
     Route::patch('conversations/{conversation}/read', [ConversationController::class, 'markRead']);
 
+    // Support (member side of the user<->admin help chat)
+    Route::get('support', [SupportController::class, 'show']);
+    Route::post('support/messages', [SupportController::class, 'sendMessage']);
+
     // Notifications
     Route::get('notifications', [NotificationController::class, 'index']);
     Route::patch('notifications/{id}/read', [NotificationController::class, 'markRead']);
@@ -107,5 +112,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('listings', [AdminController::class, 'listings']);
         Route::patch('listings/{listing}/approve', [AdminController::class, 'approveListing']);
         Route::patch('listings/{listing}/reject', [AdminController::class, 'rejectListing']);
+        Route::get('support', [SupportController::class, 'adminIndex']);
+        Route::get('support/{thread}', [SupportController::class, 'adminShow']);
+        Route::post('support/{thread}/messages', [SupportController::class, 'adminReply']);
+        Route::patch('support/{thread}/resolve', [SupportController::class, 'adminResolve']);
     });
 });

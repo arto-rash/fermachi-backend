@@ -58,4 +58,12 @@ return [
         'body' => '":title" rədd edildi. Düzəliş edib yenidən göndərin.',
         'body_with_reason' => '":title" rədd edildi: :reason',
     ],
+    'support_message' => [
+        'title' => 'Yeni dəstək mesajı',
+        'body' => ':name: :snippet',
+    ],
+    'support_reply' => [
+        'title' => 'Dəstək cavab verdi',
+        'body' => ':snippet',
+    ],
 ];

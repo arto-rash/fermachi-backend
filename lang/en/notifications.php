@@ -60,4 +60,12 @@ return [
         'body' => ':title was rejected. Edit it and resubmit.',
         'body_with_reason' => ':title was rejected: :reason',
     ],
+    'support_message' => [
+        'title' => 'New support message',
+        'body' => ':name: :snippet',
+    ],
+    'support_reply' => [
+        'title' => 'Support replied',
+        'body' => ':snippet',
+    ],
 ];
