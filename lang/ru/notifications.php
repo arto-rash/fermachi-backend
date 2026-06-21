@@ -52,6 +52,7 @@ return [
     'listing_approved' => [
         'title' => 'Объявление одобрено',
         'body' => '":title" теперь опубликовано.',
+        'body_with_note' => '":title" теперь опубликовано. :note',
     ],
     'listing_rejected' => [
         'title' => 'Объявление отклонено',

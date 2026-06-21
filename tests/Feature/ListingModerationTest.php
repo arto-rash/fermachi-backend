@@ -168,4 +168,58 @@ class ListingModerationTest extends TestCase
         $this->getJson('/api/admin/listings')->assertOk()
             ->assertJsonMissing(['id' => $approved]); // approved one is not in the default pending queue
     }
+
+    public function test_admin_approve_with_note_keeps_only_selected_photos(): void
+    {
+        Notification::fake();
+        Sanctum::actingAs($this->seller);
+        $id = $this->postJson('/api/provider/listings', $this->payload([
+            'photo_urls' => ['https://x/a.jpg', 'https://x/b.jpg', 'https://x/c.jpg'],
+        ]))->json('data.id');
+
+        Sanctum::actingAs($this->admin);
+        $this->patchJson("/api/admin/listings/$id/approve", [
+            'note' => 'Removed a blurry photo.',
+            'photos' => ['https://x/a.jpg', 'https://x/c.jpg', 'https://evil/x.jpg'], // foreign url ignored
+        ])->assertOk()
+            ->assertJsonPath('data.approval_status', ApprovalStatus::Approved->value)
+            ->assertJsonPath('data.photos', ['https://x/a.jpg', 'https://x/c.jpg'])
+            ->assertJsonPath('data.photo_url', 'https://x/a.jpg');
+
+        Notification::assertSentTo($this->seller, ListingApprovedNotification::class);
+    }
+
+    public function test_admin_can_fetch_a_pending_submission(): void
+    {
+        $id = $this->createListing();
+        Sanctum::actingAs($this->admin);
+        $this->getJson("/api/admin/listings/$id")->assertOk()
+            ->assertJsonPath('data.id', $id)
+            ->assertJsonPath('data.approval_status', ApprovalStatus::Pending->value);
+    }
+
+    public function test_admin_can_remove_an_approved_listing_with_a_message(): void
+    {
+        Notification::fake();
+        $id = $this->createListing();
+        Sanctum::actingAs($this->admin);
+        $this->patchJson("/api/admin/listings/$id/approve")->assertOk();
+
+        $this->patchJson("/api/admin/listings/$id/reject", ['reason' => 'Reported by users'])->assertOk()
+            ->assertJsonPath('data.approval_status', ApprovalStatus::Rejected->value)
+            ->assertJsonPath('data.rejection_reason', 'Reported by users');
+
+        $this->getJson('/api/listings')->assertOk()->assertJsonMissing(['id' => $id]);
+    }
+
+    public function test_admin_can_filter_approved_submissions(): void
+    {
+        $approved = $this->createListing();
+        $this->createListing(); // stays pending
+        Sanctum::actingAs($this->admin);
+        $this->patchJson("/api/admin/listings/$approved/approve")->assertOk();
+
+        $this->getJson('/api/admin/listings?status=approved')->assertOk()
+            ->assertJsonFragment(['id' => $approved]);
+    }
 }

@@ -110,6 +110,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('payments', [AdminController::class, 'payments']);
         Route::get('stats', [AdminController::class, 'stats']);
         Route::get('listings', [AdminController::class, 'listings']);
+        Route::get('listings/{listing}', [AdminController::class, 'showListing']);
         Route::patch('listings/{listing}/approve', [AdminController::class, 'approveListing']);
         Route::patch('listings/{listing}/reject', [AdminController::class, 'rejectListing']);
         Route::get('support', [SupportController::class, 'adminIndex']);

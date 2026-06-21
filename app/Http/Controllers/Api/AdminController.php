@@ -96,16 +96,40 @@ class AdminController extends Controller
         return ListingResource::collection($query->latest()->paginate(25));
     }
 
+    /** Full submission for the admin review page (any approval status). */
+    public function showListing(Listing $listing): ListingResource
+    {
+        return ListingResource::make($listing->load(['provider', 'category', 'operator']));
+    }
+
     public function approveListing(Request $request, Listing $listing): ListingResource
     {
-        $listing->update([
+        $data = $request->validate([
+            'note' => ['nullable', 'string', 'max:500'],
+            'photos' => ['nullable', 'array', 'max:8'],
+            'photos.*' => ['string'],
+        ]);
+
+        $update = [
             'approval_status' => ApprovalStatus::Approved->value,
             'approved_at' => now(),
             'approved_by' => $request->user()->id,
             'rejection_reason' => null,
-        ]);
+        ];
 
-        $listing->provider?->notify(new ListingApprovedNotification($listing));
+        // Per-image moderation: admin may keep only a subset of the submitted
+        // photos. We only honour photos that were actually on the listing so the
+        // payload can't inject arbitrary URLs.
+        if (array_key_exists('photos', $data) && is_array($data['photos'])) {
+            $existing = $listing->photos ?: ($listing->photo_url ? [$listing->photo_url] : []);
+            $kept = array_values(array_filter($data['photos'], fn ($p) => in_array($p, $existing, true)));
+            $update['photos'] = $kept;
+            $update['photo_url'] = $kept[0] ?? null;
+        }
+
+        $listing->update($update);
+
+        $listing->provider?->notify(new ListingApprovedNotification($listing, $data['note'] ?? null));
 
         return ListingResource::make($listing->load(['provider', 'category']));
     }

@@ -52,6 +52,7 @@ return [
     'listing_approved' => [
         'title' => 'Elan təsdiqləndi',
         'body' => '":title" artıq yayımdadır.',
+        'body_with_note' => '":title" artıq yayımdadır. :note',
     ],
     'listing_rejected' => [
         'title' => 'Elan rədd edildi',

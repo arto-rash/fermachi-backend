@@ -54,6 +54,7 @@ return [
     'listing_approved' => [
         'title' => 'Listing approved',
         'body' => ':title is now live.',
+        'body_with_note' => ':title is now live. :note',
     ],
     'listing_rejected' => [
         'title' => 'Listing rejected',
