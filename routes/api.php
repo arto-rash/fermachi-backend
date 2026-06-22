@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\ConversationController;
 use App\Http\Controllers\Api\EquipmentController;
 use App\Http\Controllers\Api\FarmController;
+use App\Http\Controllers\Api\LegalController;
 use App\Http\Controllers\Api\ListingDiscoveryController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PaymentController;
@@ -27,6 +28,9 @@ Route::get('categories', [CategoryController::class, 'index']);
 Route::get('categories/{category}', [CategoryController::class, 'show']);
 Route::get('listings', [ListingDiscoveryController::class, 'index']);
 Route::get('listings/{listing}', [ListingDiscoveryController::class, 'show']);
+
+// Public legal documents (Privacy Policy + Terms of Service), edited by admins
+Route::get('legal/{slug}', [LegalController::class, 'show']);
 
 // Authenticated routes
 Route::middleware('auth:sanctum')->group(function () {
@@ -117,5 +121,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('support/{thread}', [SupportController::class, 'adminShow']);
         Route::post('support/{thread}/messages', [SupportController::class, 'adminReply']);
         Route::patch('support/{thread}/resolve', [SupportController::class, 'adminResolve']);
+
+        // Legal documents (Privacy Policy + Terms of Service)
+        Route::get('legal', [LegalController::class, 'adminIndex']);
+        Route::put('legal/{slug}', [LegalController::class, 'adminUpdate']);
     });
 });

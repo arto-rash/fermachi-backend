@@ -12,6 +12,7 @@
         "laravel/reverb": "^1.10",
         "laravel/sanctum": "^4.0",
         "laravel/tinker": "^2.9",
+        "mews/purifier": "^3.4",
         "spatie/laravel-permission": "^6.25"
     },
     "require-dev": {
