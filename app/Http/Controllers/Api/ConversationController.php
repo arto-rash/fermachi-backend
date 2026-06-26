@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Events\MessageSent;
+use App\Http\Controllers\Concerns\Paginates;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreMessageRequest;
 use App\Http\Resources\ConversationResource;
@@ -16,6 +17,8 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
  */
 class ConversationController extends Controller
 {
+    use Paginates;
+
     public function index(Request $request): AnonymousResourceCollection
     {
         $user = $request->user();
@@ -31,7 +34,7 @@ class ConversationController extends Controller
                 ),
             ])
             ->orderByDesc('last_message_at')
-            ->paginate(20);
+            ->paginate($this->perPage($request));
 
         return ConversationResource::collection($conversations);
     }
@@ -50,7 +53,7 @@ class ConversationController extends Controller
         $this->authorize('view', $conversation);
 
         return MessageResource::collection(
-            $conversation->messages()->with('sender.roles')->latest()->paginate(50)
+            $conversation->messages()->with('sender.roles')->latest()->paginate($this->perPage($request, 50))
         );
     }
 

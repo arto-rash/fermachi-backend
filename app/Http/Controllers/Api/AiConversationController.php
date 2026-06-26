@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\Paginates;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\AiConversationResource;
 use App\Jobs\GenerateAiReply;
@@ -20,6 +21,8 @@ use Illuminate\Support\Str;
  */
 class AiConversationController extends Controller
 {
+    use Paginates;
+
     public function __construct(protected AiService $ai) {}
 
     /**
@@ -35,7 +38,7 @@ class AiConversationController extends Controller
         $conversations = $request->user()->aiConversations()
             ->withCount('messages')
             ->orderByRaw('COALESCE(last_message_at, created_at) DESC')
-            ->paginate(50);
+            ->paginate($this->perPage($request, 50));
 
         return AiConversationResource::collection($conversations);
     }

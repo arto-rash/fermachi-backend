@@ -7,6 +7,7 @@ use App\Enums\BookingStatus;
 use App\Enums\ListingStatus;
 use App\Enums\ListingType;
 use App\Enums\UserRole;
+use App\Http\Controllers\Concerns\Paginates;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AcceptBookingRequest;
 use App\Http\Requests\CompleteBookingRequest;
@@ -44,6 +45,8 @@ use Illuminate\Support\Facades\Notification;
  */
 class BookingController extends Controller
 {
+    use Paginates;
+
     // `*.roles` eager-loads each user's roles so UserResource::getRoleNames()
     // doesn't fire a query per serialized user (N+1 on the bookings list).
     protected const RELATIONS = ['customer.roles', 'provider.roles', 'operator.roles', 'farm', 'category', 'listing', 'payments', 'reviews'];
@@ -73,7 +76,7 @@ class BookingController extends Controller
             };
         }
 
-        return BookingResource::collection($query->latest()->paginate(20));
+        return BookingResource::collection($query->latest()->paginate($this->perPage($request)));
     }
 
     public function store(StoreBookingRequest $request): JsonResponse

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\Paginates;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreFarmRequest;
 use App\Http\Resources\FarmResource;
@@ -17,10 +18,12 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
  */
 class FarmController extends Controller
 {
+    use Paginates;
+
     public function index(Request $request): AnonymousResourceCollection
     {
         return FarmResource::collection(
-            $request->user()->farms()->latest()->paginate(20)
+            $request->user()->farms()->latest()->paginate($this->perPage($request))
         );
     }
 

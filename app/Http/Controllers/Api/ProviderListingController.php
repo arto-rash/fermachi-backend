@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Enums\ApprovalStatus;
 use App\Enums\UserRole;
+use App\Http\Controllers\Concerns\Paginates;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreListingRequest;
 use App\Http\Resources\ListingResource;
@@ -24,6 +25,8 @@ use Illuminate\Support\Facades\Notification;
  */
 class ProviderListingController extends Controller
 {
+    use Paginates;
+
     /** Content fields whose change requires re-moderation (availability alone does not). */
     private const CONTENT_KEYS = [
         'title', 'description', 'price', 'price_unit', 'currency', 'category_id', 'type',
@@ -37,7 +40,7 @@ class ProviderListingController extends Controller
             $request->user()->listings()
                 ->with(['operator', 'category'])
                 ->latest()
-                ->paginate(20)
+                ->paginate($this->perPage($request))
         );
     }
 

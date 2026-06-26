@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Enums\ListingType;
+use App\Http\Controllers\Concerns\Paginates;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreEquipmentRequest;
 use App\Http\Resources\EquipmentResource;
@@ -23,6 +24,8 @@ use Illuminate\Support\Facades\DB;
  */
 class EquipmentController extends Controller
 {
+    use Paginates;
+
     /**
      * Which service functions each equipment TYPE can perform (by category slug).
      * A tractor pulls implements (plough, drill, baler, trailer…) but can't give
@@ -40,7 +43,7 @@ class EquipmentController extends Controller
     public function index(Request $request): AnonymousResourceCollection
     {
         return EquipmentResource::collection(
-            $request->user()->equipment()->with(['category', 'functions'])->latest()->paginate(50)
+            $request->user()->equipment()->with(['category', 'functions'])->latest()->paginate($this->perPage($request, 50))
         );
     }
 

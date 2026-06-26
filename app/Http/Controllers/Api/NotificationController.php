@@ -2,33 +2,30 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\Paginates;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreDeviceTokenRequest;
+use App\Http\Resources\NotificationResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 /**
  * @group Notifications
  */
 class NotificationController extends Controller
 {
-    public function index(Request $request): JsonResponse
-    {
-        $items = $request->user()->notifications()->latest()->limit(50)->get()
-            ->map(fn ($n) => [
-                'id' => $n->id,
-                'type' => $n->data['type'] ?? class_basename($n->type),
-                'title' => $n->data['title'] ?? null,
-                'body' => $n->data['body'] ?? null,
-                'data' => $n->data,
-                'read_at' => $n->read_at?->toIso8601String(),
-                'created_at' => $n->created_at?->toIso8601String(),
-            ]);
+    use Paginates;
 
-        return response()->json([
-            'data' => $items,
-            'unread_count' => $request->user()->unreadNotifications()->count(),
-        ]);
+    public function index(Request $request): AnonymousResourceCollection
+    {
+        $user = $request->user();
+
+        // Paginated like every other list ({data, links, meta}); `unread_count`
+        // rides along at the top level so the bell badge stays correct on any page.
+        return NotificationResource::collection(
+            $user->notifications()->latest()->paginate($this->perPage($request, 50))
+        )->additional(['unread_count' => $user->unreadNotifications()->count()]);
     }
 
     public function markRead(Request $request, string $id): JsonResponse
