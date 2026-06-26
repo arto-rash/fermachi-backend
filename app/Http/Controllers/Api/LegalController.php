@@ -42,12 +42,42 @@ class LegalController extends Controller
         );
     }
 
-    /** Admin: every document × locale, for the editor. */
+    /** Admin: every document × locale, for the editor. Missing rows fall back to
+     *  the bundled default content (database/seeders/legal/) so the editor is
+     *  always pre-filled with the current text even before the seeder has run. */
     public function adminIndex(): AnonymousResourceCollection
     {
-        return LegalDocumentResource::collection(
-            LegalDocument::query()->orderBy('slug')->orderBy('locale')->get()
-        );
+        $byKey = LegalDocument::query()->get()->keyBy(fn ($d) => "$d->slug:$d->locale");
+
+        $docs = collect();
+        foreach (self::SLUGS as $slug) {
+            foreach (Locale::values() as $loc) {
+                $doc = $byKey["$slug:$loc"] ?? $this->defaultDocument($slug, $loc);
+                if ($doc) {
+                    $docs->push($doc);
+                }
+            }
+        }
+
+        return LegalDocumentResource::collection($docs);
+    }
+
+    /** The bundled default for one slug/locale (an unsaved model), or null. */
+    private function defaultDocument(string $slug, string $locale): ?LegalDocument
+    {
+        $dir = database_path('seeders/legal');
+        $body = @file_get_contents("$dir/{$slug}.{$locale}.html");
+        if ($body === false) {
+            return null;
+        }
+        $titles = json_decode((string) @file_get_contents("$dir/titles.json"), true) ?: [];
+
+        return new LegalDocument([
+            'slug' => $slug,
+            'locale' => $locale,
+            'title' => $titles[$slug][$locale] ?? ucfirst($slug),
+            'body' => trim((string) $body),
+        ]);
     }
 
     /** Admin: save all three locales of one document (HTML sanitized). */

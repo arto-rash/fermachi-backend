@@ -70,6 +70,19 @@ class LegalDocumentTest extends TestCase
         $this->putJson('/api/admin/legal/terms', ['documents' => []])->assertForbidden();
     }
 
+    public function test_admin_index_falls_back_to_bundled_defaults_when_empty(): void
+    {
+        // Fresh environment (e.g. prod before the seeder ran): no rows yet.
+        $this->assertSame(0, LegalDocument::count());
+
+        Sanctum::actingAs($this->admin);
+        $this->getJson('/api/admin/legal')
+            ->assertOk()
+            ->assertJsonCount(6, 'data') // privacy + terms × az/en/ru
+            ->assertJsonFragment(['slug' => 'privacy', 'locale' => 'az'])
+            ->assertJsonFragment(['slug' => 'terms', 'locale' => 'en']);
+    }
+
     public function test_admin_can_save_all_locales(): void
     {
         Sanctum::actingAs($this->admin);
