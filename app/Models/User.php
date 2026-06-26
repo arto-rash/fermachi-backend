@@ -58,11 +58,6 @@ class User extends Authenticatable
         return $this->hasMany(Listing::class, 'provider_id');
     }
 
-    public function operatedListings(): HasMany
-    {
-        return $this->hasMany(Listing::class, 'operator_id');
-    }
-
     public function ordersAsCustomer(): HasMany
     {
         return $this->hasMany(Booking::class, 'customer_id');
@@ -71,11 +66,6 @@ class User extends Authenticatable
     public function bookingsAsProvider(): HasMany
     {
         return $this->hasMany(Booking::class, 'provider_id');
-    }
-
-    public function bookingsAsOperator(): HasMany
-    {
-        return $this->hasMany(Booking::class, 'operator_id');
     }
 
     public function reviewsReceived(): HasMany
@@ -141,11 +131,6 @@ class User extends Authenticatable
         }
 
         return $this->listings()->where('category_id', $category->id)->exists();
-    }
-
-    public function isOperator(): bool
-    {
-        return $this->hasRole(UserRole::Operator->value);
     }
 
     public function isAdmin(): bool

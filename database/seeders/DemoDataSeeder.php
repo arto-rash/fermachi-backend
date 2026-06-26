@@ -30,7 +30,7 @@ class DemoDataSeeder extends Seeder
 
         // --- Platform staff -------------------------------------------------
         $admin = User::factory()->create([
-            'name' => 'Anar Adminov',
+            'name' => 'Admin',
             'email' => 'admin@fermachi.test',
             'password' => Hash::make('password'),
             'country' => 'AZ',
@@ -38,23 +38,10 @@ class DemoDataSeeder extends Seeder
         ]);
         $admin->assignRole(UserRole::Admin->value);
 
-        // Operator – can also transact as a member.
-        $operator = User::factory()->create([
-            'name' => 'Tural Həsənov',
-            'email' => 'operator@fermachi.test',
-            'password' => Hash::make('password'),
-            'country' => 'AZ',
-            'region' => 'Gəncə',
-            'home_lat' => 40.6828,
-            'home_lng' => 46.3606,
-        ]);
-        $operator->assignRole(UserRole::Member->value);
-        $operator->assignRole(UserRole::Operator->value);
-
-        // --- Provider-leaning member ("owner@") -----------------------------
+        // --- Member 1 ("uzv1@") – leans seller: owns a tractor + sells seed.
         $owner = User::factory()->create([
-            'name' => 'Rəşad Əliyev',
-            'email' => 'owner@fermachi.test',
+            'name' => 'Üzv 1',
+            'email' => 'uzv1@fermachi.test',
             'password' => Hash::make('password'),
             'country' => 'AZ',
             'region' => 'Gəncə',
@@ -66,7 +53,6 @@ class DemoDataSeeder extends Seeder
         // The flagship tractor rental – MTZ Belarus is the workhorse here.
         $demoTractor = Listing::factory()->create([
             'provider_id' => $owner->id,
-            'operator_id' => $operator->id,
             'category_id' => $tractorCat->id,
             'type' => ListingType::Rental->value,
             'title' => 'Mavi Nəhəng – MTZ Belarus 1221.3',
@@ -102,10 +88,10 @@ class DemoDataSeeder extends Seeder
             'description' => 'Yüksək cücərmə qabiliyyətli sertifikatlı buğda toxumu.',
         ]);
 
-        // --- Customer-leaning member ("farmer@") ----------------------------
+        // --- Member 2 ("uzv2@") – leans buyer: has a farm, places orders.
         $farmer = User::factory()->create([
-            'name' => 'Elnur Məmmədov',
-            'email' => 'farmer@fermachi.test',
+            'name' => 'Üzv 2',
+            'email' => 'uzv2@fermachi.test',
             'password' => Hash::make('password'),
             'country' => 'AZ',
             'region' => 'Şəki',
@@ -116,7 +102,7 @@ class DemoDataSeeder extends Seeder
 
         $demoFarm = Farm::factory()->create([
             'user_id' => $farmer->id,
-            'name' => 'Məmmədov Ailə Təsərrüfatı',
+            'name' => 'Üzv 2 Təsərrüfatı',
             'region' => 'Şəki',
             'country' => 'AZ',
             'latitude' => 41.1975,
@@ -127,10 +113,10 @@ class DemoDataSeeder extends Seeder
             'notes' => 'Şəkinin Oxud kəndi yaxınlığında ailə təsərrüfatı.',
         ]);
 
-        // --- Dual-capability member ("demo@") – sells AND buys ---------------
+        // --- Member 3 ("uzv3@") – sells AND buys, owns equipment.
         $demo = User::factory()->create([
-            'name' => 'Günel Quliyeva',
-            'email' => 'demo@fermachi.test',
+            'name' => 'Üzv 3',
+            'email' => 'uzv3@fermachi.test',
             'password' => Hash::make('password'),
             'country' => 'AZ',
             'region' => 'Şəki',
@@ -141,7 +127,7 @@ class DemoDataSeeder extends Seeder
 
         $demoFarm2 = Farm::factory()->create([
             'user_id' => $demo->id,
-            'name' => 'Quliyeva Bağçılıq',
+            'name' => 'Üzv 3 Bağçılığı',
             'region' => 'Şəki',
             'country' => 'AZ',
             'latitude' => 41.2000,
@@ -210,7 +196,6 @@ class DemoDataSeeder extends Seeder
         Booking::factory()->create([
             'customer_id' => $farmer->id,
             'provider_id' => $owner->id,
-            'operator_id' => $operator->id,
             'listing_id' => $demoTractor->id,
             'category_id' => $tractorCat->id,
             'farm_id' => $demoFarm->id,
@@ -228,7 +213,6 @@ class DemoDataSeeder extends Seeder
         $completed = Booking::factory()->completed()->create([
             'customer_id' => $farmer->id,
             'provider_id' => $owner->id,
-            'operator_id' => $operator->id,
             'listing_id' => $demoTractor->id,
             'category_id' => $tractorCat->id,
             'farm_id' => $demoFarm->id,
@@ -281,12 +265,12 @@ class DemoDataSeeder extends Seeder
         ]);
         $ownerTractor->functions()->sync($svc(['plowing', 'harrowing', 'baling', 'transport']));
 
-        $operatorTractor = $operator->equipment()->create([
+        $uzv3Tractor = $demo->equipment()->create([
             'category_id' => $tractorCat->id,
             'name' => 'John Deere 6155M',
             'serial_number' => 'JD-6155-2231',
         ]);
-        $operatorTractor->functions()->sync($svc(['plowing', 'planting', 'harrowing']));
+        $uzv3Tractor->functions()->sync($svc(['plowing', 'planting', 'harrowing']));
 
         $demoDrone = $demo->equipment()->create([
             'category_id' => $categories['drone']->id,
@@ -329,7 +313,6 @@ class DemoDataSeeder extends Seeder
                 Booking::factory()->create([
                     'customer_id' => $member->id,
                     'provider_id' => $listing->provider_id,
-                    'operator_id' => $listing->operator_id,
                     'listing_id' => $listing->id,
                     'category_id' => $listing->category_id,
                     'farm_id' => $farm->id,

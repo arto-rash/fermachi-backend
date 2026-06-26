@@ -40,7 +40,6 @@ class ListingResource extends JsonResource
             'approved_at' => $this->approved_at?->toIso8601String(),
             'rejection_reason' => $this->rejection_reason,
             'provider' => UserResource::make($this->whenLoaded('provider')),
-            'operator' => UserResource::make($this->whenLoaded('operator')),
         ];
     }
 }

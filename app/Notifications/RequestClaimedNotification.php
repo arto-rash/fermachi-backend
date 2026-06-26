@@ -5,7 +5,7 @@ namespace App\Notifications;
 use App\Models\Booking;
 
 /**
- * Sent to the customer when a provider/operator claims their open request.
+ * Sent to the customer when a provider claims their open request.
  */
 class RequestClaimedNotification extends BaseNotification
 {

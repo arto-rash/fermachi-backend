@@ -151,8 +151,8 @@ class BookingPolicy
             return Response::deny('Only accepted or scheduled jobs can be started.');
         }
 
-        if ($booking->provider_id !== $user->id && $booking->operator_id !== $user->id) {
-            return Response::deny('Only the provider or operator can start the job.');
+        if ($booking->provider_id !== $user->id) {
+            return Response::deny('Only the provider can start the job.');
         }
 
         if (! $booking->hasAgreedPrice()) {
@@ -171,9 +171,8 @@ class BookingPolicy
 
     public function complete(User $user, Booking $booking): Response
     {
-        $isParty = $booking->provider_id === $user->id || $booking->operator_id === $user->id;
-        if (! $isParty) {
-            return Response::deny('Only the provider or operator can complete the job.');
+        if ($booking->provider_id !== $user->id) {
+            return Response::deny('Only the provider can complete the job.');
         }
 
         $statusOk = $booking->isOrder()
@@ -225,7 +224,7 @@ class BookingPolicy
     protected function isParticipant(User $user, Booking $booking): bool
     {
         return in_array($user->id, array_filter([
-            $booking->customer_id, $booking->provider_id, $booking->operator_id,
+            $booking->customer_id, $booking->provider_id,
         ]), true);
     }
 }

@@ -22,7 +22,6 @@ class Booking extends Model
         'kind',
         'customer_id',
         'provider_id',
-        'operator_id',
         'listing_id',
         'category_id',
         'farm_id',
@@ -240,11 +239,6 @@ class Booking extends Model
         return $this->belongsTo(User::class, 'provider_id');
     }
 
-    public function operator(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'operator_id');
-    }
-
     public function farm(): BelongsTo
     {
         return $this->belongsTo(Farm::class);
@@ -280,8 +274,7 @@ class Booking extends Model
     {
         return $q->where(function (Builder $sub) use ($user) {
             $sub->where('customer_id', $user->id)
-                ->orWhere('provider_id', $user->id)
-                ->orWhere('operator_id', $user->id);
+                ->orWhere('provider_id', $user->id);
         });
     }
 

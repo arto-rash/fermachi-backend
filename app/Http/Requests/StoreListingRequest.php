@@ -35,7 +35,6 @@ class StoreListingRequest extends FormRequest
             'quantity_available' => ['nullable', 'numeric', 'min:0'],
             'unit' => ['nullable', 'string', 'max:32'],
 
-            'operator_id' => ['nullable', 'integer', 'exists:users,id'],
             // Legacy single image kept for back-compat; `photo_urls` is the array
             // the controller stores (and mirrors photos[0] into photo_url).
             'photo_url' => ['nullable', 'string', 'max:2048'],

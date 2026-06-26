@@ -57,7 +57,7 @@ class BookingFactory extends Factory
     }
 
     /**
-     * A goods purchase — quantity-based, no scheduling or operator.
+     * A goods purchase — quantity-based, no scheduling.
      */
     public function order(): static
     {
@@ -65,7 +65,6 @@ class BookingFactory extends Factory
             'kind' => BookingKind::Order->value,
             'listing_id' => Listing::factory()->goods(),
             'scheduled_for' => null,
-            'operator_id' => null,
             'estimated_hectares' => null,
             'estimated_hours' => null,
             'quantity' => fake()->randomFloat(2, 1, 100),

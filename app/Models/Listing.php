@@ -20,7 +20,6 @@ class Listing extends Model
 
     protected $fillable = [
         'provider_id',
-        'operator_id',
         'category_id',
         'type',
         'title',
@@ -65,11 +64,6 @@ class Listing extends Model
     public function provider(): BelongsTo
     {
         return $this->belongsTo(User::class, 'provider_id');
-    }
-
-    public function operator(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'operator_id');
     }
 
     public function category(): BelongsTo

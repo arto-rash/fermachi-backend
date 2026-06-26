@@ -5,7 +5,7 @@ namespace App\Notifications;
 use App\Models\Booking;
 
 /**
- * Sent to nearby providers/operators when a customer posts an open request.
+ * Sent to nearby providers when a customer posts an open request.
  */
 class NearbyRequestNotification extends BaseNotification
 {

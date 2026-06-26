@@ -41,7 +41,6 @@ class ListingFactory extends Factory
 
         return [
             'provider_id' => User::factory(),
-            'operator_id' => null,
             'category_id' => Category::factory()->rental(),
             'type' => ListingType::Rental->value,
             'title' => $make.' '.fake()->bothify('??-####'),

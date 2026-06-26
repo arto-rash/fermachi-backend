@@ -5,7 +5,7 @@ namespace App\Enums;
 enum BookingKind: string
 {
     case Booking = 'booking'; // scheduled job (rental/service): pending → accepted → in_progress → completed
-    case Order = 'order';     // goods purchase: pending → accepted → completed (no scheduling/operator)
+    case Order = 'order';     // goods purchase: pending → accepted → completed (no scheduling)
 
     /**
      * Booking statuses that are valid for this kind. Orders skip the

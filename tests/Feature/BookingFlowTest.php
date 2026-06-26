@@ -22,8 +22,6 @@ class BookingFlowTest extends TestCase
 
     protected User $provider;
 
-    protected User $operator;
-
     protected Farm $farm;
 
     protected Listing $listing;
@@ -42,14 +40,9 @@ class BookingFlowTest extends TestCase
         $this->provider = User::factory()->create();
         $this->provider->assignRole(UserRole::Member->value);
 
-        $this->operator = User::factory()->create();
-        $this->operator->assignRole(UserRole::Member->value);
-        $this->operator->assignRole(UserRole::Operator->value);
-
         $this->farm = Farm::factory()->create(['user_id' => $this->customer->id]);
         $this->listing = Listing::factory()->create([
             'provider_id' => $this->provider->id,
-            'operator_id' => $this->operator->id,
             'price' => 50,
             'price_unit' => 'per_hour',
             'currency' => 'AZN',

@@ -14,7 +14,6 @@ class AcceptBookingRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'operator_id' => ['nullable', 'integer', 'exists:users,id'],
             'quoted_price' => ['nullable', 'numeric', 'min:0'],
             'scheduled_for' => ['nullable', 'date', 'after:now'],
             // Seller-delivery fee (goods orders) – needs customer consent like price.

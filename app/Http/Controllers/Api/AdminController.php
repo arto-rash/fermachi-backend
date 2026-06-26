@@ -110,7 +110,7 @@ class AdminController extends Controller
     /** Full submission for the admin review page (any approval status). */
     public function showListing(Listing $listing): ListingResource
     {
-        return ListingResource::make($listing->load(['provider', 'category', 'operator']));
+        return ListingResource::make($listing->load(['provider', 'category']));
     }
 
     public function approveListing(Request $request, Listing $listing): ListingResource
@@ -176,11 +176,10 @@ class AdminController extends Controller
     {
         // ~15 COUNT/GROUP/SUM queries; cache the dashboard for 5 minutes so a
         // refresh-heavy admin page doesn't hammer Postgres on every load.
-        $stats = Cache::remember('admin.stats.v2', now()->addMinutes(5), fn () => [
+        $stats = Cache::remember('admin.stats.v3', now()->addMinutes(5), fn () => [
             'users' => [
                 'total' => User::count(),
                 'members' => User::role(UserRole::Member->value)->count(),
-                'operators' => User::role(UserRole::Operator->value)->count(),
                 'providers' => Listing::query()->distinct('provider_id')->count('provider_id'),
                 'suspended' => User::whereNotNull('suspended_at')->count(),
             ],

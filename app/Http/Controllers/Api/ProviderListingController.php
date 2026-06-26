@@ -31,14 +31,14 @@ class ProviderListingController extends Controller
     private const CONTENT_KEYS = [
         'title', 'description', 'price', 'price_unit', 'currency', 'category_id', 'type',
         'photo_url', 'photos', 'attributes', 'quantity_available', 'unit',
-        'current_lat', 'current_lng', 'service_radius_km', 'operator_id',
+        'current_lat', 'current_lng', 'service_radius_km',
     ];
 
     public function index(Request $request): AnonymousResourceCollection
     {
         return ListingResource::collection(
             $request->user()->listings()
-                ->with(['operator', 'category'])
+                ->with(['category'])
                 ->latest()
                 ->paginate($this->perPage($request))
         );
@@ -52,7 +52,7 @@ class ProviderListingController extends Controller
         $listing = $request->user()->listings()->create($data);
         $this->notifyAdmins($listing);
 
-        return ListingResource::make($listing->load(['operator', 'category']))
+        return ListingResource::make($listing->load(['category']))
             ->response()
             ->setStatusCode(201);
     }
@@ -62,7 +62,7 @@ class ProviderListingController extends Controller
         $this->authorize('view', $listing);
 
         return ListingResource::make(
-            $listing->load(['provider', 'operator', 'category'])
+            $listing->load(['provider', 'category'])
         );
     }
 
@@ -88,7 +88,7 @@ class ProviderListingController extends Controller
             $this->notifyAdmins($listing);
         }
 
-        return ListingResource::make($listing->load(['operator', 'category']));
+        return ListingResource::make($listing->load(['category']));
     }
 
     public function destroy(Request $request, Listing $listing): JsonResponse

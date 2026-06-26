@@ -72,7 +72,6 @@ class BookingResource extends JsonResource
                 && $this->reviews->contains('reviewer_id', $request->user()->id)),
             'customer' => UserResource::make($this->whenLoaded('customer')),
             'provider' => UserResource::make($this->whenLoaded('provider')),
-            'operator' => UserResource::make($this->whenLoaded('operator')),
             'farm' => FarmResource::make($this->whenLoaded('farm')),
             'category' => CategoryResource::make($this->whenLoaded('category')),
             'listing' => ListingResource::make($this->whenLoaded('listing')),

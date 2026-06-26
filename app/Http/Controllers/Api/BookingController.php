@@ -6,7 +6,6 @@ use App\Enums\BookingKind;
 use App\Enums\BookingStatus;
 use App\Enums\ListingStatus;
 use App\Enums\ListingType;
-use App\Enums\UserRole;
 use App\Http\Controllers\Concerns\Paginates;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AcceptBookingRequest;
@@ -49,7 +48,7 @@ class BookingController extends Controller
 
     // `*.roles` eager-loads each user's roles so UserResource::getRoleNames()
     // doesn't fire a query per serialized user (N+1 on the bookings list).
-    protected const RELATIONS = ['customer.roles', 'provider.roles', 'operator.roles', 'farm', 'category', 'listing', 'payments', 'reviews'];
+    protected const RELATIONS = ['customer.roles', 'provider.roles', 'farm', 'category', 'listing', 'payments', 'reviews'];
 
     public function index(Request $request): AnonymousResourceCollection
     {
@@ -71,7 +70,6 @@ class BookingController extends Controller
             match ($role) {
                 'customer' => $query->where('customer_id', $user->id),
                 'provider' => $query->where('provider_id', $user->id),
-                'operator' => $query->where('operator_id', $user->id),
                 default => null,
             };
         }
@@ -84,7 +82,7 @@ class BookingController extends Controller
         $data = $request->validated();
         $user = $request->user();
 
-        // No listing → an open request broadcast to nearby providers/operators.
+        // No listing → an open request broadcast to nearby providers.
         if (empty($data['listing_id'])) {
             return $this->storeOpenRequest($request, $data, $user);
         }
@@ -109,7 +107,6 @@ class BookingController extends Controller
             'kind' => $kind->value,
             'customer_id' => $user->id,
             'provider_id' => $listing->provider_id,
-            'operator_id' => $listing->type->isScheduled() ? $listing->operator_id : null,
             'listing_id' => $listing->id,
             'category_id' => $listing->category_id,
             'farm_id' => $data['farm_id'] ?? null,
@@ -140,7 +137,7 @@ class BookingController extends Controller
     }
 
     /**
-     * Create an open request (no listing yet) and notify nearby providers/operators.
+     * Create an open request (no listing yet) and notify nearby providers.
      *
      * @param  array<string, mixed>  $data
      */
@@ -228,7 +225,7 @@ class BookingController extends Controller
     }
 
     /**
-     * A provider/operator claims an open request: becomes its provider, opens chat.
+     * A provider claims an open request: becomes its provider, opens chat.
      * They may include an opening price proposal for the customer to agree to.
      */
     public function claim(Request $request, Booking $booking): BookingResource
@@ -244,7 +241,6 @@ class BookingController extends Controller
         DB::transaction(function () use ($booking, $user, $data) {
             $booking->update([
                 'provider_id' => $user->id,
-                'operator_id' => $user->hasRole(UserRole::Operator->value) ? $user->id : $booking->operator_id,
                 'status' => BookingStatus::Accepted->value,
                 ...(isset($data['quoted_price']) ? [
                     'quoted_price' => $data['quoted_price'],
@@ -340,7 +336,6 @@ class BookingController extends Controller
             }
 
             $booking->update([
-                'operator_id' => $data['operator_id'] ?? $booking->operator_id,
                 'status' => BookingStatus::Accepted->value,
                 ...$fields,
             ]);
@@ -439,7 +434,6 @@ class BookingController extends Controller
                 // Reopen for everyone else: drop the provider + any negotiated terms.
                 $booking->update([
                     'provider_id' => null,
-                    'operator_id' => null,
                     'status' => BookingStatus::Pending->value,
                     'quoted_price' => null,
                     'agreed_price' => null,
@@ -538,8 +532,8 @@ class BookingController extends Controller
         }
 
         $booking->load(self::RELATIONS);
-        foreach (array_unique(array_filter([$booking->provider_id, $booking->operator_id])) as $partyId) {
-            User::find($partyId)?->notify(new BookingCancelledNotification($booking));
+        if ($booking->provider_id) {
+            $booking->provider?->notify(new BookingCancelledNotification($booking));
         }
 
         return BookingResource::make($booking);

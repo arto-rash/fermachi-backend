@@ -5,7 +5,7 @@ namespace App\Notifications;
 use App\Models\Booking;
 
 /**
- * Sent to the provider/operator when the customer cancels a booking.
+ * Sent to the provider when the customer cancels a booking.
  */
 class BookingCancelledNotification extends BaseNotification
 {

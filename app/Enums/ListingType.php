@@ -4,7 +4,7 @@ namespace App\Enums;
 
 enum ListingType: string
 {
-    case Rental = 'rental';   // machinery/equipment hired out, optionally with an operator
+    case Rental = 'rental';   // machinery/equipment hired out
     case Service = 'service'; // labor / expertise performed at a location
     case Goods = 'goods';     // physical inputs or produce sold by quantity
 
