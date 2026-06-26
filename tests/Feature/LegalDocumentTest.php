@@ -15,6 +15,7 @@ class LegalDocumentTest extends TestCase
     use RefreshDatabase;
 
     protected User $member;
+
     protected User $admin;
 
     protected function setUp(): void
@@ -83,14 +84,14 @@ class LegalDocumentTest extends TestCase
             ->assertJsonFragment(['slug' => 'terms', 'locale' => 'en']);
     }
 
-    public function test_admin_can_save_all_locales(): void
+    public function test_admin_can_save_all_locales_as_points(): void
     {
         Sanctum::actingAs($this->admin);
 
         $payload = ['documents' => [
-            'az' => ['title' => 'Şərtlər', 'body' => '<h2>Az</h2><p>az body</p>'],
-            'en' => ['title' => 'Terms', 'body' => '<h2>En</h2><p>en body</p>'],
-            'ru' => ['title' => 'Условия', 'body' => '<h2>Ru</h2><p>ru body</p>'],
+            'az' => ['title' => 'Şərtlər', 'intro' => '<p>Giriş</p>', 'sections' => [['heading' => 'Hesab', 'body' => '<p>az</p>']]],
+            'en' => ['title' => 'Terms', 'intro' => '<p>Intro</p>', 'sections' => [['heading' => 'Accounts', 'body' => '<p>en</p>']]],
+            'ru' => ['title' => 'Условия', 'intro' => null, 'sections' => [['heading' => 'Аккаунт', 'body' => '<p>ru</p>']]],
         ]];
 
         $this->putJson('/api/admin/legal/terms', $payload)
@@ -98,7 +99,11 @@ class LegalDocumentTest extends TestCase
             ->assertJsonCount(3, 'data')
             ->assertJsonFragment(['title' => 'Terms']);
 
-        $this->assertDatabaseHas('legal_documents', ['slug' => 'terms', 'locale' => 'en', 'title' => 'Terms']);
+        $en = LegalDocument::where('slug', 'terms')->where('locale', 'en')->first();
+        $this->assertSame('Accounts', $en->sections[0]['heading']);
+        // The flat body is derived + auto-numbered for the public pages.
+        $this->assertStringContainsString('<h2>1. Accounts</h2>', $en->body);
+        $this->assertStringContainsString('Intro', $en->body);
         $this->assertSame(3, LegalDocument::where('slug', 'terms')->count());
     }
 
@@ -107,15 +112,17 @@ class LegalDocumentTest extends TestCase
         Sanctum::actingAs($this->admin);
 
         $dirty = '<p>Hello</p><script>alert(1)</script><a href="https://x.test" onclick="steal()">link</a><img src=x onerror=alert(1)>';
+        $section = ['heading' => 'H', 'body' => $dirty];
         $payload = ['documents' => [
-            'az' => ['title' => 'T', 'body' => $dirty],
-            'en' => ['title' => 'T', 'body' => $dirty],
-            'ru' => ['title' => 'T', 'body' => $dirty],
+            'az' => ['title' => 'T', 'intro' => $dirty, 'sections' => [$section]],
+            'en' => ['title' => 'T', 'intro' => null, 'sections' => [$section]],
+            'ru' => ['title' => 'T', 'intro' => null, 'sections' => [$section]],
         ]];
 
         $this->putJson('/api/admin/legal/privacy', $payload)->assertOk();
 
-        $body = LegalDocument::where('slug', 'privacy')->where('locale', 'en')->value('body');
+        $doc = LegalDocument::where('slug', 'privacy')->where('locale', 'en')->first();
+        $body = $doc->sections[0]['body'];
         $this->assertStringContainsString('Hello', $body);
         $this->assertStringContainsString('link', $body);
         $this->assertStringNotContainsString('<script', $body);
@@ -124,18 +131,18 @@ class LegalDocumentTest extends TestCase
         $this->assertStringNotContainsString('<img', $body);
     }
 
-    public function test_admin_update_validates_missing_body(): void
+    public function test_admin_update_requires_sections(): void
     {
         Sanctum::actingAs($this->admin);
 
         $payload = ['documents' => [
-            'az' => ['title' => 'T', 'body' => '<p>ok</p>'],
-            'en' => ['title' => 'T'], // missing body
-            'ru' => ['title' => 'T', 'body' => '<p>ok</p>'],
+            'az' => ['title' => 'T', 'sections' => []],
+            'en' => ['title' => 'T'], // missing sections
+            'ru' => ['title' => 'T', 'sections' => []],
         ]];
 
         $this->putJson('/api/admin/legal/terms', $payload)
             ->assertStatus(422)
-            ->assertJsonValidationErrors(['documents.en.body']);
+            ->assertJsonValidationErrors(['documents.en.sections']);
     }
 }

@@ -6,6 +6,7 @@ use App\Enums\Locale;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\LegalDocumentResource;
 use App\Models\LegalDocument;
+use App\Support\LegalContent;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Mews\Purifier\Facades\Purifier;
@@ -62,25 +63,32 @@ class LegalController extends Controller
         return LegalDocumentResource::collection($docs);
     }
 
-    /** The bundled default for one slug/locale (an unsaved model), or null. */
+    /** The bundled default for one slug/locale (an unsaved, structured model). */
     private function defaultDocument(string $slug, string $locale): ?LegalDocument
     {
         $dir = database_path('seeders/legal');
-        $body = @file_get_contents("$dir/{$slug}.{$locale}.html");
-        if ($body === false) {
+        $html = @file_get_contents("$dir/{$slug}.{$locale}.html");
+        if ($html === false) {
             return null;
         }
         $titles = json_decode((string) @file_get_contents("$dir/titles.json"), true) ?: [];
+        $parsed = LegalContent::parse(trim((string) $html));
 
         return new LegalDocument([
             'slug' => $slug,
             'locale' => $locale,
             'title' => $titles[$slug][$locale] ?? ucfirst($slug),
-            'body' => trim((string) $body),
+            'intro' => $parsed['intro'],
+            'sections' => $parsed['sections'],
+            'body' => LegalContent::assemble($parsed['intro'], $parsed['sections']),
         ]);
     }
 
-    /** Admin: save all three locales of one document (HTML sanitized). */
+    /**
+     * Admin: save all three locales of one document. Each locale is a structured
+     * {title, intro, sections[{heading, body}]}; intro + every section body are
+     * HTML-sanitized, and the flat rendered `body` is derived from them.
+     */
     public function adminUpdate(Request $request, string $slug): AnonymousResourceCollection
     {
         abort_unless(in_array($slug, self::SLUGS, true), 404);
@@ -91,16 +99,32 @@ class LegalController extends Controller
         foreach ($locales as $loc) {
             $rules["documents.$loc"] = ['required', 'array'];
             $rules["documents.$loc.title"] = ['required', 'string', 'max:200'];
-            $rules["documents.$loc.body"] = ['required', 'string', 'max:60000'];
+            $rules["documents.$loc.intro"] = ['nullable', 'string', 'max:20000'];
+            $rules["documents.$loc.sections"] = ['present', 'array'];
+            $rules["documents.$loc.sections.*.heading"] = ['nullable', 'string', 'max:300'];
+            $rules["documents.$loc.sections.*.body"] = ['nullable', 'string', 'max:30000'];
         }
         $data = $request->validate($rules);
 
         foreach ($locales as $loc) {
+            $doc = $data['documents'][$loc];
+
+            $intro = isset($doc['intro']) && trim($doc['intro']) !== ''
+                ? Purifier::clean($doc['intro'], self::PURIFIER)
+                : null;
+
+            $sections = array_values(array_filter(array_map(fn ($s) => [
+                'heading' => trim((string) ($s['heading'] ?? '')),
+                'body' => Purifier::clean((string) ($s['body'] ?? ''), self::PURIFIER),
+            ], $doc['sections'] ?? []), fn ($s) => $s['heading'] !== '' || trim(strip_tags($s['body'])) !== ''));
+
             LegalDocument::updateOrCreate(
                 ['slug' => $slug, 'locale' => $loc],
                 [
-                    'title' => $data['documents'][$loc]['title'],
-                    'body' => Purifier::clean($data['documents'][$loc]['body'], self::PURIFIER),
+                    'title' => $doc['title'],
+                    'intro' => $intro,
+                    'sections' => $sections,
+                    'body' => LegalContent::assemble($intro, $sections),
                 ],
             );
         }

@@ -13,6 +13,9 @@ class LegalDocumentResource extends JsonResource
             'slug' => $this->slug,
             'locale' => $this->locale,
             'title' => $this->title,
+            'intro' => $this->intro,
+            'sections' => $this->sections ?? [],
+            // Derived, rendered HTML (kept for the public /privacy & /terms pages).
             'body' => $this->body,
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];

@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\LegalDocument;
+use App\Support\LegalContent;
 use Illuminate\Database\Seeder;
 
 /**
@@ -19,11 +20,14 @@ class LegalDocumentSeeder extends Seeder
 
         foreach (['privacy', 'terms'] as $slug) {
             foreach (['az', 'en', 'ru'] as $locale) {
+                $parsed = LegalContent::parse(trim((string) file_get_contents("$dir/{$slug}.{$locale}.html")));
                 LegalDocument::firstOrCreate(
                     ['slug' => $slug, 'locale' => $locale],
                     [
                         'title' => $titles[$slug][$locale],
-                        'body' => trim((string) file_get_contents("$dir/{$slug}.{$locale}.html")),
+                        'intro' => $parsed['intro'],
+                        'sections' => $parsed['sections'],
+                        'body' => LegalContent::assemble($parsed['intro'], $parsed['sections']),
                     ],
                 );
             }

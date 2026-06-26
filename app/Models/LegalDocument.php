@@ -10,6 +10,15 @@ class LegalDocument extends Model
         'slug',
         'locale',
         'title',
+        'intro',
+        'sections',
         'body',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'sections' => 'array',
+        ];
+    }
 }
