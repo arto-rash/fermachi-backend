@@ -21,7 +21,7 @@ class ConversationController extends Controller
         $user = $request->user();
 
         $conversations = Conversation::whereHas('participants', fn ($q) => $q->where('users.id', $user->id))
-            ->with('participants')
+            ->with('participants.roles')
             // Unread = messages from others sent after my last_read_at (never read → all).
             ->withCount(['messages as unread_count' => fn ($q) => $q
                 ->where('sender_id', '!=', $user->id)
@@ -40,7 +40,7 @@ class ConversationController extends Controller
     {
         $this->authorize('view', $conversation);
 
-        $conversation->load(['participants', 'messages.sender']);
+        $conversation->load(['participants.roles', 'messages.sender.roles']);
 
         return ConversationResource::make($conversation);
     }
@@ -50,7 +50,7 @@ class ConversationController extends Controller
         $this->authorize('view', $conversation);
 
         return MessageResource::collection(
-            $conversation->messages()->with('sender')->latest()->paginate(50)
+            $conversation->messages()->with('sender.roles')->latest()->paginate(50)
         );
     }
 

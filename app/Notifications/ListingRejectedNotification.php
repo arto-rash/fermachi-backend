@@ -3,18 +3,13 @@
 namespace App\Notifications;
 
 use App\Models\Listing;
-use App\Notifications\Concerns\LocalizesNotification;
-use Illuminate\Bus\Queueable;
-use Illuminate\Notifications\Notification;
 
 /**
  * Sent to the seller when an admin rejects their listing, with the reason so they
  * can fix and resubmit.
  */
-class ListingRejectedNotification extends Notification
+class ListingRejectedNotification extends BaseNotification
 {
-    use LocalizesNotification, Queueable;
-
     public function __construct(public Listing $listing) {}
 
     /** @return array<int, string> */

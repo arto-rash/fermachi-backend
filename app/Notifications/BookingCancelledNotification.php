@@ -3,17 +3,12 @@
 namespace App\Notifications;
 
 use App\Models\Booking;
-use App\Notifications\Concerns\LocalizesNotification;
-use Illuminate\Bus\Queueable;
-use Illuminate\Notifications\Notification;
 
 /**
  * Sent to the provider/operator when the customer cancels a booking.
  */
-class BookingCancelledNotification extends Notification
+class BookingCancelledNotification extends BaseNotification
 {
-    use LocalizesNotification, Queueable;
-
     public function __construct(public Booking $booking) {}
 
     /** @return array<int, string> */

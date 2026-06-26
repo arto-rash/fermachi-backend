@@ -4,18 +4,13 @@ namespace App\Notifications;
 
 use App\Models\SupportMessage;
 use App\Models\SupportThread;
-use App\Notifications\Concerns\LocalizesNotification;
-use Illuminate\Bus\Queueable;
-use Illuminate\Notifications\Notification;
 use Illuminate\Support\Str;
 
 /**
  * Sent to the member when support (an admin) replies to their thread.
  */
-class SupportReplyNotification extends Notification
+class SupportReplyNotification extends BaseNotification
 {
-    use LocalizesNotification, Queueable;
-
     public function __construct(public SupportThread $thread, public SupportMessage $message) {}
 
     /** @return array<int, string> */

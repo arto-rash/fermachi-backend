@@ -3,20 +3,23 @@
 namespace App\Listeners;
 
 use App\Events\NotificationPushed;
+use App\Jobs\SendExpoPush;
 use App\Models\User;
-use App\Services\ExpoPush;
 use Illuminate\Notifications\Events\NotificationSent;
 
 /**
  * One place that turns every stored (`database`) notification into real-time
- * delivery: a synchronous broadcast for the live in-app bell, plus an Expo push
- * for when the app is closed. Keeps the individual Notification classes simple
- * (they only declare `database`) and covers current + future notifications.
+ * delivery: a broadcast for the live in-app bell, plus an Expo push for when the
+ * app is closed. Keeps the individual Notification classes simple (they only
+ * declare `database`) and covers current + future notifications.
+ *
+ * Both side effects are *dispatched*, not run inline: the notification itself is
+ * queued (see BaseNotification), so this runs on a worker, and it hands the
+ * broadcast to the `broadcasts` lane and the Expo HTTP call to the `push` lane
+ * rather than doing either here.
  */
 class PushDatabaseNotification
 {
-    public function __construct(private ExpoPush $expo) {}
-
     public function handle(NotificationSent $event): void
     {
         // Only react once per notification – when its DB row is written.
@@ -29,25 +32,24 @@ class PushDatabaseNotification
             ? $event->notification->toArray($user)
             : [];
 
-        $title = (string) ($data['title'] ?? config('app.name', 'Fermachi'));
-        $body = (string) ($data['body'] ?? '');
-
-        // Live in-app update (WebSocket) – instant, no queue worker. A transport
-        // failure (e.g. Reverb down) must not break the action that notified.
+        // Live in-app bell update. The unread count is resolved lazily inside the
+        // event so we never run a COUNT here. A transport failure must never fail
+        // (and thus retry) the queued notification – that would re-send it.
         try {
-            broadcast(new NotificationPushed(
-                $user->id,
-                $data,
-                $user->unreadNotifications()->count(),
-            ));
+            NotificationPushed::dispatch($user->id, $data);
         } catch (\Throwable $e) {
             report($e);
         }
 
-        // Background push (delivered even when the app is closed).
-        $this->expo->send($user, $title, $body, [
-            'type' => $data['type'] ?? null,
-            'booking_id' => $data['booking_id'] ?? null,
-        ]);
+        // Background push (delivered even when the app is closed), on its own lane.
+        SendExpoPush::dispatch(
+            $user->id,
+            (string) ($data['title'] ?? config('app.name', 'Fermachi')),
+            (string) ($data['body'] ?? ''),
+            [
+                'type' => $data['type'] ?? null,
+                'booking_id' => $data['booking_id'] ?? null,
+            ],
+        );
     }
 }

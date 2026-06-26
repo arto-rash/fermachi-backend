@@ -4,14 +4,13 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\AiConversationResource;
-use App\Http\Resources\AiMessageResource;
+use App\Jobs\GenerateAiReply;
 use App\Models\AiConversation;
 use App\Services\Ai\AiService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Str;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * @group FermachiAI
@@ -72,96 +71,38 @@ class AiConversationController extends Controller
     }
 
     /**
-     * Send a user message and get the assistant reply. Streams SSE when the
-     * client requests it (?stream=1 or Accept: text/event-stream); otherwise
-     * returns the saved assistant message as JSON.
+     * Accept a user message and kick off the assistant reply. The model call is
+     * deferred to the GenerateAiReply job (the `ai` queue); the reply streams back
+     * over the user's private channel as `ai.reply.delta` chunks then
+     * `ai.reply.done`. Returns 202 immediately instead of blocking 10-30s.
      */
-    public function messages(Request $request, AiConversation $conversation): JsonResponse|StreamedResponse
+    public function messages(Request $request, AiConversation $conversation): JsonResponse
     {
         $this->authorizeOwner($request, $conversation);
 
         $data = $request->validate([
             'content' => ['required', 'string', 'max:4000'],
-            'stream' => ['nullable', 'boolean'],
         ]);
 
-        // Is this the first message? If so, we'll auto-title the chat after the reply.
+        // Is this the first message? If so, the job auto-titles the chat.
         $isFirst = $conversation->messages()->count() === 0;
 
         $conversation->messages()->create(['role' => 'user', 'content' => $data['content']]);
         $conversation->forceFill([
-            // Temporary fallback title; replaced by a short AI-generated one below.
+            // Fallback title shown until the job generates a short one.
             'title' => $conversation->title ?: Str::limit(trim($data['content']), 60, '…'),
             'last_message_at' => now(),
         ])->save();
 
-        $wantsStream = $request->boolean('stream')
-            || str_contains((string) $request->header('Accept'), 'text/event-stream');
+        GenerateAiReply::dispatch($conversation->id, $isFirst, $data['content']);
 
-        if (! $wantsStream) {
-            $text = $this->ai->complete($conversation);
-            $assistant = $conversation->messages()->create(['role' => 'assistant', 'content' => $text]);
-            $this->maybeAutoTitle($conversation, $isFirst, $data['content']);
-            $conversation->update(['last_message_at' => now()]);
-
-            return response()->json([
-                'message' => AiMessageResource::make($assistant),
-                'conversation' => AiConversationResource::make($conversation->fresh()->loadCount('messages')),
-            ]);
-        }
-
-        return response()->stream(function () use ($conversation, $isFirst, $data) {
-            $full = '';
-            try {
-                $full = $this->ai->stream($conversation, function (string $delta) {
-                    echo 'data: '.json_encode(['type' => 'delta', 'content' => $delta])."\n\n";
-                    $this->flushOutput();
-                });
-            } catch (\Throwable $e) {
-                report($e);
-                echo 'data: '.json_encode(['type' => 'error', 'error' => 'The assistant is unavailable right now.'])."\n\n";
-                $this->flushOutput();
-            }
-
-            $assistant = $conversation->messages()->create(['role' => 'assistant', 'content' => $full]);
-            $this->maybeAutoTitle($conversation, $isFirst, $data['content']);
-            $conversation->update(['last_message_at' => now()]);
-
-            echo 'data: '.json_encode(['type' => 'done', 'message_id' => $assistant->id, 'title' => $conversation->title])."\n\n";
-            $this->flushOutput();
-        }, 200, [
-            'Content-Type' => 'text/event-stream',
-            'Cache-Control' => 'no-cache',
-            'Connection' => 'keep-alive',
-            'X-Accel-Buffering' => 'no', // disable nginx buffering so chunks arrive live
-        ]);
-    }
-
-    /**
-     * On the first exchange, replace the fallback title with a short, generalized
-     * AI-generated one (best-effort).
-     */
-    protected function maybeAutoTitle(AiConversation $conversation, bool $isFirst, string $firstMessage): void
-    {
-        if (! $isFirst) {
-            return;
-        }
-        $title = $this->ai->generateTitle($firstMessage);
-        if ($title) {
-            $conversation->title = $title;
-        }
+        return response()->json([
+            'conversation' => AiConversationResource::make($conversation->fresh()->loadCount('messages')),
+        ], 202);
     }
 
     protected function authorizeOwner(Request $request, AiConversation $conversation): void
     {
         abort_unless($conversation->user_id === $request->user()->id, 403);
-    }
-
-    protected function flushOutput(): void
-    {
-        if (ob_get_level() > 0) {
-            @ob_flush();
-        }
-        flush();
     }
 }

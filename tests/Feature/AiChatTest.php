@@ -3,11 +3,17 @@
 namespace Tests\Feature;
 
 use App\Enums\UserRole;
+use App\Events\AiReplyDelta;
+use App\Events\AiReplyDone;
+use App\Jobs\GenerateAiReply;
+use App\Models\AiConversation;
 use App\Models\Farm;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -25,35 +31,80 @@ class AiChatTest extends TestCase
         $this->user->assignRole(UserRole::Member->value);
     }
 
-    protected function fakeAi(string $reply = 'Plant wheat in autumn.'): void
+    /**
+     * The reply is streamed (SSE) and the title is a plain JSON completion, so the
+     * fake answers each shape: an SSE body when the request asks for `stream`,
+     * otherwise a normal chat JSON for generateTitle().
+     */
+    protected function fakeAi(string $reply = 'Plant wheat in autumn.', string $title = 'Maize timing'): void
     {
-        Http::fake([
-            '*/chat/completions' => Http::response([
-                'choices' => [['message' => ['role' => 'assistant', 'content' => $reply]]],
-            ], 200),
-        ]);
+        Http::fake(function ($request) use ($reply, $title) {
+            if (($request['stream'] ?? false) === true) {
+                $sse = 'data: '.json_encode(['choices' => [['delta' => ['content' => $reply]]]])."\n\n"
+                    .'data: [DONE]'."\n\n";
+
+                return Http::response($sse, 200);
+            }
+
+            return Http::response([
+                'choices' => [['message' => ['role' => 'assistant', 'content' => $title]]],
+            ], 200);
+        });
     }
 
     public function test_a_user_can_start_a_chat_and_get_a_reply(): void
     {
-        $this->fakeAi('Sow in spring.');
+        $this->fakeAi('Sow in spring.', 'Maize planting');
         Sanctum::actingAs($this->user);
 
         $convId = $this->postJson('/api/ai/conversations')->assertCreated()->json('data.id');
 
-        $res = $this->postJson("/api/ai/conversations/$convId/messages", [
+        // 202 immediately; the queued job (run inline under the sync queue) saves
+        // the assistant reply and streams it over WebSocket.
+        $this->postJson("/api/ai/conversations/$convId/messages", [
             'content' => 'When should I plant maize?',
-        ])->assertOk();
+        ])->assertStatus(202);
 
-        $res->assertJsonPath('message.role', 'assistant')
-            ->assertJsonPath('message.content', 'Sow in spring.');
-
-        // The chat gets an auto-generated (non-empty) title rather than a copy of the message.
-        $conv = \App\Models\AiConversation::find($convId);
-        $this->assertNotNull($conv->title);
+        $conv = AiConversation::find($convId);
         $this->assertNotEmpty($conv->title);
         $this->assertDatabaseHas('ai_messages', ['ai_conversation_id' => $convId, 'role' => 'user']);
-        $this->assertDatabaseHas('ai_messages', ['ai_conversation_id' => $convId, 'role' => 'assistant']);
+        $this->assertDatabaseHas('ai_messages', [
+            'ai_conversation_id' => $convId, 'role' => 'assistant', 'content' => 'Sow in spring.',
+        ]);
+    }
+
+    public function test_sending_a_message_queues_the_reply_job_without_blocking(): void
+    {
+        Queue::fake();
+        Sanctum::actingAs($this->user);
+        $convId = $this->postJson('/api/ai/conversations')->json('data.id');
+
+        $this->postJson("/api/ai/conversations/$convId/messages", ['content' => 'Hi'])
+            ->assertStatus(202);
+
+        Queue::assertPushed(
+            GenerateAiReply::class,
+            fn (GenerateAiReply $job) => $job->conversationId === (int) $convId && $job->queue === 'ai',
+        );
+        // User message persists synchronously; the assistant reply is deferred.
+        $this->assertDatabaseHas('ai_messages', ['ai_conversation_id' => $convId, 'role' => 'user']);
+        $this->assertDatabaseMissing('ai_messages', ['ai_conversation_id' => $convId, 'role' => 'assistant']);
+    }
+
+    public function test_the_reply_streams_over_the_user_channel(): void
+    {
+        Event::fake([AiReplyDelta::class, AiReplyDone::class]);
+        $this->fakeAi('Rotate your crops.', 'Crop rotation');
+        Sanctum::actingAs($this->user);
+        $convId = $this->postJson('/api/ai/conversations')->json('data.id');
+
+        $this->postJson("/api/ai/conversations/$convId/messages", ['content' => 'Advice?'])
+            ->assertStatus(202);
+
+        Event::assertDispatched(AiReplyDelta::class, fn (AiReplyDelta $e) => $e->userId === $this->user->id
+            && $e->conversationId === (int) $convId);
+        Event::assertDispatched(AiReplyDone::class, fn (AiReplyDone $e) => $e->userId === $this->user->id
+            && $e->messageId !== null && $e->error === null);
     }
 
     public function test_the_assistant_is_given_the_users_farms_as_context(): void
@@ -63,7 +114,7 @@ class AiChatTest extends TestCase
         Sanctum::actingAs($this->user);
 
         $convId = $this->postJson('/api/ai/conversations')->json('data.id');
-        $this->postJson("/api/ai/conversations/$convId/messages", ['content' => 'Hi'])->assertOk();
+        $this->postJson("/api/ai/conversations/$convId/messages", ['content' => 'Hi'])->assertStatus(202);
 
         Http::assertSent(function ($request) {
             $system = $request['messages'][0]['content'] ?? '';

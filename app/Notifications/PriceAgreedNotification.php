@@ -4,17 +4,12 @@ namespace App\Notifications;
 
 use App\Models\Booking;
 use App\Models\User;
-use App\Notifications\Concerns\LocalizesNotification;
-use Illuminate\Bus\Queueable;
-use Illuminate\Notifications\Notification;
 
 /**
  * Sent to the proposer when the other party accepts their price.
  */
-class PriceAgreedNotification extends Notification
+class PriceAgreedNotification extends BaseNotification
 {
-    use LocalizesNotification, Queueable;
-
     public function __construct(public Booking $booking, public User $agreedBy) {}
 
     /** @return array<int, string> */

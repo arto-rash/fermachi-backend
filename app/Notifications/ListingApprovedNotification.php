@@ -3,17 +3,12 @@
 namespace App\Notifications;
 
 use App\Models\Listing;
-use App\Notifications\Concerns\LocalizesNotification;
-use Illuminate\Bus\Queueable;
-use Illuminate\Notifications\Notification;
 
 /**
  * Sent to the seller when an admin approves their listing (now public).
  */
-class ListingApprovedNotification extends Notification
+class ListingApprovedNotification extends BaseNotification
 {
-    use LocalizesNotification, Queueable;
-
     public function __construct(public Listing $listing, public ?string $note = null) {}
 
     /** @return array<int, string> */

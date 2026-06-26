@@ -3,18 +3,13 @@
 namespace App\Notifications;
 
 use App\Models\Listing;
-use App\Notifications\Concerns\LocalizesNotification;
-use Illuminate\Bus\Queueable;
-use Illuminate\Notifications\Notification;
 
 /**
  * Sent to every admin when a listing is submitted (created or edited) and is
  * awaiting moderation.
  */
-class ListingSubmittedNotification extends Notification
+class ListingSubmittedNotification extends BaseNotification
 {
-    use LocalizesNotification, Queueable;
-
     public function __construct(public Listing $listing) {}
 
     /** @return array<int, string> */

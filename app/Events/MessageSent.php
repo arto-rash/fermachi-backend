@@ -7,7 +7,7 @@ use App\Models\Message;
 use Illuminate\Broadcasting\Channel;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
-use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
+use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
@@ -16,17 +16,25 @@ use Illuminate\Queue\SerializesModels;
  * channel (open chat updates) and each participant's user channel (so the
  * unread badge updates even when they're not on the thread).
  *
- * ShouldBroadcastNow → sent synchronously, no queue worker needed for the demo.
+ * ShouldBroadcast → queued onto the fast `broadcasts` lane so the send request
+ * returns immediately; delivery is a sub-second worker hop. A Reverb outage
+ * surfaces as a failed job, never a failed request (clients fall back to polling).
  */
-class MessageSent implements ShouldBroadcastNow
+class MessageSent implements ShouldBroadcast
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
+
+    public $queue = 'broadcasts';
 
     public function __construct(public Message $message) {}
 
     /** @return array<int, Channel> */
     public function broadcastOn(): array
     {
+        // The model is rehydrated on the worker; make sure the relations the
+        // channels + payload need are present.
+        $this->message->loadMissing('sender', 'conversation.participants');
+
         $channels = [new PrivateChannel('conversation.'.$this->message->conversation_id)];
 
         foreach ($this->message->conversation->participants as $participant) {
@@ -46,6 +54,8 @@ class MessageSent implements ShouldBroadcastNow
     /** @return array<string, mixed> */
     public function broadcastWith(): array
     {
+        $this->message->loadMissing('sender');
+
         return [
             'conversation_id' => $this->message->conversation_id,
             'message' => (new MessageResource($this->message))->resolve(),

@@ -40,7 +40,10 @@ return [
             'table' => env('DB_QUEUE_TABLE', 'jobs'),
             'queue' => env('DB_QUEUE', 'default'),
             'retry_after' => (int) env('DB_QUEUE_RETRY_AFTER', 90),
-            'after_commit' => false,
+            // Same guarantee as the redis connection: dispatch queued work only
+            // after the surrounding DB transaction commits (the database queue is
+            // the documented no-Redis fallback).
+            'after_commit' => true,
         ],
 
         'beanstalkd' => [
@@ -65,11 +68,15 @@ return [
 
         'redis' => [
             'driver' => 'redis',
-            'connection' => env('REDIS_QUEUE_CONNECTION', 'default'),
+            'connection' => env('REDIS_QUEUE_CONNECTION', 'horizon'),
             'queue' => env('REDIS_QUEUE', 'default'),
-            'retry_after' => (int) env('REDIS_QUEUE_RETRY_AFTER', 90),
+            // Must exceed the longest Horizon worker `timeout` (the 170s `ai`
+            // supervisor) so a still-running job is never released as stalled.
+            'retry_after' => (int) env('REDIS_QUEUE_RETRY_AFTER', 180),
             'block_for' => null,
-            'after_commit' => false,
+            // Dispatch queued work only after the surrounding DB transaction
+            // commits – several notifications fire inside DB::transaction().
+            'after_commit' => true,
         ],
 
     ],

@@ -20,6 +20,7 @@ use App\Notifications\ListingRejectedNotification;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * @group Admin
@@ -28,9 +29,19 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
  */
 class AdminController extends Controller
 {
+    /**
+     * Page size for the admin lists. Defaults to 25; callers may request more
+     * (capped at 1000) so the dashboard can pull a full dataset for export.
+     */
+    protected function perPage(Request $request): int
+    {
+        return min(1000, max(1, $request->integer('per_page', 25)));
+    }
+
     public function users(Request $request): AnonymousResourceCollection
     {
-        $query = User::query();
+        // Eager-load roles so UserResource::getRoleNames() isn't an N+1 over the page.
+        $query = User::query()->with('roles');
 
         if ($request->filled('role')) {
             $query->role($request->string('role')->toString());
@@ -42,7 +53,7 @@ class AdminController extends Controller
                 ->orWhere('phone', 'ilike', "%$q%"));
         }
 
-        return UserResource::collection($query->latest()->paginate(25));
+        return UserResource::collection($query->latest()->paginate($this->perPage($request)));
     }
 
     public function suspendUser(Request $request, User $user): UserResource
@@ -69,7 +80,7 @@ class AdminController extends Controller
 
     public function bookings(Request $request): AnonymousResourceCollection
     {
-        $query = Booking::query()->with(['customer', 'provider', 'listing', 'category']);
+        $query = Booking::query()->with(['customer.roles', 'provider.roles', 'listing', 'category']);
 
         if ($request->filled('status')) {
             $query->where('status', $request->string('status'));
@@ -78,7 +89,7 @@ class AdminController extends Controller
             $query->where('kind', $request->string('kind'));
         }
 
-        return BookingResource::collection($query->latest()->paginate(25));
+        return BookingResource::collection($query->latest()->paginate($this->perPage($request)));
     }
 
     public function listings(Request $request): AnonymousResourceCollection
@@ -88,12 +99,12 @@ class AdminController extends Controller
             ? $request->string('status')->toString()
             : ApprovalStatus::Pending->value;
 
-        $query = Listing::query()->with(['provider', 'category']);
+        $query = Listing::query()->with(['provider.roles', 'category']);
         if ($status !== 'all') {
             $query->where('approval_status', $status);
         }
 
-        return ListingResource::collection($query->latest()->paginate(25));
+        return ListingResource::collection($query->latest()->paginate($this->perPage($request)));
     }
 
     /** Full submission for the admin review page (any approval status). */
@@ -158,12 +169,14 @@ class AdminController extends Controller
             $query->where('status', $request->string('status'));
         }
 
-        return PaymentResource::collection($query->latest()->paginate(25));
+        return PaymentResource::collection($query->latest()->paginate($this->perPage($request)));
     }
 
     public function stats(): JsonResponse
     {
-        return response()->json([
+        // ~15 COUNT/GROUP/SUM queries; cache the dashboard for 5 minutes so a
+        // refresh-heavy admin page doesn't hammer Postgres on every load.
+        $stats = Cache::remember('admin.stats.v2', now()->addMinutes(5), fn () => [
             'users' => [
                 'total' => User::count(),
                 'members' => User::role(UserRole::Member->value)->count(),
@@ -183,6 +196,7 @@ class AdminController extends Controller
             'bookings' => [
                 'total' => Booking::count(),
                 'pending' => Booking::where('status', BookingStatus::Pending->value)->count(),
+                'accepted' => Booking::where('status', BookingStatus::Accepted->value)->count(),
                 'in_progress' => Booking::where('status', BookingStatus::InProgress->value)->count(),
                 'completed' => Booking::where('status', BookingStatus::Completed->value)->count(),
                 'cancelled' => Booking::where('status', BookingStatus::Cancelled->value)->count(),
@@ -196,5 +210,7 @@ class AdminController extends Controller
                 'pending_total' => (float) Payment::where('status', PaymentStatus::Pending->value)->sum('amount'),
             ],
         ]);
+
+        return response()->json($stats);
     }
 }

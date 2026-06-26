@@ -4,17 +4,12 @@ namespace App\Notifications;
 
 use App\Models\Booking;
 use App\Models\User;
-use App\Notifications\Concerns\LocalizesNotification;
-use Illuminate\Bus\Queueable;
-use Illuminate\Notifications\Notification;
 
 /**
  * Sent to the counterparty when someone proposes (or counter-proposes) a price.
  */
-class PriceProposedNotification extends Notification
+class PriceProposedNotification extends BaseNotification
 {
-    use LocalizesNotification, Queueable;
-
     public function __construct(public Booking $booking, public User $proposer) {}
 
     /** @return array<int, string> */

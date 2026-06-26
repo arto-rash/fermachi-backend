@@ -3,17 +3,12 @@
 namespace App\Notifications;
 
 use App\Models\Booking;
-use App\Notifications\Concerns\LocalizesNotification;
-use Illuminate\Bus\Queueable;
-use Illuminate\Notifications\Notification;
 
 /**
  * Sent to nearby providers/operators when a customer posts an open request.
  */
-class NearbyRequestNotification extends Notification
+class NearbyRequestNotification extends BaseNotification
 {
-    use LocalizesNotification, Queueable;
-
     public function __construct(public Booking $booking) {}
 
     /** @return array<int, string> */

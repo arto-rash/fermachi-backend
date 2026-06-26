@@ -4,18 +4,13 @@ namespace App\Notifications;
 
 use App\Models\SupportMessage;
 use App\Models\SupportThread;
-use App\Notifications\Concerns\LocalizesNotification;
-use Illuminate\Bus\Queueable;
-use Illuminate\Notifications\Notification;
 use Illuminate\Support\Str;
 
 /**
  * Sent to admins when a member writes to support.
  */
-class SupportMessageNotification extends Notification
+class SupportMessageNotification extends BaseNotification
 {
-    use LocalizesNotification, Queueable;
-
     public function __construct(public SupportThread $thread, public SupportMessage $message) {}
 
     /** @return array<int, string> */

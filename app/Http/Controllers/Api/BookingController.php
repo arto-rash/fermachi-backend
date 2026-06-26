@@ -44,7 +44,9 @@ use Illuminate\Support\Facades\Notification;
  */
 class BookingController extends Controller
 {
-    protected const RELATIONS = ['customer', 'provider', 'operator', 'farm', 'category', 'listing', 'payments', 'reviews'];
+    // `*.roles` eager-loads each user's roles so UserResource::getRoleNames()
+    // doesn't fire a query per serialized user (N+1 on the bookings list).
+    protected const RELATIONS = ['customer.roles', 'provider.roles', 'operator.roles', 'farm', 'category', 'listing', 'payments', 'reviews'];
 
     public function index(Request $request): AnonymousResourceCollection
     {
@@ -197,7 +199,7 @@ class BookingController extends Controller
         $user = $request->user();
 
         $query = Booking::query()
-            ->with(['customer', 'category', 'farm'])
+            ->with(['customer.roles', 'category', 'farm'])
             ->open()
             ->where('customer_id', '!=', $user->id) // never your own request
             // Hide expired requests – their scheduled time has already passed.
