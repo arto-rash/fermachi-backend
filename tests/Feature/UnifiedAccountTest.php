@@ -47,6 +47,28 @@ class UnifiedAccountTest extends TestCase
             ->assertJsonValidationErrors(['listing_id']);
     }
 
+    public function test_an_admin_cannot_place_a_booking(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole(UserRole::Admin->value);
+
+        $provider = User::factory()->create();
+        $provider->assignRole(UserRole::Member->value);
+        $listing = Listing::factory()->create(['provider_id' => $provider->id]);
+        $farm = Farm::factory()->create(['user_id' => $admin->id]);
+
+        Sanctum::actingAs($admin);
+
+        $this->postJson('/api/bookings', [
+            'listing_id' => $listing->id,
+            'farm_id' => $farm->id,
+            'scheduled_for' => now()->addDay()->toIso8601String(),
+            'estimated_hours' => 3,
+        ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['listing_id']);
+    }
+
     public function test_one_account_can_both_sell_and_buy(): void
     {
         // Two ordinary members, each providing a listing.

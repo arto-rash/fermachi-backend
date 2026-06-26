@@ -57,6 +57,9 @@ class SupportController extends Controller
         $status = $request->filled('status') ? $request->string('status')->toString() : 'open';
 
         $query = SupportThread::query()
+            // A thread is created when a member opens support; don't surface it to
+            // admins until they've actually written something.
+            ->has('messages')
             ->with(['user', 'latestMessage'])
             // Unread for the admin = messages from the member newer than admin_read_at.
             ->withCount(['messages as unread_count' => fn ($q) => $q

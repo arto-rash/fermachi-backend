@@ -91,6 +91,18 @@ class SupportTest extends TestCase
             ->assertJsonPath('data.0.user.id', $this->member->id);
     }
 
+    public function test_admin_does_not_see_empty_threads(): void
+    {
+        // Opening support creates the thread; the member writes nothing.
+        Sanctum::actingAs($this->member);
+        $this->getJson('/api/support')->assertSuccessful();
+        $this->assertDatabaseCount('support_threads', 1);
+
+        // The empty thread must not surface to admins.
+        Sanctum::actingAs($this->admin);
+        $this->getJson('/api/admin/support')->assertOk()->assertJsonCount(0, 'data');
+    }
+
     public function test_admin_reply_is_stored_and_notifies_the_member(): void
     {
         Notification::fake();

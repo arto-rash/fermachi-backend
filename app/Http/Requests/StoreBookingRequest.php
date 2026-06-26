@@ -74,6 +74,13 @@ class StoreBookingRequest extends FormRequest
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator) {
+            // Admins can browse the marketplace but cannot place bookings or orders.
+            if ($this->user()->isAdmin()) {
+                $validator->errors()->add('listing_id', 'Admins cannot place bookings or orders.');
+
+                return;
+            }
+
             if (! $this->filled('listing_id') && ! $this->filled('category_id')) {
                 $validator->errors()->add('listing_id', 'Provide a listing to book, or a category for an open request.');
 
