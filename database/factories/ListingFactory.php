@@ -112,7 +112,7 @@ class ListingFactory extends Factory
             'current_lng' => null,
             'service_radius_km' => null,
             'quantity_available' => fake()->randomFloat(2, 50, 5000),
-            'unit' => fake()->randomElement(['kg', 'ton', 'sack']),
+            'unit' => fake()->randomElement(['kq', 'ton', 'kisə']),
             'photo_url' => self::seedImage('goods'),
             'attributes' => [
                 'variety' => fake()->word(),

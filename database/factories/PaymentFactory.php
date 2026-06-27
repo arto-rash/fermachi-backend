@@ -33,4 +33,12 @@ class PaymentFactory extends Factory
             'processed_at' => now(),
         ]);
     }
+
+    /** Captured into escrow, not yet released to the provider. */
+    public function held(): static
+    {
+        return $this->state([
+            'status' => PaymentStatus::Held->value,
+        ]);
+    }
 }

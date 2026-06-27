@@ -16,11 +16,13 @@ use App\Models\Listing;
 use App\Models\Payment;
 use App\Models\User;
 use App\Notifications\ListingApprovedNotification;
+use App\Notifications\ListingPhotosRemovedNotification;
 use App\Notifications\ListingRejectedNotification;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Validation\ValidationException;
 
 /**
  * @group Admin
@@ -119,6 +121,8 @@ class AdminController extends Controller
             'note' => ['nullable', 'string', 'max:500'],
             'photos' => ['nullable', 'array', 'max:8'],
             'photos.*' => ['string'],
+            // Required only when the admin actually removes photos (checked below).
+            'photos_reason' => ['nullable', 'string', 'max:500'],
         ]);
 
         $update = [
@@ -131,9 +135,17 @@ class AdminController extends Controller
         // Per-image moderation: admin may keep only a subset of the submitted
         // photos. We only honour photos that were actually on the listing so the
         // payload can't inject arbitrary URLs.
+        $removedCount = 0;
         if (array_key_exists('photos', $data) && is_array($data['photos'])) {
             $existing = $listing->photos ?: ($listing->photo_url ? [$listing->photo_url] : []);
             $kept = array_values(array_filter($data['photos'], fn ($p) => in_array($p, $existing, true)));
+            $removedCount = max(0, count($existing) - count($kept));
+            // Removing photos requires a reason the seller will see.
+            if ($removedCount > 0 && trim((string) ($data['photos_reason'] ?? '')) === '') {
+                throw ValidationException::withMessages([
+                    'photos_reason' => __('Add a reason for removing the photos.'),
+                ]);
+            }
             $update['photos'] = $kept;
             $update['photo_url'] = $kept[0] ?? null;
         }
@@ -141,17 +153,23 @@ class AdminController extends Controller
         $listing->update($update);
 
         $listing->provider?->notify(new ListingApprovedNotification($listing, $data['note'] ?? null));
+        if ($removedCount > 0) {
+            $listing->provider?->notify(
+                new ListingPhotosRemovedNotification($listing, $removedCount, trim((string) $data['photos_reason'])),
+            );
+        }
 
         return ListingResource::make($listing->load(['provider', 'category']));
     }
 
     public function rejectListing(Request $request, Listing $listing): ListingResource
     {
-        $data = $request->validate(['reason' => ['nullable', 'string', 'max:500']]);
+        // The seller sees the reason as a notification, so it's required.
+        $data = $request->validate(['reason' => ['required', 'string', 'max:500']]);
 
         $listing->update([
             'approval_status' => ApprovalStatus::Rejected->value,
-            'rejection_reason' => $data['reason'] ?? null,
+            'rejection_reason' => $data['reason'],
             'approved_at' => null,
             'approved_by' => null,
         ]);
@@ -176,7 +194,7 @@ class AdminController extends Controller
     {
         // ~15 COUNT/GROUP/SUM queries; cache the dashboard for 5 minutes so a
         // refresh-heavy admin page doesn't hammer Postgres on every load.
-        $stats = Cache::remember('admin.stats.v3', now()->addMinutes(5), fn () => [
+        $stats = Cache::remember('admin.stats.v4', now()->addMinutes(5), fn () => [
             'users' => [
                 'total' => User::count(),
                 'members' => User::role(UserRole::Member->value)->count(),
@@ -205,8 +223,9 @@ class AdminController extends Controller
                     ->pluck('count', 'kind'),
             ],
             'payments' => [
+                // Released to providers vs currently held in escrow.
                 'completed_total' => (float) Payment::where('status', PaymentStatus::Completed->value)->sum('amount'),
-                'pending_total' => (float) Payment::where('status', PaymentStatus::Pending->value)->sum('amount'),
+                'pending_total' => (float) Payment::where('status', PaymentStatus::Held->value)->sum('amount'),
             ],
         ]);
 

@@ -15,7 +15,13 @@ interface PaymentGateway
     public function charge(Payment $payment): Payment;
 
     /**
-     * Issue a (full or partial) refund.
+     * Release escrowed funds to the payee (held → completed). Called when both
+     * sides have confirmed the job is done.
+     */
+    public function release(Payment $payment): Payment;
+
+    /**
+     * Issue a (full or partial) refund (works on held or completed payments).
      */
     public function refund(Payment $payment, ?float $amount = null): Payment;
 }

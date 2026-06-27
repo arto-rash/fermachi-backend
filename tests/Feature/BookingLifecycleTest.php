@@ -116,6 +116,11 @@ class BookingLifecycleTest extends TestCase
         Sanctum::actingAs($this->provider);
         $this->patchJson("/api/bookings/$id/accept")->assertOk(); // listed price → agreed
 
+        // A job can't start until the buyer has funded escrow.
+        Sanctum::actingAs($this->customer);
+        $this->postJson("/api/bookings/$id/payments", ['amount' => 315, 'method' => 'cash'])->assertCreated();
+
+        Sanctum::actingAs($this->provider);
         $this->patchJson("/api/bookings/$id/start")->assertForbidden(); // 2 days early
 
         $this->travelTo(now()->addDays(2)->subHour()); // inside the 2h window
@@ -213,6 +218,11 @@ class BookingLifecycleTest extends TestCase
         $id = $this->makeBooking();
         Sanctum::actingAs($this->provider);
         $this->patchJson("/api/bookings/$id/accept")->assertOk();
+
+        Sanctum::actingAs($this->customer);
+        $this->postJson("/api/bookings/$id/payments", ['amount' => 315, 'method' => 'cash'])->assertCreated();
+
+        Sanctum::actingAs($this->provider);
         $this->travelTo(now()->addDays(2)->subHour());
         $this->patchJson("/api/bookings/$id/start")->assertOk();
 
@@ -328,11 +338,7 @@ class BookingLifecycleTest extends TestCase
             ->assertJsonPath('data.agreed_price', 200)
             ->assertJsonPath('data.total_due', 241.5);
 
-        // Seller fulfils; buyer must pay exactly 241.5.
-        Sanctum::actingAs($this->provider);
-        $this->patchJson("/api/bookings/$id/complete", ['quantity' => 100])->assertOk();
-
-        Sanctum::actingAs($this->customer);
+        // Buyer funds escrow — must pay exactly 241.5 (230 base + 5% buyer fee).
         $this->postJson("/api/bookings/$id/payments", ['amount' => 230, 'method' => 'cash'])
             ->assertStatus(422);
         $this->postJson("/api/bookings/$id/payments", ['amount' => 241.5, 'method' => 'cash'])
@@ -346,9 +352,6 @@ class BookingLifecycleTest extends TestCase
         $id = $this->makeBooking(); // agreed at 300
         Sanctum::actingAs($this->provider);
         $this->patchJson("/api/bookings/$id/accept")->assertOk();
-        $this->travelTo(now()->addDays(2)->subHour());
-        $this->patchJson("/api/bookings/$id/start")->assertOk();
-        $this->patchJson("/api/bookings/$id/complete")->assertOk();
 
         Sanctum::actingAs($this->customer);
         // Both sides are exposed up front: buyer pays 315 (300 + 5%), provider
@@ -373,9 +376,6 @@ class BookingLifecycleTest extends TestCase
         $id = $this->makeBooking();
         Sanctum::actingAs($this->provider);
         $this->patchJson("/api/bookings/$id/accept")->assertOk(); // agreed at 300
-        $this->travelTo(now()->addDays(2)->subHour());
-        $this->patchJson("/api/bookings/$id/start")->assertOk();
-        $this->patchJson("/api/bookings/$id/complete")->assertOk();
 
         Sanctum::actingAs($this->customer);
         $this->postJson("/api/bookings/$id/payments", ['amount' => 1, 'method' => 'cash'])

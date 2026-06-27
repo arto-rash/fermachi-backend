@@ -10,6 +10,7 @@ use App\Enums\UserRole;
 use App\Models\Category;
 use App\Models\User;
 use App\Notifications\ListingApprovedNotification;
+use App\Notifications\ListingPhotosRemovedNotification;
 use App\Notifications\ListingRejectedNotification;
 use App\Notifications\ListingSubmittedNotification;
 use Database\Seeders\CatalogSeeder;
@@ -178,8 +179,10 @@ class ListingModerationTest extends TestCase
         ]))->json('data.id');
 
         Sanctum::actingAs($this->admin);
+        // Removing a photo (b.jpg) now requires a reason the seller is notified about.
         $this->patchJson("/api/admin/listings/$id/approve", [
-            'note' => 'Removed a blurry photo.',
+            'note' => 'Looks good.',
+            'photos_reason' => 'Removed a blurry photo.',
             'photos' => ['https://x/a.jpg', 'https://x/c.jpg', 'https://evil/x.jpg'], // foreign url ignored
         ])->assertOk()
             ->assertJsonPath('data.approval_status', ApprovalStatus::Approved->value)
@@ -187,6 +190,28 @@ class ListingModerationTest extends TestCase
             ->assertJsonPath('data.photo_url', 'https://x/a.jpg');
 
         Notification::assertSentTo($this->seller, ListingApprovedNotification::class);
+        Notification::assertSentTo($this->seller, ListingPhotosRemovedNotification::class);
+    }
+
+    public function test_removing_photos_requires_a_reason(): void
+    {
+        Sanctum::actingAs($this->seller);
+        $id = $this->postJson('/api/provider/listings', $this->payload([
+            'photo_urls' => ['https://x/a.jpg', 'https://x/b.jpg'],
+        ]))->json('data.id');
+
+        Sanctum::actingAs($this->admin);
+        // Dropping b.jpg without a reason is rejected.
+        $this->patchJson("/api/admin/listings/$id/approve", [
+            'photos' => ['https://x/a.jpg'],
+        ])->assertStatus(422)->assertJsonValidationErrors(['photos_reason']);
+    }
+
+    public function test_rejecting_a_listing_requires_a_reason(): void
+    {
+        $id = $this->createListing();
+        Sanctum::actingAs($this->admin);
+        $this->patchJson("/api/admin/listings/$id/reject")->assertStatus(422)->assertJsonValidationErrors(['reason']);
     }
 
     public function test_admin_can_fetch_a_pending_submission(): void

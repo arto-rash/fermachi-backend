@@ -71,24 +71,41 @@ class OrderFlowTest extends TestCase
             ->assertJsonPath('data.status', BookingStatus::Accepted->value)
             ->assertJsonPath('data.agreed_price', 500);
 
-        // 3. Provider fulfils the order — the bill is the agreed price.
-        $this->patchJson("/api/bookings/$orderId/complete", [
-            'quantity' => 200,
-        ])->assertOk()
-            ->assertJsonPath('data.status', BookingStatus::Completed->value)
-            ->assertJsonPath('data.final_price', 500);
-
-        // Stock is drawn down.
-        $this->goods->refresh();
-        $this->assertEquals(800.0, (float) $this->goods->quantity_available);
-
-        // 4. Customer pays — the agreed 500 plus the 5% buyer commission = 525.
+        // 3. Customer funds escrow upfront: 500 + 5% buyer fee = 525, HELD.
         Sanctum::actingAs($this->customer);
         $this->postJson("/api/bookings/$orderId/payments", [
             'amount' => 525,
             'method' => 'card',
         ])->assertCreated()
-            ->assertJsonPath('data.status', PaymentStatus::Completed->value);
+            ->assertJsonPath('data.status', PaymentStatus::Held->value);
+
+        // 4. Provider marks the order fulfilled — NOT complete until the buyer
+        // confirms receipt (status stays accepted).
+        Sanctum::actingAs($this->provider);
+        $this->patchJson("/api/bookings/$orderId/complete", [
+            'quantity' => 200,
+        ])->assertOk()
+            ->assertJsonPath('data.status', BookingStatus::Accepted->value);
+
+        // Still funded, not yet paid out, stock not yet drawn down.
+        $this->goods->refresh();
+        $this->assertEquals(1000.0, (float) $this->goods->quantity_available);
+
+        // 5. Buyer confirms the order is done → completed + escrow auto-released.
+        Sanctum::actingAs($this->customer);
+        $this->patchJson("/api/bookings/$orderId/confirm-done")
+            ->assertOk()
+            ->assertJsonPath('data.status', BookingStatus::Completed->value)
+            ->assertJsonPath('data.final_price', 500);
+
+        // Stock drawn down + the held payment is now released to the provider.
+        $this->goods->refresh();
+        $this->assertEquals(800.0, (float) $this->goods->quantity_available);
+        $this->assertDatabaseHas('payments', [
+            'booking_id' => $orderId,
+            'payee_id' => $this->provider->id,
+            'status' => PaymentStatus::Completed->value,
+        ]);
     }
 
     public function test_start_is_rejected_for_goods_orders(): void
@@ -116,9 +133,15 @@ class OrderFlowTest extends TestCase
 
         Sanctum::actingAs($this->provider);
         $this->patchJson("/api/bookings/$orderId/accept")->assertOk();
-        $this->patchJson("/api/bookings/$orderId/complete", [
-            'quantity' => 1000,
-        ])->assertOk();
+
+        // Fund (agreed 2.5 × 1000 = 2500; + 5% = 2625), provider marks done,
+        // buyer confirms → completed and stock drawn down.
+        Sanctum::actingAs($this->customer);
+        $this->postJson("/api/bookings/$orderId/payments", ['amount' => 2625, 'method' => 'card'])->assertCreated();
+        Sanctum::actingAs($this->provider);
+        $this->patchJson("/api/bookings/$orderId/complete", ['quantity' => 1000])->assertOk();
+        Sanctum::actingAs($this->customer);
+        $this->patchJson("/api/bookings/$orderId/confirm-done")->assertOk();
 
         $this->goods->refresh();
         $this->assertEquals(0.0, (float) $this->goods->quantity_available);

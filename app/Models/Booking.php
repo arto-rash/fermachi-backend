@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\BookingKind;
 use App\Enums\BookingStatus;
+use App\Enums\PaymentStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -31,6 +32,8 @@ class Booking extends Model
         'proposed_scheduled_for',
         'started_at',
         'completed_at',
+        'provider_done_at',
+        'customer_done_at',
         'cancelled_at',
         'estimated_hectares',
         'actual_hectares',
@@ -65,6 +68,8 @@ class Booking extends Model
             'proposed_scheduled_for' => 'datetime',
             'started_at' => 'datetime',
             'completed_at' => 'datetime',
+            'provider_done_at' => 'datetime',
+            'customer_done_at' => 'datetime',
             'cancelled_at' => 'datetime',
             'estimated_hectares' => 'decimal:2',
             'actual_hectares' => 'decimal:2',
@@ -111,6 +116,28 @@ class Booking extends Model
     public function hasAgreedPrice(): bool
     {
         return $this->agreed_price !== null;
+    }
+
+    /** The escrow payment for this booking (held in escrow or already released). */
+    public function escrowPayment(): ?Payment
+    {
+        return $this->payments->first(fn (Payment $p) => in_array(
+            $p->status,
+            [PaymentStatus::Held, PaymentStatus::Completed],
+            true,
+        ));
+    }
+
+    /** The buyer has funded escrow (money is held or already released). */
+    public function isFunded(): bool
+    {
+        return $this->escrowPayment() !== null;
+    }
+
+    /** Both sides have confirmed the job is done. */
+    public function bothConfirmedDone(): bool
+    {
+        return $this->provider_done_at !== null && $this->customer_done_at !== null;
     }
 
     /**

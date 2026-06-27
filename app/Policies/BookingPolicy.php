@@ -159,6 +159,10 @@ class BookingPolicy
             return Response::deny('Agree on a price with the customer before starting the job.');
         }
 
+        if (! $booking->isFunded()) {
+            return Response::deny('The customer must pay into escrow before the job can start.');
+        }
+
         // No starting a job days ahead of time: at most N hours early.
         $window = (int) config('marketplace.start_window_hours', 2);
         if ($booking->scheduled_for !== null
@@ -169,10 +173,14 @@ class BookingPolicy
         return Response::allow();
     }
 
+    /**
+     * The provider confirms their side of the job is done ("mark done"). The
+     * booking only finishes once the customer also confirms.
+     */
     public function complete(User $user, Booking $booking): Response
     {
         if ($booking->provider_id !== $user->id) {
-            return Response::deny('Only the provider can complete the job.');
+            return Response::deny('Only the provider can mark the job done.');
         }
 
         $statusOk = $booking->isOrder()
@@ -186,30 +194,74 @@ class BookingPolicy
             return Response::deny('Agree on a price with the customer before completing.');
         }
 
+        if (! $booking->isFunded()) {
+            return Response::deny('The order must be paid into escrow before it can be marked done.');
+        }
+
         return Response::allow();
     }
 
+    /**
+     * The customer confirms the job is done, releasing the escrowed payout. Only
+     * after the provider has marked it done.
+     */
+    public function confirmDone(User $user, Booking $booking): Response
+    {
+        if ($booking->customer_id !== $user->id) {
+            return Response::deny('Only the customer can confirm the job is done.');
+        }
+
+        if (! $booking->isFunded()) {
+            return Response::deny('This order is not funded yet.');
+        }
+
+        if ($booking->provider_done_at === null) {
+            return Response::deny('Wait for the provider to mark the job done first.');
+        }
+
+        if ($booking->customer_done_at !== null) {
+            return Response::deny('You have already confirmed this job is done.');
+        }
+
+        $statusOk = $booking->isOrder()
+            ? $booking->status === BookingStatus::Accepted
+            : $booking->status === BookingStatus::InProgress;
+        if (! $statusOk) {
+            return Response::deny('This booking is not awaiting your confirmation.');
+        }
+
+        return Response::allow();
+    }
+
+    /**
+     * Pay: either fund the escrow upfront (after the price is agreed) or settle a
+     * late-cancellation fee. The amount is validated against totalDue elsewhere.
+     */
     public function pay(User $user, Booking $booking): Response
     {
         if ($booking->customer_id !== $user->id) {
             return Response::deny('Only the customer can pay.');
         }
 
-        if ($booking->payments()->where('status', 'completed')->exists()) {
-            return Response::deny('This booking has already been paid.');
-        }
-
-        $payable = $booking->isOrder()
-            ? [BookingStatus::Completed]
-            : [BookingStatus::Completed, BookingStatus::InProgress];
-
         // A cancelled booking is payable when a late-cancellation fee is owed.
         $owesCancellationFee = $booking->status === BookingStatus::Cancelled
             && $booking->cancellation_fee !== null
             && (float) $booking->cancellation_fee > 0;
+        if ($owesCancellationFee) {
+            return Response::allow();
+        }
 
-        if (! in_array($booking->status, $payable, true) && ! $owesCancellationFee) {
-            return Response::deny('This booking cannot be paid right now.');
+        // Otherwise this is the upfront escrow funding.
+        if ($booking->isFunded()) {
+            return Response::deny('This booking has already been paid.');
+        }
+
+        if (! $booking->hasAgreedPrice()) {
+            return Response::deny('Agree on a price before paying.');
+        }
+
+        if (! in_array($booking->status, [BookingStatus::Accepted, BookingStatus::Scheduled, BookingStatus::InProgress], true)) {
+            return Response::deny('This booking cannot be funded right now.');
         }
 
         return Response::allow();

@@ -22,13 +22,24 @@ class StubPaymentGateway implements PaymentGateway
         }
         $commission = round($amount - $payout, 2);
 
+        // Capture into escrow. The platform holds the money; it is released to
+        // the provider only once both sides confirm the job is done.
         $payment->forceFill([
             'provider' => 'stub',
             'provider_reference' => 'stub_'.Str::random(16),
-            'status' => PaymentStatus::Completed->value,
-            'processed_at' => now(),
+            'status' => PaymentStatus::Held->value,
             'commission_amount' => $commission,
             'payout_amount' => $payout,
+        ])->save();
+
+        return $payment;
+    }
+
+    public function release(Payment $payment): Payment
+    {
+        $payment->forceFill([
+            'status' => PaymentStatus::Completed->value,
+            'processed_at' => now(),
         ])->save();
 
         return $payment;

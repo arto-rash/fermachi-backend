@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\BookingStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StorePaymentRequest;
 use App\Http\Resources\PaymentResource;
@@ -42,6 +43,12 @@ class PaymentController extends Controller
         ]);
 
         $payment = $this->gateway->charge($payment);
+
+        // A normal booking payment is HELD in escrow until both sides confirm the
+        // job is done. A late-cancellation fee, by contrast, settles immediately.
+        if ($booking->status === BookingStatus::Cancelled) {
+            $payment = $this->gateway->release($payment);
+        }
 
         return PaymentResource::make($payment)->response()->setStatusCode(201);
     }

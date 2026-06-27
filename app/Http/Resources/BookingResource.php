@@ -65,7 +65,14 @@ class BookingResource extends JsonResource
             'started_at' => $this->started_at?->toIso8601String(),
             'completed_at' => $this->completed_at?->toIso8601String(),
             'cancelled_at' => $this->cancelled_at?->toIso8601String(),
+            // Escrow + two-sided confirmation state.
+            'provider_done_at' => $this->provider_done_at?->toIso8601String(),
+            'customer_done_at' => $this->customer_done_at?->toIso8601String(),
+            // Buyer has funded escrow (money held or already released).
+            'is_funded' => $this->whenLoaded('payments', fn () => $this->payments
+                ->contains(fn ($p) => in_array(($p->status->value ?? $p->status), ['held', 'completed'], true))),
             // Action-state flags so clients can hide done actions (pay/review).
+            // is_paid = the escrow has been RELEASED to the provider.
             'is_paid' => $this->whenLoaded('payments', fn () => $this->payments
                 ->contains(fn ($p) => ($p->status->value ?? $p->status) === 'completed')),
             'has_my_review' => $this->whenLoaded('reviews', fn () => $request->user() !== null

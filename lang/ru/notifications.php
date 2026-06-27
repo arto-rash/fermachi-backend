@@ -59,6 +59,10 @@ return [
         'body' => '":title" отклонено. Измените и отправьте снова.',
         'body_with_reason' => '":title" отклонено: :reason',
     ],
+    'listing_photos_removed' => [
+        'title' => 'Фото удалены',
+        'body' => 'Из объявления ":title" удалено фото (:count). Причина: :reason',
+    ],
     'support_message' => [
         'title' => 'Новое сообщение в поддержку',
         'body' => ':name: :snippet',

@@ -86,7 +86,19 @@ class BookingFlowTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.agreed_price', 350);
 
-        // 4. Provider starts the job — but only near the scheduled time.
+        // 4. Customer funds escrow upfront (350 + 5% buyer fee = 367.5) — HELD,
+        //    not released. A job can't even start until it's funded.
+        Sanctum::actingAs($this->provider);
+        $this->patchJson("/api/bookings/$bookingId/start")->assertForbidden(); // not funded yet
+
+        Sanctum::actingAs($this->customer);
+        $this->postJson("/api/bookings/$bookingId/payments", [
+            'amount' => 367.5,
+            'method' => 'mobile_money',
+        ])->assertCreated()
+            ->assertJsonPath('data.status', PaymentStatus::Held->value);
+
+        // 5. Provider starts the job — but only near the scheduled time.
         Sanctum::actingAs($this->provider);
         $this->patchJson("/api/bookings/$bookingId/start")->assertForbidden(); // 2 days early
 
@@ -95,22 +107,23 @@ class BookingFlowTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.status', BookingStatus::InProgress->value);
 
-        // 5. Provider completes — the bill is the agreed price, not a new one.
+        // 6. Provider marks the job done — it stays IN PROGRESS until the
+        //    customer also confirms (the money is still held in escrow).
         $this->patchJson("/api/bookings/$bookingId/complete", [
             'actual_hectares' => 5.2,
             'actual_hours' => 6,
             'completion_notes' => 'Finished without issue.',
         ])->assertOk()
-            ->assertJsonPath('data.status', BookingStatus::Completed->value)
-            ->assertJsonPath('data.final_price', 350);
+            ->assertJsonPath('data.status', BookingStatus::InProgress->value);
 
-        // 6. Customer pays — the agreed 350 plus the 5% buyer commission = 367.5.
+        // 7. Customer confirms done → completed at the agreed price, and the
+        //    escrowed payout auto-releases to the provider.
         Sanctum::actingAs($this->customer);
-        $this->postJson("/api/bookings/$bookingId/payments", [
-            'amount' => 367.5,
-            'method' => 'mobile_money',
-        ])->assertCreated()
-            ->assertJsonPath('data.status', PaymentStatus::Completed->value);
+        $this->patchJson("/api/bookings/$bookingId/confirm-done")
+            ->assertOk()
+            ->assertJsonPath('data.status', BookingStatus::Completed->value)
+            ->assertJsonPath('data.final_price', 350)
+            ->assertJsonPath('data.is_paid', true);
 
         $this->assertDatabaseHas('payments', [
             'booking_id' => $bookingId,
@@ -118,7 +131,7 @@ class BookingFlowTest extends TestCase
             'status' => PaymentStatus::Completed->value,
         ]);
 
-        // 7. Customer leaves a review.
+        // 8. Customer leaves a review.
         $this->postJson("/api/bookings/$bookingId/review", [
             'rating' => 5,
             'comment' => 'Excellent service!',

@@ -6,6 +6,7 @@ use App\Enums\BookingKind;
 use App\Enums\BookingStatus;
 use App\Enums\ListingStatus;
 use App\Enums\ListingType;
+use App\Enums\PaymentStatus;
 use App\Http\Controllers\Concerns\Paginates;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AcceptBookingRequest;
@@ -30,6 +31,7 @@ use App\Notifications\NearbyRequestNotification;
 use App\Notifications\PriceAgreedNotification;
 use App\Notifications\PriceProposedNotification;
 use App\Notifications\RequestClaimedNotification;
+use App\Services\Payment\PaymentGateway;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -45,6 +47,8 @@ use Illuminate\Support\Facades\Notification;
 class BookingController extends Controller
 {
     use Paginates;
+
+    public function __construct(protected PaymentGateway $gateway) {}
 
     // `*.roles` eager-loads each user's roles so UserResource::getRoleNames()
     // doesn't fire a query per serialized user (N+1 on the bookings list).
@@ -480,27 +484,69 @@ class BookingController extends Controller
         return BookingResource::make($booking);
     }
 
+    /**
+     * The provider confirms their side is done ("mark done"). The job only fully
+     * completes — and the escrow releases — once the customer also confirms (see
+     * confirmDone). Records any actuals (hectares/hours) at the same time.
+     */
     public function complete(CompleteBookingRequest $request, Booking $booking): BookingResource
     {
         $this->authorize('complete', $booking);
 
-        DB::transaction(function () use ($booking, $request) {
+        $booking->update([
+            ...$request->validated(),
+            'provider_done_at' => now(),
+        ]);
+
+        $this->finalizeIfBothDone($booking);
+
+        return BookingResource::make($booking->refresh()->load(self::RELATIONS));
+    }
+
+    /**
+     * The customer confirms the job is done. With both sides confirmed, the
+     * booking completes and the escrowed payout is released to the provider.
+     */
+    public function confirmDone(Request $request, Booking $booking): BookingResource
+    {
+        $this->authorize('confirmDone', $booking);
+
+        $booking->update(['customer_done_at' => now()]);
+
+        $this->finalizeIfBothDone($booking);
+
+        return BookingResource::make($booking->refresh()->load(self::RELATIONS));
+    }
+
+    /**
+     * Once BOTH sides have confirmed, settle the booking: mark it completed at the
+     * pre-agreed price, free/draw-down the listing, and release the escrowed
+     * payout to the provider.
+     */
+    protected function finalizeIfBothDone(Booking $booking): void
+    {
+        if (! $booking->bothConfirmedDone() || $booking->status === BookingStatus::Completed) {
+            return;
+        }
+
+        DB::transaction(function () use ($booking) {
             $booking->update([
-                ...$request->validated(),
                 'status' => BookingStatus::Completed->value,
-                // The bill is what both sides agreed to beforehand – the
-                // provider cannot set a different amount at completion.
+                // The bill is what both sides agreed to beforehand.
                 'final_price' => $booking->agreed_price ?? $booking->quoted_price,
                 'completed_at' => now(),
             ]);
 
             $this->releaseListing($booking);
+
+            $escrow = $booking->payments()->where('status', PaymentStatus::Held->value)->first();
+            if ($escrow) {
+                $this->gateway->release($escrow);
+            }
         });
 
         $booking->refresh()->load(self::RELATIONS);
         $booking->customer?->notify(new BookingCompletedNotification($booking));
-
-        return BookingResource::make($booking);
     }
 
     public function cancel(Request $request, Booking $booking): BookingResource
@@ -529,6 +575,12 @@ class BookingController extends Controller
             && $booking->listing
             && $booking->listing->status === ListingStatus::Busy) {
             $booking->listing->update(['status' => ListingStatus::Available->value]);
+        }
+
+        // Refund any escrow held for this booking — the buyer gets their money
+        // back. A late-cancellation fee (if owed) is settled separately.
+        foreach ($booking->payments()->where('status', PaymentStatus::Held->value)->get() as $payment) {
+            $this->gateway->refund($payment);
         }
 
         $booking->load(self::RELATIONS);

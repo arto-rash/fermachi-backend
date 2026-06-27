@@ -61,6 +61,10 @@ return [
         'body' => ':title was rejected. Edit it and resubmit.',
         'body_with_reason' => ':title was rejected: :reason',
     ],
+    'listing_photos_removed' => [
+        'title' => 'Photos removed',
+        'body' => ':count photo(s) were removed from ":title". Reason: :reason',
+    ],
     'support_message' => [
         'title' => 'New support message',
         'body' => ':name: :snippet',

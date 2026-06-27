@@ -59,6 +59,10 @@ return [
         'body' => '":title" rədd edildi. Düzəliş edib yenidən göndərin.',
         'body_with_reason' => '":title" rədd edildi: :reason',
     ],
+    'listing_photos_removed' => [
+        'title' => 'Şəkillər silindi',
+        'body' => '":title" elanından :count şəkil silindi. Səbəb: :reason',
+    ],
     'support_message' => [
         'title' => 'Yeni dəstək mesajı',
         'body' => ':name: :snippet',

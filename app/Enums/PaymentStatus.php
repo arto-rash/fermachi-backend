@@ -6,7 +6,8 @@ enum PaymentStatus: string
 {
     case Pending = 'pending';
     case Processing = 'processing';
-    case Completed = 'completed';
+    case Held = 'held';           // captured into escrow, not yet released to the payee
+    case Completed = 'completed'; // released to the payee
     case Failed = 'failed';
     case Refunded = 'refunded';
 
