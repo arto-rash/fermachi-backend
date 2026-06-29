@@ -15,6 +15,7 @@ class AiMessage extends Model
         'ai_conversation_id',
         'role',
         'content',
+        'attachment_url',
     ];
 
     public function conversation(): BelongsTo

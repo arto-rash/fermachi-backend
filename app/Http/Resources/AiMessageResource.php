@@ -13,6 +13,7 @@ class AiMessageResource extends JsonResource
             'id' => $this->id,
             'role' => $this->role,
             'content' => $this->content,
+            'attachment_url' => $this->attachment_url,
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }

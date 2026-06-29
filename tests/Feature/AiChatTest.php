@@ -107,6 +107,60 @@ class AiChatTest extends TestCase
             && $e->messageId !== null && $e->error === null);
     }
 
+    public function test_an_image_attachment_is_stored_and_sent_to_the_model(): void
+    {
+        $this->fakeAi('That looks like leaf rust — remove affected leaves.', 'Leaf rust');
+        Sanctum::actingAs($this->user);
+        $convId = $this->postJson('/api/ai/conversations')->json('data.id');
+
+        $url = 'https://pub-x.r2.dev/listings/leaf.jpg';
+        $this->postJson("/api/ai/conversations/$convId/messages", [
+            'content' => 'What disease is this?',
+            'attachment_url' => $url,
+        ])->assertStatus(202);
+
+        $this->assertDatabaseHas('ai_messages', [
+            'ai_conversation_id' => $convId,
+            'role' => 'user',
+            'attachment_url' => $url,
+        ]);
+
+        // The chat call to OpenRouter carries the image as a multimodal part.
+        Http::assertSent(function ($request) use ($url) {
+            if (($request['stream'] ?? false) !== true) {
+                return false;
+            }
+            foreach ($request['messages'] as $m) {
+                if (($m['role'] ?? '') !== 'user' || ! is_array($m['content'] ?? null)) {
+                    continue;
+                }
+                foreach ($m['content'] as $part) {
+                    if (($part['type'] ?? '') === 'image_url' && ($part['image_url']['url'] ?? '') === $url) {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        });
+
+        // And the stored message exposes it on the API.
+        $this->getJson("/api/ai/conversations/$convId")
+            ->assertOk()
+            ->assertJsonFragment(['attachment_url' => $url]);
+    }
+
+    public function test_attachment_url_must_be_a_valid_url(): void
+    {
+        Sanctum::actingAs($this->user);
+        $convId = $this->postJson('/api/ai/conversations')->json('data.id');
+
+        $this->postJson("/api/ai/conversations/$convId/messages", [
+            'content' => 'look',
+            'attachment_url' => 'not-a-url',
+        ])->assertStatus(422)->assertJsonValidationErrors(['attachment_url']);
+    }
+
     public function test_the_assistant_is_given_the_users_farms_as_context(): void
     {
         $this->fakeAi();

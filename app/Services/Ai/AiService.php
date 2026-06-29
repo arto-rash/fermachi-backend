@@ -76,7 +76,21 @@ class AiService
     {
         $history = $conversation->messages()->get()
             ->slice(-1 * (int) config('ai.history_limit', 20))
-            ->map(fn ($m) => ['role' => $m->role, 'content' => $m->content])
+            ->map(function ($m) {
+                // When the user attached an image, send a multimodal content
+                // array (text + image_url) so the vision model can see it.
+                if ($m->attachment_url) {
+                    return [
+                        'role' => $m->role,
+                        'content' => [
+                            ['type' => 'text', 'text' => $m->content],
+                            ['type' => 'image_url', 'image_url' => ['url' => $m->attachment_url]],
+                        ],
+                    ];
+                }
+
+                return ['role' => $m->role, 'content' => $m->content];
+            })
             ->values()
             ->all();
 

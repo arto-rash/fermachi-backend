@@ -85,12 +85,18 @@ class AiConversationController extends Controller
 
         $data = $request->validate([
             'content' => ['required', 'string', 'max:4000'],
+            // Optional image the farmer attaches to ask about (a public upload URL).
+            'attachment_url' => ['nullable', 'url', 'max:2048'],
         ]);
 
         // Is this the first message? If so, the job auto-titles the chat.
         $isFirst = $conversation->messages()->count() === 0;
 
-        $conversation->messages()->create(['role' => 'user', 'content' => $data['content']]);
+        $conversation->messages()->create([
+            'role' => 'user',
+            'content' => $data['content'],
+            'attachment_url' => $data['attachment_url'] ?? null,
+        ]);
         $conversation->forceFill([
             // Fallback title shown until the job generates a short one.
             'title' => $conversation->title ?: Str::limit(trim($data['content']), 60, '…'),
