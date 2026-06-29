@@ -40,6 +40,7 @@ class Listing extends Model
         'approved_at',
         'approved_by',
         'rejection_reason',
+        'premium_until',
     ];
 
     protected function casts(): array
@@ -50,6 +51,7 @@ class Listing extends Model
             'price_unit' => PriceUnit::class,
             'approval_status' => ApprovalStatus::class,
             'approved_at' => 'datetime',
+            'premium_until' => 'datetime',
             'photos' => 'array',
             'attributes' => 'array',
             'price' => 'decimal:2',
@@ -84,6 +86,12 @@ class Listing extends Model
     public function approvedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    /** A paid promotion that hasn't lapsed yet. */
+    public function isPremium(): bool
+    {
+        return $this->premium_until !== null && $this->premium_until->isFuture();
     }
 
     public function scopeAvailable(Builder $q): Builder

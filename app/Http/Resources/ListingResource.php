@@ -39,6 +39,8 @@ class ListingResource extends JsonResource
             'approval_status' => $this->approval_status?->value,
             'approved_at' => $this->approved_at?->toIso8601String(),
             'rejection_reason' => $this->rejection_reason,
+            'is_premium' => $this->isPremium(),
+            'premium_until' => $this->premium_until?->toIso8601String(),
             'provider' => UserResource::make($this->whenLoaded('provider')),
         ];
     }

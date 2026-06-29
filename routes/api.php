@@ -1,8 +1,10 @@
 <?php
 
+use App\Http\Controllers\Api\AdminBannerController;
 use App\Http\Controllers\Api\AdminController;
 use App\Http\Controllers\Api\AiConversationController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\BannerController;
 use App\Http\Controllers\Api\BookingController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\ConversationController;
@@ -10,6 +12,7 @@ use App\Http\Controllers\Api\EquipmentController;
 use App\Http\Controllers\Api\FarmController;
 use App\Http\Controllers\Api\LegalController;
 use App\Http\Controllers\Api\ListingDiscoveryController;
+use App\Http\Controllers\Api\ListingPremiumController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\ProviderListingController;
@@ -28,6 +31,9 @@ Route::get('categories', [CategoryController::class, 'index']);
 Route::get('categories/{category}', [CategoryController::class, 'show']);
 Route::get('listings', [ListingDiscoveryController::class, 'index']);
 Route::get('listings/{listing}', [ListingDiscoveryController::class, 'show']);
+
+// Public promo banners for the dashboard carousel (empty list = render nothing)
+Route::get('banners', [BannerController::class, 'index']);
 
 // Public legal documents (Privacy Policy + Terms of Service), edited by admins
 Route::get('legal/{slug}', [LegalController::class, 'show']);
@@ -75,6 +81,8 @@ Route::middleware('auth:sanctum')->group(function () {
     // Provider listings (any user can provide)
     Route::prefix('provider')->group(function () {
         Route::apiResource('listings', ProviderListingController::class);
+        // Pay the monthly fee to promote a listing to the top of discovery.
+        Route::post('listings/{listing}/premium', [ListingPremiumController::class, 'store']);
     });
 
     // Image uploads (listing photos, avatars)
@@ -126,5 +134,11 @@ Route::middleware('auth:sanctum')->group(function () {
         // Legal documents (Privacy Policy + Terms of Service)
         Route::get('legal', [LegalController::class, 'adminIndex']);
         Route::put('legal/{slug}', [LegalController::class, 'adminUpdate']);
+
+        // Promo banners (dashboard carousel)
+        Route::get('banners', [AdminBannerController::class, 'index']);
+        Route::post('banners', [AdminBannerController::class, 'store']);
+        Route::patch('banners/{banner}', [AdminBannerController::class, 'update']);
+        Route::delete('banners/{banner}', [AdminBannerController::class, 'destroy']);
     });
 });

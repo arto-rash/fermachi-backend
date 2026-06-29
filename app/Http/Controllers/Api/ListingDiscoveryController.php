@@ -57,13 +57,25 @@ class ListingDiscoveryController extends Controller
             $query->whereRaw("(attributes->>'horsepower')::int >= ?", [$request->integer('min_hp')]);
         }
 
-        if ($request->filled('lat') && $request->filled('lng')) {
+        $located = $request->filled('lat') && $request->filled('lng');
+
+        if ($located) {
             // Located listings only; goods (null coords) drop out naturally.
             $query->withinRadius(
                 (float) $request->input('lat'),
                 (float) $request->input('lng'),
                 (float) $request->input('radius_km', 50),
             );
+        }
+
+        // Paid "premium" listings float to the top regardless of sort mode.
+        // reorder() drops the distance ordering withinRadius() added so we can
+        // re-apply it below as the secondary sort.
+        $query->reorder()
+            ->orderByRaw('(premium_until is not null and premium_until > now()) desc');
+
+        if ($located) {
+            $query->orderBy('distance_km');
         } else {
             $query->latest();
         }

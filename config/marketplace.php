@@ -21,4 +21,9 @@ return [
     // Cancellation penalty fees are NOT marked up (see Booking::totalDue).
     'commission_rate' => (float) env('MARKET_COMMISSION_RATE', 0.05),
     'buyer_commission_rate' => (float) env('MARKET_BUYER_COMMISSION_RATE', 0.05),
+
+    // "Premium" listing promotion: a flat fee buys this many days at the top of
+    // discovery. It lapses afterwards; the owner re-buys to extend.
+    'premium_monthly_price' => (float) env('MARKET_PREMIUM_MONTHLY_PRICE', 5),
+    'premium_period_days' => (int) env('MARKET_PREMIUM_PERIOD_DAYS', 30),
 ];

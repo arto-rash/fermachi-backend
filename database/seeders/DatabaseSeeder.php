@@ -12,6 +12,7 @@ class DatabaseSeeder extends Seeder
             RoleSeeder::class,
             CatalogSeeder::class,
             LegalDocumentSeeder::class,
+            BannerSeeder::class,
             DemoDataSeeder::class,
         ]);
     }
