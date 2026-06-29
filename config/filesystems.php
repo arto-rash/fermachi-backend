@@ -56,6 +56,12 @@ return [
             'url' => env('AWS_URL'),
             'endpoint' => env('AWS_ENDPOINT'),
             'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
+            // Newer aws-sdk-php sends CRC32 request checksums by default, which
+            // S3-compatible providers like Cloudflare R2 reject (501 Not
+            // Implemented). "when_required" only sends a checksum when the API
+            // mandates one — safe for both R2 and real S3.
+            'request_checksum_calculation' => env('AWS_REQUEST_CHECKSUM', 'when_required'),
+            'response_checksum_validation' => env('AWS_RESPONSE_CHECKSUM', 'when_required'),
             'throw' => false,
             'report' => false,
         ],
