@@ -147,13 +147,13 @@ class OpenRequestFlowTest extends TestCase
         // No agreed price yet — the job cannot start.
         $this->patchJson("/api/bookings/$bookingId/start")->assertForbidden();
 
-        // Customer agrees, then funds escrow (450 + 5% = 472.5); the provider can
+        // Customer agrees, then funds escrow (450, no buyer fee); the provider can
         // start once it's funded and the time window opens.
         Sanctum::actingAs($this->customer);
         $this->patchJson("/api/bookings/$bookingId/agree-price")
             ->assertOk()
             ->assertJsonPath('data.agreed_price', 450);
-        $this->postJson("/api/bookings/$bookingId/payments", ['amount' => 472.5, 'method' => 'cash'])->assertCreated();
+        $this->postJson("/api/bookings/$bookingId/payments", ['amount' => 450, 'method' => 'cash'])->assertCreated();
 
         Sanctum::actingAs($this->provider);
         $this->travelTo(now()->addDays(2)->subHour());

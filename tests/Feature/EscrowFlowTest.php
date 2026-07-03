@@ -50,7 +50,7 @@ class EscrowFlowTest extends TestCase
         ]);
     }
 
-    /** Accept at the listed price (300), then fund escrow (315 held). */
+    /** Accept at the listed price (300), then fund escrow (300 held, no buyer fee). */
     protected function fundedBooking(): int
     {
         Sanctum::actingAs($this->customer);
@@ -65,7 +65,7 @@ class EscrowFlowTest extends TestCase
         $this->patchJson("/api/bookings/$id/accept")->assertOk(); // agreed at 300
 
         Sanctum::actingAs($this->customer);
-        $this->postJson("/api/bookings/$id/payments", ['amount' => 315, 'method' => 'cash'])
+        $this->postJson("/api/bookings/$id/payments", ['amount' => 300, 'method' => 'cash'])
             ->assertCreated()
             ->assertJsonPath('data.status', PaymentStatus::Held->value);
 
@@ -77,7 +77,7 @@ class EscrowFlowTest extends TestCase
         $id = $this->fundedBooking();
 
         Sanctum::actingAs($this->customer);
-        $this->postJson("/api/bookings/$id/payments", ['amount' => 315, 'method' => 'cash'])
+        $this->postJson("/api/bookings/$id/payments", ['amount' => 300, 'method' => 'cash'])
             ->assertForbidden();
     }
 
@@ -107,7 +107,7 @@ class EscrowFlowTest extends TestCase
         $this->assertDatabaseHas('payments', ['booking_id' => $id, 'status' => PaymentStatus::Held->value]);
         $this->assertDatabaseMissing('payments', ['booking_id' => $id, 'status' => PaymentStatus::Completed->value]);
 
-        // Customer confirms → completed + released, payout net of the 5% seller cut.
+        // Customer confirms → completed + released, payout net of the 20% seller cut.
         Sanctum::actingAs($this->customer);
         $this->patchJson("/api/bookings/$id/confirm-done")
             ->assertOk()
@@ -115,7 +115,7 @@ class EscrowFlowTest extends TestCase
         $this->assertDatabaseHas('payments', [
             'booking_id' => $id,
             'status' => PaymentStatus::Completed->value,
-            'payout_amount' => 285, // 300 − 5%
+            'payout_amount' => 240, // 300 − 20%
         ]);
     }
 

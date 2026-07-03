@@ -12,13 +12,13 @@ class StubPaymentGateway implements PaymentGateway
     {
         // The provider's payout is the authoritative net from the booking
         // (transaction value minus the seller commission). The platform's cut is
-        // whatever the buyer paid above that – i.e. the seller commission plus
-        // the buyer commission already baked into the charged amount.
+        // whatever the buyer paid above that – i.e. the seller commission (the
+        // buyer commission is 0 today, so the charge equals the base price).
         $amount = (float) $payment->amount;
         $payout = $payment->booking?->providerNet();
         if ($payout === null) {
             // No booking context: fall back to the seller-side rate only.
-            $payout = round($amount * (1 - (float) config('marketplace.commission_rate', 0.05)), 2);
+            $payout = round($amount * (1 - (float) config('marketplace.commission_rate', 0.20)), 2);
         }
         $commission = round($amount - $payout, 2);
 

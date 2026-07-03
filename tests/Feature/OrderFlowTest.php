@@ -71,10 +71,10 @@ class OrderFlowTest extends TestCase
             ->assertJsonPath('data.status', BookingStatus::Accepted->value)
             ->assertJsonPath('data.agreed_price', 500);
 
-        // 3. Customer funds escrow upfront: 500 + 5% buyer fee = 525, HELD.
+        // 3. Customer funds escrow upfront: 500 (no buyer fee), HELD.
         Sanctum::actingAs($this->customer);
         $this->postJson("/api/bookings/$orderId/payments", [
-            'amount' => 525,
+            'amount' => 500,
             'method' => 'card',
         ])->assertCreated()
             ->assertJsonPath('data.status', PaymentStatus::Held->value);
@@ -134,10 +134,10 @@ class OrderFlowTest extends TestCase
         Sanctum::actingAs($this->provider);
         $this->patchJson("/api/bookings/$orderId/accept")->assertOk();
 
-        // Fund (agreed 2.5 × 1000 = 2500; + 5% = 2625), provider marks done,
+        // Fund (agreed 2.5 × 1000 = 2500, no buyer fee), provider marks done,
         // buyer confirms → completed and stock drawn down.
         Sanctum::actingAs($this->customer);
-        $this->postJson("/api/bookings/$orderId/payments", ['amount' => 2625, 'method' => 'card'])->assertCreated();
+        $this->postJson("/api/bookings/$orderId/payments", ['amount' => 2500, 'method' => 'card'])->assertCreated();
         Sanctum::actingAs($this->provider);
         $this->patchJson("/api/bookings/$orderId/complete", ['quantity' => 1000])->assertOk();
         Sanctum::actingAs($this->customer);

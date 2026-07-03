@@ -118,7 +118,7 @@ class BookingLifecycleTest extends TestCase
 
         // A job can't start until the buyer has funded escrow.
         Sanctum::actingAs($this->customer);
-        $this->postJson("/api/bookings/$id/payments", ['amount' => 315, 'method' => 'cash'])->assertCreated();
+        $this->postJson("/api/bookings/$id/payments", ['amount' => 300, 'method' => 'cash'])->assertCreated();
 
         Sanctum::actingAs($this->provider);
         $this->patchJson("/api/bookings/$id/start")->assertForbidden(); // 2 days early
@@ -220,7 +220,7 @@ class BookingLifecycleTest extends TestCase
         $this->patchJson("/api/bookings/$id/accept")->assertOk();
 
         Sanctum::actingAs($this->customer);
-        $this->postJson("/api/bookings/$id/payments", ['amount' => 315, 'method' => 'cash'])->assertCreated();
+        $this->postJson("/api/bookings/$id/payments", ['amount' => 300, 'method' => 'cash'])->assertCreated();
 
         Sanctum::actingAs($this->provider);
         $this->travelTo(now()->addDays(2)->subHour());
@@ -331,17 +331,17 @@ class BookingLifecycleTest extends TestCase
         $this->assertSame(30.0, (float) $accept->json('data.delivery_fee'));
 
         // Buyer agrees → goods price locks at 200; with delivery the base is 230
-        // and total due adds the 5% buyer commission → 241.5.
+        // and the buyer pays no fee, so total due is exactly 230.
         Sanctum::actingAs($this->customer);
         $this->patchJson("/api/bookings/$id/agree-price")
             ->assertOk()
             ->assertJsonPath('data.agreed_price', 200)
-            ->assertJsonPath('data.total_due', 241.5);
+            ->assertJsonPath('data.total_due', 230);
 
-        // Buyer funds escrow — must pay exactly 241.5 (230 base + 5% buyer fee).
-        $this->postJson("/api/bookings/$id/payments", ['amount' => 230, 'method' => 'cash'])
+        // Buyer funds escrow — must pay exactly 230 (the base, no buyer fee).
+        $this->postJson("/api/bookings/$id/payments", ['amount' => 200, 'method' => 'cash'])
             ->assertStatus(422);
-        $this->postJson("/api/bookings/$id/payments", ['amount' => 241.5, 'method' => 'cash'])
+        $this->postJson("/api/bookings/$id/payments", ['amount' => 230, 'method' => 'cash'])
             ->assertCreated();
     }
 
@@ -354,21 +354,21 @@ class BookingLifecycleTest extends TestCase
         $this->patchJson("/api/bookings/$id/accept")->assertOk();
 
         Sanctum::actingAs($this->customer);
-        // Both sides are exposed up front: buyer pays 315 (300 + 5%), provider
-        // nets 285 (300 − 5%); the platform's cut is the 30 in between.
+        // The seller bears the whole 20%: the buyer pays 300 (no fee), the
+        // provider nets 240 (300 − 20%); the platform's cut is the 60 in between.
         $this->getJson("/api/bookings/$id")
-            ->assertJsonPath('data.commission_rate', 0.05)
-            ->assertJsonPath('data.buyer_commission_rate', 0.05)
-            ->assertJsonPath('data.buyer_fee', 15)        // 300 × 5%
-            ->assertJsonPath('data.total_due', 315)       // 300 + 5%
-            ->assertJsonPath('data.provider_net', 285);   // 300 − 5%
+            ->assertJsonPath('data.commission_rate', 0.2)
+            ->assertJsonPath('data.buyer_commission_rate', 0) // JSON 0, no buyer fee
+            ->assertJsonPath('data.buyer_fee', 0)         // buyer pays no fee
+            ->assertJsonPath('data.total_due', 300)       // exactly the agreed price
+            ->assertJsonPath('data.provider_net', 240);   // 300 − 20%
 
-        // The payment splits the buyer's charge into commission + payout.
-        $this->postJson("/api/bookings/$id/payments", ['amount' => 315, 'method' => 'cash'])
+        // The payment splits the seller's charge into commission + payout.
+        $this->postJson("/api/bookings/$id/payments", ['amount' => 300, 'method' => 'cash'])
             ->assertCreated()
-            ->assertJsonPath('data.amount', 315)
-            ->assertJsonPath('data.commission_amount', 30) // 5% buyer + 5% seller
-            ->assertJsonPath('data.payout_amount', 285);
+            ->assertJsonPath('data.amount', 300)
+            ->assertJsonPath('data.commission_amount', 60) // 20% from the seller
+            ->assertJsonPath('data.payout_amount', 240);
     }
 
     public function test_payment_amount_must_match_the_total_due(): void
@@ -380,10 +380,11 @@ class BookingLifecycleTest extends TestCase
         Sanctum::actingAs($this->customer);
         $this->postJson("/api/bookings/$id/payments", ['amount' => 1, 'method' => 'cash'])
             ->assertStatus(422);
-        // The agreed price alone is no longer enough — the buyer fee is due too.
-        $this->postJson("/api/bookings/$id/payments", ['amount' => 300, 'method' => 'cash'])
-            ->assertStatus(422);
+        // Overpaying (e.g. an old-style buyer fee on top) is rejected too.
         $this->postJson("/api/bookings/$id/payments", ['amount' => 315, 'method' => 'cash'])
+            ->assertStatus(422);
+        // The agreed price is exactly what's due — the buyer pays no fee on top.
+        $this->postJson("/api/bookings/$id/payments", ['amount' => 300, 'method' => 'cash'])
             ->assertCreated();
     }
 }

@@ -195,16 +195,16 @@ class Booking extends Model
         return round((float) $base + $delivery, 2);
     }
 
-    /** Commission deducted from the provider's payout (0.05 = 5%). */
+    /** Commission deducted from the provider's payout (0.20 = 20%). */
     public function commissionRate(): float
     {
-        return (float) config('marketplace.commission_rate', 0.05);
+        return (float) config('marketplace.commission_rate', 0.20);
     }
 
-    /** Commission added on top of what the buyer pays (0.05 = 5%). */
+    /** Commission added on top of what the buyer pays (0 = the buyer pays no fee). */
     public function buyerCommissionRate(): float
     {
-        return (float) config('marketplace.buyer_commission_rate', 0.05);
+        return (float) config('marketplace.buyer_commission_rate', 0.0);
     }
 
     /**
