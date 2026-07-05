@@ -50,7 +50,7 @@ class EscrowFlowTest extends TestCase
         ]);
     }
 
-    /** Accept at the listed price (300), then fund escrow (300 held, no buyer fee). */
+    /** Accept at the listed price (300), then fund escrow (306 held: 300 base + 2% buyer fee). */
     protected function fundedBooking(): int
     {
         Sanctum::actingAs($this->customer);
@@ -65,7 +65,7 @@ class EscrowFlowTest extends TestCase
         $this->patchJson("/api/bookings/$id/accept")->assertOk(); // agreed at 300
 
         Sanctum::actingAs($this->customer);
-        $this->postJson("/api/bookings/$id/payments", ['amount' => 300, 'method' => 'cash'])
+        $this->postJson("/api/bookings/$id/payments", ['amount' => 306, 'method' => 'cash'])
             ->assertCreated()
             ->assertJsonPath('data.status', PaymentStatus::Held->value);
 
@@ -77,7 +77,7 @@ class EscrowFlowTest extends TestCase
         $id = $this->fundedBooking();
 
         Sanctum::actingAs($this->customer);
-        $this->postJson("/api/bookings/$id/payments", ['amount' => 300, 'method' => 'cash'])
+        $this->postJson("/api/bookings/$id/payments", ['amount' => 306, 'method' => 'cash'])
             ->assertForbidden();
     }
 
