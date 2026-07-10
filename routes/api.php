@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AdminBannerController;
 use App\Http\Controllers\Api\AdminController;
+use App\Http\Controllers\Api\AdminConversationController;
 use App\Http\Controllers\Api\AiConversationController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BannerController;
@@ -154,6 +155,11 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('support/{thread}', [SupportController::class, 'adminShow']);
         Route::post('support/{thread}/messages', [SupportController::class, 'adminReply']);
         Route::patch('support/{thread}/resolve', [SupportController::class, 'adminResolve']);
+
+        // Read-only oversight of user-to-user conversations (safety/moderation).
+        Route::get('conversations', [AdminConversationController::class, 'index']);
+        Route::get('conversations/{conversation}', [AdminConversationController::class, 'show']);
+        Route::get('conversations/{conversation}/messages', [AdminConversationController::class, 'messages']);
 
         // Legal documents (Privacy Policy + Terms of Service)
         Route::get('legal', [LegalController::class, 'adminIndex']);
