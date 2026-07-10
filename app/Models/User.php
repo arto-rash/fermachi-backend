@@ -4,6 +4,8 @@ namespace App\Models;
 
 use App\Enums\ListingType;
 use App\Enums\UserRole;
+use App\Notifications\VerifyEmailNotification;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -11,7 +13,7 @@ use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
 
-class User extends Authenticatable
+class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<\Database\Factories\UserFactory> */
     use HasApiTokens, HasFactory, HasRoles, Notifiable;
@@ -28,6 +30,7 @@ class User extends Authenticatable
         'home_lat',
         'home_lng',
         'is_active',
+        'terms_accepted_at',
     ];
 
     protected $hidden = [
@@ -39,6 +42,7 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'terms_accepted_at' => 'datetime',
             'password' => 'hashed',
             'home_lat' => 'decimal:7',
             'home_lng' => 'decimal:7',
@@ -136,5 +140,15 @@ class User extends Authenticatable
     public function isAdmin(): bool
     {
         return $this->hasRole(UserRole::Admin->value);
+    }
+
+    /**
+     * Send the "confirm your email" mail. Overrides the framework default so we
+     * use our own queued, Azerbaijani-first notification (see
+     * VerifyEmailNotification) instead of the generic English one.
+     */
+    public function sendEmailVerificationNotification(): void
+    {
+        $this->notify(new VerifyEmailNotification);
     }
 }

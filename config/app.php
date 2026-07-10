@@ -56,6 +56,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Front-end (web dashboard) URL
+    |--------------------------------------------------------------------------
+    |
+    | Root of the web app (app.fermachi.com). Used to bounce the email
+    | confirmation link to a friendly /verify-email result page after the API
+    | validates it.
+    |
+    */
+
+    'frontend_url' => env('FRONTEND_URL', 'http://localhost:3000'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Timezone
     |--------------------------------------------------------------------------
     |

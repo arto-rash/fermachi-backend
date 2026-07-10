@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\ProviderListingController;
 use App\Http\Controllers\Api\SupportController;
 use App\Http\Controllers\Api\UploadController;
+use App\Http\Controllers\Api\VerifyEmailController;
 use Illuminate\Support\Facades\Route;
 
 // Public auth
@@ -25,6 +26,11 @@ Route::prefix('auth')->group(function () {
     Route::post('register', [AuthController::class, 'register']);
     Route::post('login', [AuthController::class, 'login']);
 });
+
+// Email confirmation link (signed URL is validated inside the controller so it
+// can redirect to the web /verify-email page instead of returning a raw 403).
+Route::get('email/verify/{id}/{hash}', [VerifyEmailController::class, 'verify'])
+    ->name('verification.verify');
 
 // Public catalog + discovery
 Route::get('categories', [CategoryController::class, 'index']);
@@ -45,6 +51,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('me', [AuthController::class, 'me']);
         Route::patch('profile', [AuthController::class, 'updateProfile']);
         Route::post('logout', [AuthController::class, 'logout']);
+        // Re-send the confirmation email (throttled) for the soft-nudge banner.
+        Route::post('email/resend', [VerifyEmailController::class, 'resend'])
+            ->middleware('throttle:6,1');
     });
 
     // Farms (farmer-owned)
@@ -57,11 +66,12 @@ Route::middleware('auth:sanctum')->group(function () {
     // Open requests posted by customers, discoverable + claimable by providers
     Route::get('requests/open', [BookingController::class, 'openRequests']);
 
-    // Bookings (lifecycle endpoints scoped by policy)
+    // Bookings (lifecycle endpoints scoped by policy). Placing an order and
+    // claiming an open request are transactions, so they need a verified email.
     Route::get('bookings', [BookingController::class, 'index']);
-    Route::post('bookings', [BookingController::class, 'store']);
+    Route::post('bookings', [BookingController::class, 'store'])->middleware('verified');
     Route::get('bookings/{booking}', [BookingController::class, 'show']);
-    Route::patch('bookings/{booking}/claim', [BookingController::class, 'claim']);
+    Route::patch('bookings/{booking}/claim', [BookingController::class, 'claim'])->middleware('verified');
     Route::patch('bookings/{booking}/cancel', [BookingController::class, 'cancel']);
     Route::patch('bookings/{booking}/accept', [BookingController::class, 'accept']);
     Route::patch('bookings/{booking}/decline', [BookingController::class, 'decline']);
@@ -72,17 +82,26 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::patch('bookings/{booking}/complete', [BookingController::class, 'complete']);
     Route::patch('bookings/{booking}/confirm-done', [BookingController::class, 'confirmDone']);
     Route::post('bookings/{booking}/review', [BookingController::class, 'review']);
-    Route::post('bookings/{booking}/payments', [PaymentController::class, 'storeForBooking']);
+    Route::post('bookings/{booking}/payments', [PaymentController::class, 'storeForBooking'])->middleware('verified');
 
     // Payments
     Route::get('payments/{payment}', [PaymentController::class, 'show']);
     Route::post('payments/{payment}/refund', [PaymentController::class, 'refund']);
 
-    // Provider listings (any user can provide)
+    // Provider listings (any user can provide). Browsing your own listings is
+    // open; publishing/editing them and buying promotion are gated on a verified
+    // email (you can't sell until you've confirmed your address).
     Route::prefix('provider')->group(function () {
-        Route::apiResource('listings', ProviderListingController::class);
-        // Pay the monthly fee to promote a listing to the top of discovery.
-        Route::post('listings/{listing}/premium', [ListingPremiumController::class, 'store']);
+        Route::get('listings', [ProviderListingController::class, 'index']);
+        Route::get('listings/{listing}', [ProviderListingController::class, 'show']);
+        Route::middleware('verified')->group(function () {
+            Route::post('listings', [ProviderListingController::class, 'store']);
+            Route::put('listings/{listing}', [ProviderListingController::class, 'update']);
+            Route::patch('listings/{listing}', [ProviderListingController::class, 'update']);
+            Route::delete('listings/{listing}', [ProviderListingController::class, 'destroy']);
+            // Pay the monthly fee to promote a listing to the top of discovery.
+            Route::post('listings/{listing}/premium', [ListingPremiumController::class, 'store']);
+        });
     });
 
     // Image uploads (listing photos, avatars)

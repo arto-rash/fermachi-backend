@@ -23,6 +23,10 @@ class RegisterRequest extends FormRequest
             'region' => ['nullable', 'string', 'max:100'],
             'home_lat' => ['nullable', 'numeric', 'between:-90,90'],
             'home_lng' => ['nullable', 'numeric', 'between:-180,180'],
+            'locale' => ['nullable', 'in:az,en,ru'],
+            // The member must actively accept the Terms of Service + Privacy
+            // Policy; the clients gate the submit and send this true.
+            'accept_terms' => ['accepted'],
         ];
     }
 }

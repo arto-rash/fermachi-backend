@@ -38,9 +38,16 @@ class AuthController extends Controller
             'region' => $data['region'] ?? null,
             'home_lat' => $data['home_lat'] ?? null,
             'home_lng' => $data['home_lng'] ?? null,
+            // Stored so the confirmation email + in-app copy match the language
+            // the member signed up in; Azerbaijani is the default.
+            'locale' => $data['locale'] ?? 'az',
+            'terms_accepted_at' => now(),
         ]);
 
         $user->assignRole(UserRole::Member->value);
+
+        // Fire off the "confirm your email" mail (queued, non-blocking).
+        $user->sendEmailVerificationNotification();
 
         $token = $user->createToken('api')->plainTextToken;
 
