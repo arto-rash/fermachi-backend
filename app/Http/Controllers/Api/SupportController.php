@@ -10,6 +10,7 @@ use App\Models\SupportThread;
 use App\Models\User;
 use App\Notifications\SupportMessageNotification;
 use App\Notifications\SupportReplyNotification;
+use App\Notifications\SupportResolvedNotification;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Notification;
@@ -109,8 +110,32 @@ class SupportController extends Controller
 
     public function adminResolve(Request $request, SupportThread $thread): SupportThreadResource
     {
-        $thread->forceFill(['status' => 'resolved'])->save();
+        $thread->forceFill(['status' => 'resolved', 'resolved_at' => now()])->save();
+
+        $thread->user?->notify(new SupportResolvedNotification($thread));
 
         return SupportThreadResource::make($thread->load(['user', 'latestMessage']));
+    }
+
+    /**
+     * The member rates their resolved support session (1–5) with optional
+     * feedback. Only the thread owner can rate, and only once it's resolved.
+     */
+    public function rate(Request $request): SupportThreadResource
+    {
+        $data = $request->validate([
+            'rating' => ['required', 'integer', 'between:1,5'],
+            'feedback' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        $thread = SupportThread::where('user_id', $request->user()->id)->firstOrFail();
+        abort_unless($thread->status === 'resolved', 422, 'Support session is not resolved.');
+
+        $thread->forceFill([
+            'rating' => $data['rating'],
+            'feedback' => $data['feedback'] ?? null,
+        ])->save();
+
+        return SupportThreadResource::make($thread->fresh()->load(['user', 'latestMessage']));
     }
 }

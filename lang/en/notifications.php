@@ -73,4 +73,8 @@ return [
         'title' => 'Support replied',
         'body' => ':snippet',
     ],
+    'support_resolved' => [
+        'title' => 'Support session closed',
+        'body' => 'Please rate it, and leave feedback if you like.',
+    ],
 ];

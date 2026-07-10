@@ -71,4 +71,8 @@ return [
         'title' => 'Dəstək cavab verdi',
         'body' => ':snippet',
     ],
+    'support_resolved' => [
+        'title' => 'Dəstək sessiyası bağlandı',
+        'body' => 'Sessiyanı qiymətləndirin, istəsəniz rəy yazın.',
+    ],
 ];

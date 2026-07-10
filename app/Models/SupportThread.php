@@ -15,6 +15,9 @@ class SupportThread extends Model
         'last_message_at',
         'user_read_at',
         'admin_read_at',
+        'resolved_at',
+        'rating',
+        'feedback',
     ];
 
     protected function casts(): array
@@ -23,6 +26,8 @@ class SupportThread extends Model
             'last_message_at' => 'datetime',
             'user_read_at' => 'datetime',
             'admin_read_at' => 'datetime',
+            'resolved_at' => 'datetime',
+            'rating' => 'integer',
         ];
     }
 

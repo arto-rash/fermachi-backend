@@ -7,6 +7,7 @@ use App\Models\SupportThread;
 use App\Models\User;
 use App\Notifications\SupportMessageNotification;
 use App\Notifications\SupportReplyNotification;
+use App\Notifications\SupportResolvedNotification;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
@@ -163,5 +164,36 @@ class SupportTest extends TestCase
             ->assertCreated()
             ->assertJsonPath('data.attachment_url', 'https://cdn.example.com/help.jpg')
             ->assertJsonPath('data.body', null);
+    }
+
+    public function test_resolve_notifies_member_and_member_can_rate(): void
+    {
+        Notification::fake();
+
+        Sanctum::actingAs($this->member);
+        $this->postJson('/api/support/messages', ['body' => 'help'])->assertCreated();
+        $thread = SupportThread::firstOrFail();
+
+        Sanctum::actingAs($this->admin);
+        $this->patchJson("/api/admin/support/{$thread->id}/resolve")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'resolved');
+
+        Notification::assertSentTo($this->member, SupportResolvedNotification::class);
+        $this->assertNotNull($thread->fresh()->resolved_at);
+
+        Sanctum::actingAs($this->member);
+        $this->postJson('/api/support/rate', ['rating' => 5, 'feedback' => 'Great help'])
+            ->assertOk()
+            ->assertJsonPath('data.rating', 5)
+            ->assertJsonPath('data.feedback', 'Great help');
+    }
+
+    public function test_cannot_rate_an_unresolved_thread(): void
+    {
+        Sanctum::actingAs($this->member);
+        $this->postJson('/api/support/messages', ['body' => 'help'])->assertCreated();
+
+        $this->postJson('/api/support/rate', ['rating' => 5])->assertStatus(422);
     }
 }

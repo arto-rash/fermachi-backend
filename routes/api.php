@@ -129,6 +129,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // Support (member side of the user<->admin help chat)
     Route::get('support', [SupportController::class, 'show']);
     Route::post('support/messages', [SupportController::class, 'sendMessage']);
+    Route::post('support/rate', [SupportController::class, 'rate']);
 
     // Notifications
     Route::get('notifications', [NotificationController::class, 'index']);
