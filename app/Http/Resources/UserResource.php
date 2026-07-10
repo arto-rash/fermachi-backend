@@ -25,6 +25,13 @@ class UserResource extends JsonResource
             'rating_avg' => (float) $this->rating_avg,
             'rating_count' => $this->rating_count,
             'is_active' => $this->is_active,
+            // Distinct farming sectors across the user's farms (admin views eager
+            // -load `farms.sectors`; absent everywhere else so it stays cheap).
+            'sectors' => $this->whenLoaded('farms', fn () => $this->farms
+                ->flatMap->sectors
+                ->unique('id')
+                ->map(fn ($s) => ['slug' => $s->slug, 'name' => $s->name, 'icon' => $s->icon])
+                ->values()),
             // AI subscription state — only for the user themselves (e.g. /me), so
             // the monthly-count query and quota never run for embedded other users.
             'ai_premium_active' => $this->when(

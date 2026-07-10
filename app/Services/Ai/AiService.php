@@ -41,14 +41,16 @@ class AiService
             ."Keep farming answers practical and concise: lead with the direct answer, then add at most a few "
             ."short bullet points only if they genuinely help. No filler.";
 
-        $farms = $user->farms()->latest()->take(10)->get();
+        $farms = $user->farms()->with('sectors')->latest()->take(10)->get();
 
         if ($farms->isNotEmpty()) {
             $lines = $farms->map(function ($f) {
+                $sectors = $f->sectors->pluck('name')->filter()->implode(', ');
                 $parts = array_filter([
                     $f->name,
                     $f->region ? "region {$f->region}" : null,
                     $f->size_hectares ? rtrim(rtrim((string) $f->size_hectares, '0'), '.').' ha' : null,
+                    $sectors !== '' ? "farming: {$sectors}" : null,
                     $f->primary_crop ? "crop {$f->primary_crop}" : null,
                     $f->soil_type ? "soil {$f->soil_type}" : null,
                 ]);
@@ -56,11 +58,19 @@ class AiService
                 return '- '.implode(', ', $parts);
             })->implode("\n");
 
-            $base .= "\n\nThe user already has these farms registered on Fermachi – use them as context "
-                ."without re-asking:\n".$lines
-                ."\n\nWhen the user asks about their farms in general (plural – e.g. \"my farms\", "
+            // The sectors (crops, livestock, dairy...) the user picked at sign-up
+            // are the strongest signal of what they do; surface the union up front.
+            $allSectors = $farms->flatMap(fn ($f) => $f->sectors->pluck('name'))->filter()->unique()->values();
+            $sectorLine = $allSectors->isNotEmpty()
+                ? "\n\nThe user's farming sectors are: ".$allSectors->implode(', ')
+                .". Tailor advice, crop/input suggestions and marketplace tips to these."
+                : '';
+
+            $base .= "\n\nThe user already has these farms registered on Fermachi, use them as context "
+                ."without re-asking:\n".$lines.$sectorLine
+                ."\n\nWhen the user asks about their farms in general (plural, e.g. \"my farms\", "
                 ."\"bağlarım\", \"мои поля\"), give specific guidance for EVERY one of the farms listed "
-                ."above, addressing each by name – do not cover only some of them.";
+                ."above, addressing each by name, do not cover only some of them.";
         } else {
             $base .= "\n\nThe user has not registered any farms on Fermachi yet; suggest adding one when relevant.";
         }

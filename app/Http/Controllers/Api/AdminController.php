@@ -14,6 +14,7 @@ use App\Http\Resources\UserResource;
 use App\Models\Booking;
 use App\Models\Listing;
 use App\Models\Payment;
+use App\Models\Sector;
 use App\Models\User;
 use App\Notifications\ListingApprovedNotification;
 use App\Notifications\ListingPhotosRemovedNotification;
@@ -42,8 +43,9 @@ class AdminController extends Controller
 
     public function users(Request $request): AnonymousResourceCollection
     {
-        // Eager-load roles so UserResource::getRoleNames() isn't an N+1 over the page.
-        $query = User::query()->with('roles');
+        // Eager-load roles (UserResource::getRoleNames) + farm sectors (the admin
+        // list shows each member's farming sectors) so neither is an N+1.
+        $query = User::query()->with('roles', 'farms.sectors');
 
         if ($request->filled('role')) {
             $query->role($request->string('role')->toString());
@@ -194,7 +196,7 @@ class AdminController extends Controller
     {
         // ~15 COUNT/GROUP/SUM queries; cache the dashboard for 5 minutes so a
         // refresh-heavy admin page doesn't hammer Postgres on every load.
-        $stats = Cache::remember('admin.stats.v4', now()->addMinutes(5), fn () => [
+        $stats = Cache::remember('admin.stats.v5', now()->addMinutes(5), fn () => [
             'users' => [
                 'total' => User::count(),
                 'members' => User::role(UserRole::Member->value)->count(),
@@ -227,6 +229,20 @@ class AdminController extends Controller
                 'completed_total' => (float) Payment::where('status', PaymentStatus::Completed->value)->sum('amount'),
                 'pending_total' => (float) Payment::where('status', PaymentStatus::Held->value)->sum('amount'),
             ],
+            // Farming-sector distribution (which type of farming is most/least
+            // used), by number of farms in each sector. Ordered most-used first.
+            'sectors' => Sector::query()
+                ->withCount('farms')
+                ->orderByDesc('farms_count')
+                ->orderBy('name')
+                ->get(['id', 'slug', 'name', 'icon'])
+                ->map(fn (Sector $s) => [
+                    'slug' => $s->slug,
+                    'name' => $s->name,
+                    'icon' => $s->icon,
+                    'farms' => $s->farms_count,
+                ])
+                ->values(),
         ]);
 
         return response()->json($stats);
