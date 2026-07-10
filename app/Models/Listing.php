@@ -117,16 +117,21 @@ class Listing extends Model
 
     /**
      * Approximate distance filter (haversine) – Postgres-friendly raw SQL.
-     * Listings without coordinates (e.g. goods) are naturally excluded.
+     * Located listings within the radius PLUS listings without coordinates
+     * (e.g. goods, which are rarely geo-tagged) so a "nearby" filter narrows the
+     * map-able items without hiding the entire goods catalogue. Null distances
+     * sort last (Postgres orders NULLs last on an ascending sort).
      */
     public function scopeWithinRadius(Builder $q, float $lat, float $lng, float $km): Builder
     {
         $expr = '6371 * acos(cos(radians(?)) * cos(radians(current_lat)) * cos(radians(current_lng) - radians(?)) + sin(radians(?)) * sin(radians(current_lat)))';
 
-        return $q->whereNotNull('current_lat')
-            ->whereNotNull('current_lng')
-            ->whereRaw("$expr <= ?", [$lat, $lng, $lat, $km])
-            ->selectRaw("listings.*, $expr AS distance_km", [$lat, $lng, $lat])
+        return $q->selectRaw("listings.*, ($expr) AS distance_km", [$lat, $lng, $lat])
+            ->where(function (Builder $sub) use ($expr, $lat, $lng, $km) {
+                $sub->whereRaw("$expr <= ?", [$lat, $lng, $lat, $km])
+                    ->orWhereNull('current_lat')
+                    ->orWhereNull('current_lng');
+            })
             ->orderBy('distance_km');
     }
 }

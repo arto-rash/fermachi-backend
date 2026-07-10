@@ -78,27 +78,33 @@ class ListingDiscoveryTest extends TestCase
             ->assertJsonPath('data.0.type', 'goods');
     }
 
-    public function test_goods_are_excluded_from_radius_search_but_discoverable_otherwise(): void
+    public function test_coordinate_less_goods_survive_a_radius_search(): void
     {
         $provider = User::factory()->create();
 
+        // A located rental inside the radius.
         Listing::factory()->create([
             'provider_id' => $provider->id,
             'current_lat' => 40.4093,
             'current_lng' => 49.8671,
         ]);
+        // A located rental far outside the radius (London).
+        Listing::factory()->create([
+            'provider_id' => $provider->id,
+            'current_lat' => 51.5,
+            'current_lng' => -0.12,
+        ]);
         // Goods carry no coordinates.
         Listing::factory()->goods()->create(['provider_id' => $provider->id]);
 
-        // Radius search: located rental only.
-        $this->getJson('/api/listings?lat=40.4093&lng=49.8671&radius_km=50')
+        // "Nearby" keeps the in-radius rental and the coordinate-less goods, but
+        // still drops the far-away located rental — so goods are never hidden.
+        $data = $this->getJson('/api/listings?lat=40.4093&lng=49.8671&radius_km=50')
             ->assertOk()
-            ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.type', 'rental');
+            ->json('data');
 
-        // No location filter: goods are returned.
-        $this->getJson('/api/listings?type=goods')
-            ->assertOk()
-            ->assertJsonCount(1, 'data');
+        $this->assertCount(2, $data);
+        $types = collect($data)->pluck('type')->sort()->values()->all();
+        $this->assertEquals(['goods', 'rental'], $types);
     }
 }
