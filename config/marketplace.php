@@ -27,4 +27,10 @@ return [
     // discovery. It lapses afterwards; the owner re-buys to extend.
     'premium_monthly_price' => (float) env('MARKET_PREMIUM_MONTHLY_PRICE', 5),
     'premium_period_days' => (int) env('MARKET_PREMIUM_PERIOD_DAYS', 30),
+
+    // FermachiAI subscription: this many free messages per calendar month, then
+    // a flat monthly fee for unlimited use.
+    'ai_free_monthly' => (int) env('MARKET_AI_FREE_MONTHLY', 10),
+    'ai_monthly_price' => (float) env('MARKET_AI_MONTHLY_PRICE', 5),
+    'ai_period_days' => (int) env('MARKET_AI_PERIOD_DAYS', 30),
 ];

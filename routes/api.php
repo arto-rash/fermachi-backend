@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AdminBannerController;
 use App\Http\Controllers\Api\AdminController;
 use App\Http\Controllers\Api\AdminConversationController;
 use App\Http\Controllers\Api\AiConversationController;
+use App\Http\Controllers\Api\AiSubscriptionController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BannerController;
 use App\Http\Controllers\Api\BookingController;
@@ -114,6 +115,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // FermachiAI — saved AI chats per user
     Route::get('ai/usage', [AiConversationController::class, 'usage']);
+    Route::post('ai/subscribe', [AiSubscriptionController::class, 'subscribe']);
     Route::get('ai/conversations', [AiConversationController::class, 'index']);
     Route::post('ai/conversations', [AiConversationController::class, 'store']);
     Route::get('ai/conversations/{conversation}', [AiConversationController::class, 'show']);

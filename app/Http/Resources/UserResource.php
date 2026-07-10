@@ -25,6 +25,16 @@ class UserResource extends JsonResource
             'rating_avg' => (float) $this->rating_avg,
             'rating_count' => $this->rating_count,
             'is_active' => $this->is_active,
+            // AI subscription state — only for the user themselves (e.g. /me), so
+            // the monthly-count query and quota never run for embedded other users.
+            'ai_premium_active' => $this->when(
+                $request->user()?->id === $this->id,
+                fn () => $this->hasActiveAiSubscription(),
+            ),
+            'ai_free_remaining' => $this->when(
+                $request->user()?->id === $this->id,
+                fn () => $this->aiFreeRemaining(),
+            ),
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }

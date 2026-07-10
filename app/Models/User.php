@@ -31,6 +31,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'home_lng',
         'is_active',
         'terms_accepted_at',
+        'ai_premium_until',
     ];
 
     protected $hidden = [
@@ -49,7 +50,29 @@ class User extends Authenticatable implements MustVerifyEmail
             'is_active' => 'boolean',
             'suspended_at' => 'datetime',
             'rating_avg' => 'decimal:2',
+            'ai_premium_until' => 'datetime',
         ];
+    }
+
+    /** True while the member has a paid, unexpired FermachiAI subscription. */
+    public function hasActiveAiSubscription(): bool
+    {
+        return $this->ai_premium_until !== null && $this->ai_premium_until->isFuture();
+    }
+
+    /** How many FermachiAI messages the member has sent this calendar month. */
+    public function aiMessagesThisMonth(): int
+    {
+        return AiMessage::where('role', 'user')
+            ->whereBetween('ai_messages.created_at', [now()->startOfMonth(), now()->endOfMonth()])
+            ->whereHas('conversation', fn ($q) => $q->where('user_id', $this->id))
+            ->count();
+    }
+
+    /** Free AI messages left this month (0 when subscribed = unlimited handled elsewhere). */
+    public function aiFreeRemaining(): int
+    {
+        return max(0, (int) config('marketplace.ai_free_monthly', 10) - $this->aiMessagesThisMonth());
     }
 
     public function farms(): HasMany
