@@ -3,6 +3,7 @@
 namespace App\Services\Ai;
 
 use App\Models\AiConversation;
+use App\Models\Listing;
 use App\Models\User;
 use Illuminate\Support\Facades\Http;
 
@@ -64,7 +65,57 @@ class AiService
             $base .= "\n\nThe user has not registered any farms on Fermachi yet; suggest adding one when relevant.";
         }
 
-        return $base;
+        return $base.$this->navigationContext($user);
+    }
+
+    /**
+     * In-app navigation + live listings the assistant may link to (features F1/F2).
+     * The assistant emits Markdown links whose URL is a `fermachi:` token; each
+     * client turns the token into a real in-app route (or opens a specific
+     * listing). Real listing ids are injected so the AI can link to actual elans
+     * instead of inventing them.
+     */
+    protected function navigationContext(User $user): string
+    {
+        $out = "\n\nIN-APP LINKS: when it genuinely helps the user act, add a Markdown link whose URL is one "
+            ."of these Fermachi tokens. Each client renders it as a button that opens the right screen. Write "
+            ."the visible label in the user's language. Use ONLY these tokens, and never invent others:\n"
+            ."- fermachi:discover : the marketplace (append ?type=rental, ?type=service or ?type=goods to filter)\n"
+            ."- fermachi:listing/{id} : one specific listing from the list below, using its real id\n"
+            ."- fermachi:orders : the user's orders\n"
+            ."- fermachi:requests : nearby open requests to claim\n"
+            ."- fermachi:farms : the user's farms\n"
+            ."- fermachi:equipment : the user's machinery\n"
+            ."- fermachi:sell : post a new listing\n"
+            ."- fermachi:support : human support\n"
+            ."Link only when it truly helps (do not append a link to every reply), and NEVER invent a listing id.";
+
+        $query = Listing::query()->available()->approved()
+            ->where('provider_id', '!=', $user->id)
+            ->with('provider:id,name');
+
+        if ($user->home_lat !== null && $user->home_lng !== null) {
+            $query->withinRadius((float) $user->home_lat, (float) $user->home_lng, 50)->orderBy('distance_km');
+        } else {
+            $query->latest();
+        }
+
+        $listings = $query->take(12)->get();
+
+        if ($listings->isEmpty()) {
+            return $out."\n\nThere are no listings to link to right now.";
+        }
+
+        $lines = $listings->map(function (Listing $l) {
+            $price = $l->price !== null
+                ? rtrim(rtrim((string) $l->price, '0'), '.').' AZN'.($l->price_unit ? ' '.$l->price_unit->value : '')
+                : 'price on request';
+
+            return "- fermachi:listing/{$l->id} : {$l->title} ({$l->type->value}, {$price}) by "
+                .($l->provider?->name ?? 'a provider');
+        })->implode("\n");
+
+        return $out."\n\nListings available on Fermachi right now that you may link to by id (do not invent others):\n".$lines;
     }
 
     /**
