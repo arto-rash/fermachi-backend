@@ -15,6 +15,7 @@ class SupportMessageResource extends JsonResource
             'sender' => UserResource::make($this->whenLoaded('sender')),
             'sender_id' => $this->sender_id,
             'body' => $this->body,
+            'attachment_url' => $this->attachment_url,
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }

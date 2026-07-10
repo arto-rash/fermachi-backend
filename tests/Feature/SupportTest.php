@@ -148,9 +148,20 @@ class SupportTest extends TestCase
         $this->postJson("/api/admin/support/{$thread->id}/messages", ['body' => 'x'])->assertForbidden();
     }
 
-    public function test_message_body_is_required(): void
+    public function test_message_body_is_required_without_an_attachment(): void
     {
         Sanctum::actingAs($this->member);
         $this->postJson('/api/support/messages', ['body' => ''])->assertStatus(422);
+    }
+
+    public function test_member_can_send_an_image_only_support_message(): void
+    {
+        Notification::fake();
+        Sanctum::actingAs($this->member);
+
+        $this->postJson('/api/support/messages', ['attachment_url' => 'https://cdn.example.com/help.jpg'])
+            ->assertCreated()
+            ->assertJsonPath('data.attachment_url', 'https://cdn.example.com/help.jpg')
+            ->assertJsonPath('data.body', null);
     }
 }

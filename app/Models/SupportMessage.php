@@ -11,6 +11,7 @@ class SupportMessage extends Model
         'support_thread_id',
         'sender_id',
         'body',
+        'attachment_url',
     ];
 
     public function thread(): BelongsTo

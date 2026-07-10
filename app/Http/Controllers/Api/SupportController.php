@@ -34,12 +34,19 @@ class SupportController extends Controller
 
     public function sendMessage(Request $request): SupportMessageResource
     {
-        $data = $request->validate(['body' => ['required', 'string', 'max:4000']]);
+        $data = $request->validate([
+            'body' => ['nullable', 'required_without:attachment_url', 'string', 'max:4000'],
+            'attachment_url' => ['nullable', 'url', 'max:500'],
+        ]);
         $user = $request->user();
 
         $thread = SupportThread::firstOrCreate(['user_id' => $user->id]);
 
-        $message = $thread->messages()->create(['sender_id' => $user->id, 'body' => $data['body']]);
+        $message = $thread->messages()->create([
+            'sender_id' => $user->id,
+            'body' => $data['body'] ?? null,
+            'attachment_url' => $data['attachment_url'] ?? null,
+        ]);
         $thread->forceFill(['status' => 'open', 'last_message_at' => now(), 'user_read_at' => now()])->save();
 
         Notification::send(
@@ -83,9 +90,16 @@ class SupportController extends Controller
 
     public function adminReply(Request $request, SupportThread $thread): SupportMessageResource
     {
-        $data = $request->validate(['body' => ['required', 'string', 'max:4000']]);
+        $data = $request->validate([
+            'body' => ['nullable', 'required_without:attachment_url', 'string', 'max:4000'],
+            'attachment_url' => ['nullable', 'url', 'max:500'],
+        ]);
 
-        $message = $thread->messages()->create(['sender_id' => $request->user()->id, 'body' => $data['body']]);
+        $message = $thread->messages()->create([
+            'sender_id' => $request->user()->id,
+            'body' => $data['body'] ?? null,
+            'attachment_url' => $data['attachment_url'] ?? null,
+        ]);
         $thread->forceFill(['status' => 'open', 'last_message_at' => now(), 'admin_read_at' => now()])->save();
 
         $thread->user?->notify(new SupportReplyNotification($thread, $message));

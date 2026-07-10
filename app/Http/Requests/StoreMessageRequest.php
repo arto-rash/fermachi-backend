@@ -14,7 +14,8 @@ class StoreMessageRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'body' => ['required', 'string', 'max:5000'],
+            // Body is optional when an image is attached (image-only message).
+            'body' => ['nullable', 'required_without:attachment_url', 'string', 'max:5000'],
             'attachment_url' => ['nullable', 'url', 'max:500'],
         ];
     }
