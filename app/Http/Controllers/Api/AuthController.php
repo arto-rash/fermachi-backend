@@ -63,6 +63,24 @@ class AuthController extends Controller
     }
 
     /**
+     * Pre-check that an email + phone are free, so the multi-step register wizard
+     * can block on step 1 instead of only failing at the final submit. Uses the
+     * same uniqueness rules and localized messages as register (#4).
+     */
+    public function checkAvailability(Request $request): JsonResponse
+    {
+        \Illuminate\Support\Facades\Validator::make($request->only('email', 'phone'), [
+            'email' => ['required', 'email:rfc', 'max:160', 'unique:users,email'],
+            'phone' => ['nullable', 'string', 'max:32', 'unique:users,phone'],
+        ], [
+            'email.unique' => __('auth.email_taken'),
+            'phone.unique' => __('auth.phone_taken'),
+        ])->validate();
+
+        return response()->json(['available' => true]);
+    }
+
+    /**
      * Log a user in and issue a token.
      */
     public function login(LoginRequest $request): JsonResponse

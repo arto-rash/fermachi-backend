@@ -84,6 +84,24 @@ class RegistrationTest extends TestCase
         ]);
     }
 
+    public function test_check_flags_a_taken_email_and_phone(): void
+    {
+        User::factory()->create(['email' => 'taken@example.com', 'phone' => '+994501112233']);
+
+        $this->postJson('/api/auth/check', [
+            'email' => 'taken@example.com',
+            'phone' => '+994501112233',
+        ])->assertStatus(422)->assertJsonValidationErrors(['email', 'phone']);
+    }
+
+    public function test_check_passes_a_free_email_and_phone(): void
+    {
+        $this->postJson('/api/auth/check', [
+            'email' => 'free@example.com',
+            'phone' => '+994557778899',
+        ])->assertOk()->assertJsonPath('available', true);
+    }
+
     public function test_login_returns_a_token_for_valid_credentials(): void
     {
         $this->postJson('/api/auth/register', $this->payload([

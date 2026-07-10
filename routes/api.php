@@ -28,6 +28,7 @@ use Illuminate\Support\Facades\Route;
 // Public auth
 Route::prefix('auth')->group(function () {
     Route::post('register', [AuthController::class, 'register']);
+    Route::post('check', [AuthController::class, 'checkAvailability']);
     Route::post('login', [AuthController::class, 'login']);
 });
 
