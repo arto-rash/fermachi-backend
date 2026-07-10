@@ -29,4 +29,14 @@ class RegisterRequest extends FormRequest
             'accept_terms' => ['accepted'],
         ];
     }
+
+    /** @return array<string, string> */
+    public function messages(): array
+    {
+        // Localized via the X-Locale header (SetLocale middleware).
+        return [
+            'email.unique' => __('auth.email_taken'),
+            'phone.unique' => __('auth.phone_taken'),
+        ];
+    }
 }
