@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\ListingPremiumController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\ProviderListingController;
+use App\Http\Controllers\Api\SectorController;
 use App\Http\Controllers\Api\SupportController;
 use App\Http\Controllers\Api\UploadController;
 use App\Http\Controllers\Api\VerifyEmailController;
@@ -35,6 +36,9 @@ Route::get('email/verify/{id}/{hash}', [VerifyEmailController::class, 'verify'])
 // Public catalog + discovery
 Route::get('categories', [CategoryController::class, 'index']);
 Route::get('categories/{category}', [CategoryController::class, 'show']);
+
+// Public production sectors (registration wizard picker cards)
+Route::get('sectors', [SectorController::class, 'index']);
 Route::get('listings', [ListingDiscoveryController::class, 'index']);
 Route::get('listings/{listing}', [ListingDiscoveryController::class, 'show']);
 

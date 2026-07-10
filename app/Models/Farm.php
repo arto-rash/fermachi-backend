@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Farm extends Model
@@ -45,5 +46,11 @@ class Farm extends Model
     public function bookings(): HasMany
     {
         return $this->hasMany(Booking::class);
+    }
+
+    /** Production sectors this farm operates in (crops, livestock, dairy ...). */
+    public function sectors(): BelongsToMany
+    {
+        return $this->belongsToMany(Sector::class, 'farm_sector');
     }
 }

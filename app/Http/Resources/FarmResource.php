@@ -22,6 +22,7 @@ class FarmResource extends JsonResource
             'primary_crop' => $this->primary_crop,
             'soil_type' => $this->soil_type,
             'notes' => $this->notes,
+            'sectors' => SectorResource::collection($this->whenLoaded('sectors')),
             'owner' => UserResource::make($this->whenLoaded('owner')),
             'created_at' => $this->created_at?->toIso8601String(),
         ];

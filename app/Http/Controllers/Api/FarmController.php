@@ -23,30 +23,43 @@ class FarmController extends Controller
     public function index(Request $request): AnonymousResourceCollection
     {
         return FarmResource::collection(
-            $request->user()->farms()->latest()->paginate($this->perPage($request))
+            $request->user()->farms()->with('sectors')->latest()->paginate($this->perPage($request))
         );
     }
 
     public function store(StoreFarmRequest $request): JsonResponse
     {
-        $farm = $request->user()->farms()->create($request->validated());
+        $data = $request->validated();
+        $sectorIds = $data['sector_ids'] ?? [];
+        unset($data['sector_ids']);
 
-        return FarmResource::make($farm)->response()->setStatusCode(201);
+        $farm = $request->user()->farms()->create($data);
+        $farm->sectors()->sync($sectorIds);
+
+        return FarmResource::make($farm->load('sectors'))->response()->setStatusCode(201);
     }
 
     public function show(Request $request, Farm $farm): FarmResource
     {
         $this->authorize('view', $farm);
 
-        return FarmResource::make($farm->load('owner'));
+        return FarmResource::make($farm->load('owner', 'sectors'));
     }
 
     public function update(StoreFarmRequest $request, Farm $farm): FarmResource
     {
         $this->authorize('update', $farm);
-        $farm->update($request->validated());
+        $data = $request->validated();
 
-        return FarmResource::make($farm);
+        // Only touch sectors when the client actually sends them.
+        if (array_key_exists('sector_ids', $data)) {
+            $farm->sectors()->sync($data['sector_ids'] ?? []);
+        }
+        unset($data['sector_ids']);
+
+        $farm->update($data);
+
+        return FarmResource::make($farm->load('sectors'));
     }
 
     public function destroy(Request $request, Farm $farm): JsonResponse

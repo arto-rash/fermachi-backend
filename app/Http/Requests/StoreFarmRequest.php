@@ -25,6 +25,9 @@ class StoreFarmRequest extends FormRequest
             'primary_crop' => ['nullable', 'string', 'max:80'],
             'soil_type' => ['nullable', 'string', 'max:80'],
             'notes' => ['nullable', 'string'],
+            // Production sectors this farm operates in (registration wizard).
+            'sector_ids' => ['nullable', 'array'],
+            'sector_ids.*' => ['integer', 'exists:sectors,id'],
         ];
     }
 }
