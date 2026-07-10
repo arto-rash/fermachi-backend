@@ -21,7 +21,11 @@ class PaymentResource extends JsonResource
             'provider' => $this->provider,
             'provider_reference' => $this->provider_reference,
             'status' => $this->status?->value,
+            // What the charge was for (booking_payment | listing_premium |
+            // ai_subscription | cancellation_fee …), for the billing history.
+            'purpose' => is_array($this->metadata) ? ($this->metadata['purpose'] ?? null) : null,
             'processed_at' => $this->processed_at?->toIso8601String(),
+            'created_at' => $this->created_at?->toIso8601String(),
             'refunded_at' => $this->refunded_at?->toIso8601String(),
             'refunded_amount' => $this->refunded_amount !== null ? (float) $this->refunded_amount : null,
         ];

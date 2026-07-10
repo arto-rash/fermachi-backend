@@ -2,15 +2,20 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\BookingStatus;
+use App\Enums\PaymentStatus;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\LoginRequest;
 use App\Http\Requests\RegisterRequest;
 use App\Http\Resources\UserResource;
+use App\Models\Booking;
+use App\Models\Payment;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -124,5 +129,52 @@ class AuthController extends Controller
         $request->user()->currentAccessToken()->delete();
 
         return response()->json(['message' => __('auth.logged_out')]);
+    }
+
+    /**
+     * Delete (soft-close) the member's own account (#5). Blocked while there is
+     * unfinished business — an active booking or escrow still held. Otherwise we
+     * anonymize the personal data, deactivate the account and revoke every token,
+     * but keep the row so financial history (Payments) stays intact.
+     */
+    public function deleteAccount(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        $activeStatuses = [
+            BookingStatus::Pending->value,
+            BookingStatus::Accepted->value,
+            BookingStatus::Scheduled->value,
+            BookingStatus::InProgress->value,
+        ];
+        $hasActiveBooking = Booking::where(fn ($q) => $q->where('customer_id', $user->id)->orWhere('provider_id', $user->id))
+            ->whereIn('status', $activeStatuses)
+            ->exists();
+        $hasHeldEscrow = Payment::where('status', PaymentStatus::Held->value)
+            ->where(fn ($q) => $q->where('payer_id', $user->id)->orWhere('payee_id', $user->id))
+            ->exists();
+
+        if ($hasActiveBooking || $hasHeldEscrow) {
+            throw ValidationException::withMessages([
+                'account' => [__('auth.delete_blocked')],
+            ]);
+        }
+
+        $user->forceFill([
+            'name' => __('auth.deleted_name'),
+            'email' => 'deleted_'.$user->id.'@fermachi.deleted',
+            'phone' => null,
+            'avatar_url' => null,
+            'region' => null,
+            'home_lat' => null,
+            'home_lng' => null,
+            'is_active' => false,
+            'suspended_at' => now(),
+            'password' => Hash::make(Str::random(48)),
+        ])->save();
+
+        $user->tokens()->delete();
+
+        return response()->json(['message' => __('auth.account_deleted')]);
     }
 }

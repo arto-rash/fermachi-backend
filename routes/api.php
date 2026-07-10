@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\AdminController;
 use App\Http\Controllers\Api\AdminConversationController;
 use App\Http\Controllers\Api\AiConversationController;
 use App\Http\Controllers\Api\AiSubscriptionController;
+use App\Http\Controllers\Api\BillingController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BannerController;
 use App\Http\Controllers\Api\BookingController;
@@ -57,6 +58,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('me', [AuthController::class, 'me']);
         Route::patch('profile', [AuthController::class, 'updateProfile']);
         Route::post('logout', [AuthController::class, 'logout']);
+        Route::delete('account', [AuthController::class, 'deleteAccount']);
         // Re-send the confirmation email (throttled) for the soft-nudge banner.
         Route::post('email/resend', [VerifyEmailController::class, 'resend'])
             ->middleware('throttle:6,1');
@@ -116,6 +118,9 @@ Route::middleware('auth:sanctum')->group(function () {
     // FermachiAI — saved AI chats per user
     Route::get('ai/usage', [AiConversationController::class, 'usage']);
     Route::post('ai/subscribe', [AiSubscriptionController::class, 'subscribe']);
+
+    // Billing — read-only charge history (#6).
+    Route::get('billing', [BillingController::class, 'index']);
     Route::get('ai/conversations', [AiConversationController::class, 'index']);
     Route::post('ai/conversations', [AiConversationController::class, 'store']);
     Route::get('ai/conversations/{conversation}', [AiConversationController::class, 'show']);
