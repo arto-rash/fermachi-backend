@@ -29,9 +29,13 @@ class DemoDataSeeder extends Seeder
         $img = fn (string $file): string => rtrim((string) config('app.url'), '/').'/seed/'.$file;
 
         // --- Platform staff -------------------------------------------------
+        // Demo numbers are the sign-in identity now (password is still
+        // "password"), so they are fixed and memorable rather than faked. The
+        // quick-login chips in web + mobile use exactly these.
         $admin = User::factory()->create([
             'name' => 'Admin',
             'email' => 'admin@fermachi.test',
+            'phone' => '+994501000000',
             'password' => Hash::make('password'),
             'country' => 'AZ',
             'region' => 'Bakı',
@@ -42,6 +46,7 @@ class DemoDataSeeder extends Seeder
         $owner = User::factory()->create([
             'name' => 'Üzv 1',
             'email' => 'uzv1@fermachi.test',
+            'phone' => '+994501000001',
             'password' => Hash::make('password'),
             'country' => 'AZ',
             'region' => 'Gəncə',
@@ -92,6 +97,7 @@ class DemoDataSeeder extends Seeder
         $farmer = User::factory()->create([
             'name' => 'Üzv 2',
             'email' => 'uzv2@fermachi.test',
+            'phone' => '+994501000002',
             'password' => Hash::make('password'),
             'country' => 'AZ',
             'region' => 'Şəki',
@@ -117,6 +123,7 @@ class DemoDataSeeder extends Seeder
         $demo = User::factory()->create([
             'name' => 'Üzv 3',
             'email' => 'uzv3@fermachi.test',
+            'phone' => '+994501000003',
             'password' => Hash::make('password'),
             'country' => 'AZ',
             'region' => 'Şəki',

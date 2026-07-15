@@ -11,7 +11,9 @@ use App\Http\Requests\RegisterRequest;
 use App\Http\Resources\UserResource;
 use App\Models\Booking;
 use App\Models\Payment;
+use App\Models\PhoneVerification;
 use App\Models\User;
+use App\Services\Sms\OtpService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -23,8 +25,16 @@ use Illuminate\Validation\ValidationException;
  */
 class AuthController extends Controller
 {
+    public function __construct(private readonly OtpService $otp) {}
+
     /**
      * Register a new user.
+     *
+     * The phone is proven before the account exists: the wizard sends a code
+     * (OtpController@request), the member answers it (OtpController@verify), and
+     * the resulting `otp_token` is spent here. Verify-then-create, so an
+     * abandoned signup never squats a phone number and every account that
+     * exists has a confirmed number.
      *
      * Every user gets the base `member` capability – a single account can both
      * buy (place bookings/orders) and sell (publish listings). Returns a Sanctum
@@ -34,25 +44,30 @@ class AuthController extends Controller
     {
         $data = $request->validated();
 
+        if (! $this->otp->consumeToken($data['otp_token'], $data['phone'], PhoneVerification::PURPOSE_REGISTER)) {
+            throw ValidationException::withMessages([
+                'otp_token' => [__('auth.otp_token_invalid')],
+            ]);
+        }
+
         $user = User::create([
             'name' => $data['name'],
-            'email' => $data['email'],
-            'phone' => $data['phone'] ?? null,
+            // Optional now: an account is a phone and a password.
+            'email' => $data['email'] ?? null,
+            'phone' => $data['phone'],
+            'phone_verified_at' => now(),
             'password' => Hash::make($data['password']),
             'country' => $data['country'] ?? null,
             'region' => $data['region'] ?? null,
             'home_lat' => $data['home_lat'] ?? null,
             'home_lng' => $data['home_lng'] ?? null,
-            // Stored so the confirmation email + in-app copy match the language
-            // the member signed up in; Azerbaijani is the default.
+            // Stored so notifications + in-app copy match the language the
+            // member signed up in; Azerbaijani is the default.
             'locale' => $data['locale'] ?? 'az',
             'terms_accepted_at' => now(),
         ]);
 
         $user->assignRole(UserRole::Member->value);
-
-        // Fire off the "confirm your email" mail (queued, non-blocking).
-        $user->sendEmailVerificationNotification();
 
         $token = $user->createToken('api')->plainTextToken;
 
@@ -63,40 +78,22 @@ class AuthController extends Controller
     }
 
     /**
-     * Pre-check that an email + phone are free, so the multi-step register wizard
-     * can block on step 1 instead of only failing at the final submit. Uses the
-     * same uniqueness rules and localized messages as register (#4).
-     */
-    public function checkAvailability(Request $request): JsonResponse
-    {
-        \Illuminate\Support\Facades\Validator::make($request->only('email', 'phone'), [
-            'email' => ['required', 'email:rfc', 'max:160', 'unique:users,email'],
-            'phone' => ['nullable', 'string', 'max:32', 'unique:users,phone'],
-        ], [
-            'email.unique' => __('auth.email_taken'),
-            'phone.unique' => __('auth.phone_taken'),
-        ])->validate();
-
-        return response()->json(['available' => true]);
-    }
-
-    /**
      * Log a user in and issue a token.
      */
     public function login(LoginRequest $request): JsonResponse
     {
         $data = $request->validated();
-        $user = User::where('email', $data['email'])->first();
+        $user = User::where('phone', $data['phone'])->first();
 
         if (! $user || ! Hash::check($data['password'], $user->password)) {
             throw ValidationException::withMessages([
-                'email' => [__('auth.failed')],
+                'phone' => [__('auth.failed')],
             ]);
         }
 
         if (! $user->is_active) {
             throw ValidationException::withMessages([
-                'email' => [__('auth.suspended')],
+                'phone' => [__('auth.suspended')],
             ]);
         }
 
@@ -125,13 +122,19 @@ class AuthController extends Controller
 
         $data = $request->validate([
             'name' => ['sometimes', 'required', 'string', 'max:120'],
-            'phone' => ['nullable', 'string', 'max:32', 'unique:users,phone,'.$user->id],
+            // No `phone` here on purpose. It is the member's login and it is
+            // proven by SMS, so letting it be edited freely would make that
+            // proof meaningless. Changing it needs a fresh code, which is a
+            // flow of its own.
+            'email' => ['nullable', 'email:rfc', 'max:160', 'unique:users,email,'.$user->id],
             'avatar_url' => ['nullable', 'string', 'max:2048'],
             'region' => ['nullable', 'string', 'max:120'],
             'country' => ['nullable', 'string', 'size:2'],
             'locale' => ['nullable', 'string', 'max:8'],
             'home_lat' => ['nullable', 'numeric', 'between:-90,90'],
             'home_lng' => ['nullable', 'numeric', 'between:-180,180'],
+        ], [
+            'email.unique' => __('auth.email_taken'),
         ]);
 
         $user->update($data);
@@ -180,8 +183,12 @@ class AuthController extends Controller
 
         $user->forceFill([
             'name' => __('auth.deleted_name'),
-            'email' => 'deleted_'.$user->id.'@fermachi.deleted',
+            // Both are nullable and both are personal data, so they go rather
+            // than getting a placeholder. Clearing the phone also frees the
+            // number for a future signup.
+            'email' => null,
             'phone' => null,
+            'phone_verified_at' => null,
             'avatar_url' => null,
             'region' => null,
             'home_lat' => null,

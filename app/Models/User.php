@@ -4,8 +4,7 @@ namespace App\Models;
 
 use App\Enums\ListingType;
 use App\Enums\UserRole;
-use App\Notifications\VerifyEmailNotification;
-use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -13,15 +12,21 @@ use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
 
-class User extends Authenticatable implements MustVerifyEmail
+/**
+ * A member is a phone number and a password. The number is confirmed by SMS at
+ * registration; the email is an optional contact detail they may never fill in,
+ * which is why this no longer implements MustVerifyEmail.
+ */
+class User extends Authenticatable
 {
-    /** @use HasFactory<\Database\Factories\UserFactory> */
+    /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, HasRoles, Notifiable;
 
     protected $fillable = [
         'name',
         'email',
         'phone',
+        'phone_verified_at',
         'password',
         'avatar_url',
         'locale',
@@ -43,6 +48,7 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return [
             'email_verified_at' => 'datetime',
+            'phone_verified_at' => 'datetime',
             'terms_accepted_at' => 'datetime',
             'password' => 'hashed',
             'home_lat' => 'decimal:7',
@@ -166,12 +172,13 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
-     * Send the "confirm your email" mail. Overrides the framework default so we
-     * use our own queued, Azerbaijani-first notification (see
-     * VerifyEmailNotification) instead of the generic English one.
+     * Whether the member has proven their phone number by SMS. True for anyone
+     * who registered under the phone-first flow (the code is answered before the
+     * account is created) and for legacy accounts that already had a number on
+     * file. Gates the money actions – see EnsurePhoneIsVerified.
      */
-    public function sendEmailVerificationNotification(): void
+    public function hasVerifiedPhone(): bool
     {
-        $this->notify(new VerifyEmailNotification);
+        return $this->phone_verified_at !== null;
     }
 }

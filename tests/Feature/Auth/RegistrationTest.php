@@ -2,50 +2,162 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Models\PhoneVerification;
 use App\Models\User;
-use App\Notifications\VerifyEmailNotification;
+use App\Services\Sms\ArraySmsDriver;
+use App\Services\Sms\SmsDriver;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 class RegistrationTest extends TestCase
 {
     use RefreshDatabase;
 
+    private ArraySmsDriver $sms;
+
     protected function setUp(): void
     {
         parent::setUp();
         $this->seed(RoleSeeder::class);
-        Notification::fake();
+
+        $this->sms = new ArraySmsDriver;
+        $this->app->instance(SmsDriver::class, $this->sms);
+    }
+
+    /** Walk the real flow: ask for a code, read it out of the SMS, answer it. */
+    private function verifiedToken(string $phone = '+994501234567'): string
+    {
+        $this->postJson('/api/auth/otp/request', ['phone' => $phone, 'purpose' => 'register'])
+            ->assertOk();
+
+        return $this->postJson('/api/auth/otp/verify', [
+            'phone' => $phone,
+            'code' => $this->codeFromSms(),
+            'purpose' => 'register',
+        ])->assertOk()->json('token');
+    }
+
+    private function codeFromSms(): string
+    {
+        preg_match('/(\d{6})/', $this->sms->last()['text'], $m);
+
+        return $m[1];
     }
 
     /** @return array<string, mixed> */
     private function payload(array $overrides = []): array
     {
-        return array_merge([
+        $payload = array_merge([
             'name' => 'Test Member',
-            'email' => 'member.test@example.com',
+            'phone' => '+994501234567',
             'password' => 'password',
             'password_confirmation' => 'password',
             'accept_terms' => true,
         ], $overrides);
+
+        // Lazily: a test that brings its own token must not also burn a code,
+        // or the resend cooldown rejects the second request.
+        $payload['otp_token'] ??= $this->verifiedToken($payload['phone']);
+
+        return $payload;
     }
 
-    public function test_a_user_can_register_and_receive_a_token(): void
+    public function test_a_user_can_register_with_a_phone_and_password(): void
     {
         $response = $this->postJson('/api/auth/register', $this->payload());
 
         $response->assertCreated()
-            ->assertJsonStructure(['token', 'user' => ['id', 'name', 'email', 'roles', 'email_verified']])
+            ->assertJsonStructure(['token', 'user' => ['id', 'name', 'phone', 'roles', 'phone_verified']])
             ->assertJsonPath('user.roles', ['member'])
-            ->assertJsonPath('user.email_verified', false);
+            ->assertJsonPath('user.phone_verified', true);
 
-        $this->assertDatabaseHas('users', ['email' => 'member.test@example.com']);
+        $user = User::where('phone', '+994501234567')->first();
 
-        $user = User::where('email', 'member.test@example.com')->first();
+        $this->assertNotNull($user);
         $this->assertNotNull($user->terms_accepted_at);
-        $this->assertNull($user->email_verified_at);
+        $this->assertNotNull($user->phone_verified_at);
+    }
+
+    /** The whole point of the change: an account needs no email at all. */
+    public function test_email_is_optional(): void
+    {
+        $this->postJson('/api/auth/register', $this->payload())->assertCreated();
+
+        $this->assertNull(User::where('phone', '+994501234567')->first()->email);
+    }
+
+    public function test_an_email_can_still_be_given_at_registration(): void
+    {
+        $this->postJson('/api/auth/register', $this->payload(['email' => 'member@example.com']))
+            ->assertCreated();
+
+        $this->assertDatabaseHas('users', [
+            'phone' => '+994501234567',
+            'email' => 'member@example.com',
+        ]);
+    }
+
+    public function test_registration_requires_a_verified_phone(): void
+    {
+        $this->postJson('/api/auth/register', [
+            'name' => 'Test Member',
+            'phone' => '+994501234567',
+            'otp_token' => 'made-up-token',
+            'password' => 'password',
+            'password_confirmation' => 'password',
+            'accept_terms' => true,
+        ])->assertStatus(422)->assertJsonValidationErrors('otp_token');
+
+        $this->assertDatabaseMissing('users', ['phone' => '+994501234567']);
+    }
+
+    /** A token is proof for one number; it must not register a different one. */
+    public function test_a_token_cannot_be_used_for_another_number(): void
+    {
+        $token = $this->verifiedToken('+994501234567');
+
+        $this->postJson('/api/auth/register', [
+            'name' => 'Test Member',
+            'phone' => '+994557654321',
+            'otp_token' => $token,
+            'password' => 'password',
+            'password_confirmation' => 'password',
+            'accept_terms' => true,
+        ])->assertStatus(422)->assertJsonValidationErrors('otp_token');
+
+        $this->assertDatabaseMissing('users', ['phone' => '+994557654321']);
+    }
+
+    public function test_a_token_cannot_be_spent_twice(): void
+    {
+        $token = $this->verifiedToken();
+
+        $this->postJson('/api/auth/register', $this->payload(['otp_token' => $token]))->assertCreated();
+
+        // Same proof, second account.
+        $this->postJson('/api/auth/register', [
+            'name' => 'Impostor',
+            'phone' => '+994501234567',
+            'otp_token' => $token,
+            'password' => 'password',
+            'password_confirmation' => 'password',
+            'accept_terms' => true,
+        ])->assertStatus(422);
+
+        $this->assertSame(1, User::where('phone', '+994501234567')->count());
+    }
+
+    public function test_registration_rejects_a_non_azerbaijani_number(): void
+    {
+        $this->postJson('/api/auth/register', [
+            'name' => 'Test Member',
+            'phone' => '+905321234567',
+            'otp_token' => 'irrelevant',
+            'password' => 'password',
+            'password_confirmation' => 'password',
+            'accept_terms' => true,
+        ])->assertStatus(422)->assertJsonValidationErrors('phone');
     }
 
     public function test_registration_requires_accepting_the_terms(): void
@@ -53,76 +165,92 @@ class RegistrationTest extends TestCase
         $response = $this->postJson('/api/auth/register', $this->payload(['accept_terms' => false]));
 
         $response->assertStatus(422)->assertJsonValidationErrors('accept_terms');
-        $this->assertDatabaseMissing('users', ['email' => 'member.test@example.com']);
-    }
-
-    public function test_registration_sends_the_confirmation_email(): void
-    {
-        $this->postJson('/api/auth/register', $this->payload())->assertCreated();
-
-        $user = User::where('email', 'member.test@example.com')->first();
-        Notification::assertSentTo($user, VerifyEmailNotification::class);
+        $this->assertDatabaseMissing('users', ['phone' => '+994501234567']);
     }
 
     public function test_registration_stores_the_chosen_locale(): void
     {
         $this->postJson('/api/auth/register', $this->payload(['locale' => 'ru']))->assertCreated();
 
-        $this->assertDatabaseHas('users', [
-            'email' => 'member.test@example.com',
-            'locale' => 'ru',
-        ]);
+        $this->assertDatabaseHas('users', ['phone' => '+994501234567', 'locale' => 'ru']);
     }
 
     public function test_registration_defaults_locale_to_azerbaijani(): void
     {
         $this->postJson('/api/auth/register', $this->payload())->assertCreated();
 
-        $this->assertDatabaseHas('users', [
-            'email' => 'member.test@example.com',
-            'locale' => 'az',
-        ]);
+        $this->assertDatabaseHas('users', ['phone' => '+994501234567', 'locale' => 'az']);
     }
 
-    public function test_check_flags_a_taken_email_and_phone(): void
+    /** However it was typed, one member is one row. */
+    public function test_the_number_is_stored_canonically(): void
     {
-        User::factory()->create(['email' => 'taken@example.com', 'phone' => '+994501112233']);
+        $token = $this->verifiedToken('+994501234567');
 
-        $this->postJson('/api/auth/check', [
-            'email' => 'taken@example.com',
-            'phone' => '+994501112233',
-        ])->assertStatus(422)->assertJsonValidationErrors(['email', 'phone']);
-    }
+        $this->postJson('/api/auth/register', [
+            'name' => 'Test Member',
+            'phone' => '0501234567',
+            'otp_token' => $token,
+            'password' => 'password',
+            'password_confirmation' => 'password',
+            'accept_terms' => true,
+        ])->assertCreated();
 
-    public function test_check_passes_a_free_email_and_phone(): void
-    {
-        $this->postJson('/api/auth/check', [
-            'email' => 'free@example.com',
-            'phone' => '+994557778899',
-        ])->assertOk()->assertJsonPath('available', true);
+        $this->assertDatabaseHas('users', ['phone' => '+994501234567']);
     }
 
     public function test_login_returns_a_token_for_valid_credentials(): void
     {
-        $this->postJson('/api/auth/register', $this->payload([
-            'email' => 'member2.test@example.com',
-        ]))->assertCreated();
+        $this->postJson('/api/auth/register', $this->payload())->assertCreated();
 
-        $response = $this->postJson('/api/auth/login', [
-            'email' => 'member2.test@example.com',
+        $this->postJson('/api/auth/login', [
+            'phone' => '+994501234567',
             'password' => 'password',
-        ]);
+        ])->assertOk()->assertJsonStructure(['token', 'user']);
+    }
 
-        $response->assertOk()->assertJsonStructure(['token', 'user']);
+    public function test_login_accepts_the_number_in_any_local_shape(): void
+    {
+        $this->postJson('/api/auth/register', $this->payload())->assertCreated();
+
+        foreach (['+994501234567', '0501234567', '994501234567', '+994 50 123 45 67'] as $shape) {
+            $this->postJson('/api/auth/login', ['phone' => $shape, 'password' => 'password'])
+                ->assertOk();
+        }
     }
 
     public function test_login_rejects_bad_credentials(): void
     {
-        $response = $this->postJson('/api/auth/login', [
-            'email' => 'nobody@example.com',
+        $this->postJson('/api/auth/login', [
+            'phone' => '+994509999999',
             'password' => 'wrong',
-        ]);
+        ])->assertStatus(422)->assertJsonValidationErrors('phone');
+    }
 
-        $response->assertStatus(422);
+    public function test_email_login_is_gone(): void
+    {
+        $user = User::factory()->create(['email' => 'legacy@example.com']);
+
+        $this->postJson('/api/auth/login', [
+            'email' => 'legacy@example.com',
+            'password' => 'password',
+        ])->assertStatus(422)->assertJsonValidationErrors('phone');
+
+        $this->assertNotNull($user->email);
+    }
+
+    /** The pre-check endpoint folded into otp/request, which is the real gate. */
+    public function test_the_availability_endpoint_is_gone(): void
+    {
+        $this->postJson('/api/auth/check', ['email' => 'x@example.com'])->assertNotFound();
+    }
+
+    public function test_registering_consumes_the_verification_row(): void
+    {
+        $this->postJson('/api/auth/register', $this->payload())->assertCreated();
+
+        $this->assertNotNull(
+            PhoneVerification::where('phone', '+994501234567')->latest('id')->first()->consumed_at,
+        );
     }
 }

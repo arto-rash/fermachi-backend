@@ -2,12 +2,13 @@
 
 namespace Database\Factories;
 
+use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\User>
+ * @extends Factory<User>
  */
 class UserFactory extends Factory
 {
@@ -28,9 +29,14 @@ class UserFactory extends Factory
     {
         return [
             'name' => fake()->name(),
+            // Optional since the phone-first switch; kept on the default state
+            // because plenty of fixtures still assert against a member's email.
             'email' => fake()->unique()->safeEmail(),
+            // 50 is an Azercell prefix, so factory numbers are real AZ mobiles
+            // and pass AzerbaijaniMobile / SmsGateway unchanged.
             'phone' => '+99450'.fake()->unique()->numerify('#######'),
             'email_verified_at' => now(),
+            'phone_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
             'locale' => 'az',
@@ -45,5 +51,17 @@ class UserFactory extends Factory
     public function unverified(): static
     {
         return $this->state(fn () => ['email_verified_at' => null]);
+    }
+
+    /** A member who has not proven their phone – i.e. a pre-OTP legacy row. */
+    public function phoneUnverified(): static
+    {
+        return $this->state(fn () => ['phone_verified_at' => null]);
+    }
+
+    /** A legacy row from before phones were collected: email only, no number. */
+    public function withoutPhone(): static
+    {
+        return $this->state(fn () => ['phone' => null, 'phone_verified_at' => null]);
     }
 }

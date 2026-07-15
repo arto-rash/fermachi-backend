@@ -5,9 +5,9 @@ use App\Http\Controllers\Api\AdminController;
 use App\Http\Controllers\Api\AdminConversationController;
 use App\Http\Controllers\Api\AiConversationController;
 use App\Http\Controllers\Api\AiSubscriptionController;
-use App\Http\Controllers\Api\BillingController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BannerController;
+use App\Http\Controllers\Api\BillingController;
 use App\Http\Controllers\Api\BookingController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\ConversationController;
@@ -17,25 +17,28 @@ use App\Http\Controllers\Api\LegalController;
 use App\Http\Controllers\Api\ListingDiscoveryController;
 use App\Http\Controllers\Api\ListingPremiumController;
 use App\Http\Controllers\Api\NotificationController;
+use App\Http\Controllers\Api\OtpController;
+use App\Http\Controllers\Api\PasswordResetController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\ProviderListingController;
 use App\Http\Controllers\Api\SectorController;
 use App\Http\Controllers\Api\SupportController;
 use App\Http\Controllers\Api\UploadController;
-use App\Http\Controllers\Api\VerifyEmailController;
 use Illuminate\Support\Facades\Route;
 
-// Public auth
+// Public auth. Identity is a phone number: the register wizard sends a code to
+// it (otp/request), the member answers it (otp/verify), and the resulting token
+// is spent by register. The throttles are the outer guard on how much SMS a
+// caller can make the platform buy; OtpService enforces the per-number limits.
 Route::prefix('auth')->group(function () {
+    Route::post('otp/request', [OtpController::class, 'request'])->middleware('throttle:6,1');
+    Route::post('otp/verify', [OtpController::class, 'verify'])->middleware('throttle:12,1');
     Route::post('register', [AuthController::class, 'register']);
-    Route::post('check', [AuthController::class, 'checkAvailability']);
     Route::post('login', [AuthController::class, 'login']);
+    // Forgotten passwords go through the same code, with purpose=password_reset.
+    Route::post('password/reset', [PasswordResetController::class, 'reset'])
+        ->middleware('throttle:12,1');
 });
-
-// Email confirmation link (signed URL is validated inside the controller so it
-// can redirect to the web /verify-email page instead of returning a raw 403).
-Route::get('email/verify/{id}/{hash}', [VerifyEmailController::class, 'verify'])
-    ->name('verification.verify');
 
 // Public catalog + discovery
 Route::get('categories', [CategoryController::class, 'index']);
@@ -60,9 +63,6 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::patch('profile', [AuthController::class, 'updateProfile']);
         Route::post('logout', [AuthController::class, 'logout']);
         Route::delete('account', [AuthController::class, 'deleteAccount']);
-        // Re-send the confirmation email (throttled) for the soft-nudge banner.
-        Route::post('email/resend', [VerifyEmailController::class, 'resend'])
-            ->middleware('throttle:6,1');
     });
 
     // Farms (farmer-owned)
@@ -76,7 +76,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('requests/open', [BookingController::class, 'openRequests']);
 
     // Bookings (lifecycle endpoints scoped by policy). Placing an order and
-    // claiming an open request are transactions, so they need a verified email.
+    // claiming an open request are transactions, so they need a confirmed phone.
     Route::get('bookings', [BookingController::class, 'index']);
     Route::post('bookings', [BookingController::class, 'store'])->middleware('verified');
     Route::get('bookings/{booking}', [BookingController::class, 'show']);
@@ -98,8 +98,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('payments/{payment}/refund', [PaymentController::class, 'refund']);
 
     // Provider listings (any user can provide). Browsing your own listings is
-    // open; publishing/editing them and buying promotion are gated on a verified
-    // email (you can't sell until you've confirmed your address).
+    // open; publishing/editing them and buying promotion are gated on a
+    // confirmed phone (you can't sell until you've confirmed your number).
     Route::prefix('provider')->group(function () {
         Route::get('listings', [ProviderListingController::class, 'index']);
         Route::get('listings/{listing}', [ProviderListingController::class, 'show']);

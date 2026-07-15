@@ -1,5 +1,5 @@
 <?php
 
 return [
-    'email_unverified' => 'Confirm your email address before you can order or post a listing.',
+    'phone_unverified' => 'Confirm your phone number before you can order or post a listing.',
 ];

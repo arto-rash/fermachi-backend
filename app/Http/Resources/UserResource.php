@@ -21,7 +21,7 @@ class UserResource extends JsonResource
             'locale' => $this->locale,
             'home_lat' => $this->home_lat,
             'home_lng' => $this->home_lng,
-            'email_verified' => $this->hasVerifiedEmail(),
+            'phone_verified' => $this->hasVerifiedPhone(),
             'rating_avg' => (float) $this->rating_avg,
             'rating_count' => $this->rating_count,
             'is_active' => $this->is_active,
