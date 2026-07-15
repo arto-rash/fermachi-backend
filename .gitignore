@@ -10,6 +10,8 @@
 .env.backup
 .env.prod
 .env.production
+.env.server
+.env.*.local
 .phpactor.json
 .phpunit.result.cache
 Homestead.json
