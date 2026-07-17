@@ -35,6 +35,65 @@ class UploadTest extends TestCase
         Storage::disk('public')->assertExists($res->json('path'));
     }
 
+    /** The avatar flow: circular picker on the client, actual crop here. */
+    public function test_a_crop_rectangle_crops_the_stored_image(): void
+    {
+        Storage::fake('public');
+        $user = User::factory()->create();
+        $user->assignRole(UserRole::Member->value);
+        Sanctum::actingAs($user);
+
+        $res = $this->postJson('/api/uploads/image', [
+            'file' => UploadedFile::fake()->image('avatar.jpg', 1000, 800),
+            'crop_x' => 100,
+            'crop_y' => 50,
+            'crop_w' => 400,
+            'crop_h' => 400,
+        ])->assertCreated();
+
+        [$w, $h] = getimagesize(Storage::disk('public')->path($res->json('path')));
+        $this->assertSame([400, 400], [$w, $h]);
+    }
+
+    /** A rect that overhangs the bitmap clamps instead of erroring the upload. */
+    public function test_an_out_of_bounds_crop_clamps(): void
+    {
+        Storage::fake('public');
+        $user = User::factory()->create();
+        $user->assignRole(UserRole::Member->value);
+        Sanctum::actingAs($user);
+
+        $res = $this->postJson('/api/uploads/image', [
+            'file' => UploadedFile::fake()->image('avatar.jpg', 500, 500),
+            'crop_x' => 300,
+            'crop_y' => 300,
+            'crop_w' => 400,
+            'crop_h' => 400,
+        ])->assertCreated();
+
+        [$w, $h] = getimagesize(Storage::disk('public')->path($res->json('path')));
+        $this->assertSame([200, 200], [$w, $h]);
+    }
+
+    public function test_a_large_crop_is_downscaled_for_storage(): void
+    {
+        Storage::fake('public');
+        $user = User::factory()->create();
+        $user->assignRole(UserRole::Member->value);
+        Sanctum::actingAs($user);
+
+        $res = $this->postJson('/api/uploads/image', [
+            'file' => UploadedFile::fake()->image('avatar.jpg', 3000, 3000),
+            'crop_x' => 0,
+            'crop_y' => 0,
+            'crop_w' => 3000,
+            'crop_h' => 3000,
+        ])->assertCreated();
+
+        [$w, $h] = getimagesize(Storage::disk('public')->path($res->json('path')));
+        $this->assertSame([1024, 1024], [$w, $h]);
+    }
+
     public function test_non_image_uploads_are_rejected(): void
     {
         Storage::fake('public');

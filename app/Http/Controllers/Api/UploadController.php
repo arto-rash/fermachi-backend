@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Support\ImageCropper;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -19,10 +20,30 @@ class UploadController extends Controller
     {
         $request->validate([
             'file' => ['required', 'image', 'mimes:jpeg,jpg,png,webp', 'max:'.config('uploads.max_kb', 5120)],
+            // Optional crop rectangle in source-image pixels (the avatar flow:
+            // the apps show a circular picker but crop here, server-side).
+            // All four travel together.
+            'crop_x' => ['sometimes', 'required_with:crop_w', 'integer', 'min:0'],
+            'crop_y' => ['sometimes', 'required_with:crop_w', 'integer', 'min:0'],
+            'crop_w' => ['sometimes', 'required_with:crop_x', 'integer', 'min:1'],
+            'crop_h' => ['sometimes', 'required_with:crop_w', 'integer', 'min:1'],
         ]);
 
+        $file = $request->file('file');
+
+        if ($request->filled('crop_w')) {
+            // Best-effort: an unreadable image still stores uncropped rather
+            // than failing the upload the member is watching.
+            ImageCropper::crop($file, [
+                'x' => (int) $request->input('crop_x', 0),
+                'y' => (int) $request->input('crop_y', 0),
+                'w' => (int) $request->input('crop_w'),
+                'h' => (int) $request->input('crop_h'),
+            ]);
+        }
+
         $disk = config('uploads.disk', 'public');
-        $path = $request->file('file')->store('listings', $disk);
+        $path = $file->store('listings', $disk);
         $url = Storage::disk($disk)->url($path);
 
         // The local "public" disk returns a host-relative URL; make it absolute.
