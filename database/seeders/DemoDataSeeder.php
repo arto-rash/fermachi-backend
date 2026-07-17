@@ -21,8 +21,10 @@ class DemoDataSeeder extends Seeder
     {
         $categories = Category::all()->keyBy('slug');
         $tractorCat = $categories['tractor'];
-        $seedCat = $categories['seed'];
-        $fertilizerCat = $categories['fertilizer'];
+        // Leaf nodes when the taxonomy migration has run, roots otherwise, so
+        // the demo listings show a real "Toxum › Dənli › Buğda toxumu" path.
+        $seedCat = $categories['seed-wheat'] ?? $categories['seed'];
+        $fertilizerCat = $categories['fertilizer-urea'] ?? $categories['fertilizer'];
         $agronomyCat = $categories['agronomy'];
 
         // Self-hosted demo image URL (served from public/seed via APP_URL).

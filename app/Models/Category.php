@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\ListingType;
 use App\Enums\PriceUnit;
+use Database\Factories\CategoryFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -12,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Category extends Model
 {
-    /** @use HasFactory<\Database\Factories\CategoryFactory> */
+    /** @use HasFactory<CategoryFactory> */
     use HasFactory;
 
     protected $fillable = [
@@ -58,6 +59,65 @@ class Category extends Model
     public function scopeActive(Builder $q): Builder
     {
         return $q->where('is_active', true);
+    }
+
+    /**
+     * Names from root to this node, e.g. ["Gübrə", "Kaliumlu gübrələr",
+     * "Kalium sulfat"]. Walks loaded parents (eager-load `parent.parent` first;
+     * the tree is at most three levels).
+     *
+     * @return list<string>
+     */
+    public function pathNames(): array
+    {
+        return array_column($this->pathNodes(), 'name');
+    }
+
+    /**
+     * Root-to-leaf chain with ids and slugs, so clients can localize each
+     * segment (en/ru names map by slug) and link each level to a filtered
+     * marketplace view.
+     *
+     * @return list<array{id: int, name: string, slug: string}>
+     */
+    public function pathNodes(): array
+    {
+        $nodes = [['id' => $this->id, 'name' => $this->name, 'slug' => $this->slug]];
+        $node = $this->parent;
+        while ($node) {
+            array_unshift($nodes, ['id' => $node->id, 'name' => $node->name, 'slug' => $node->slug]);
+            $node = $node->parent;
+        }
+
+        return $nodes;
+    }
+
+    /**
+     * This category's id plus every descendant's. Filtering by "Gübrə" must
+     * match a listing filed under "Kalium sulfat" - a parent that excluded its
+     * children would read as an empty shelf. One small query over the whole
+     * table (~60 rows) beats a recursive CTE at this size.
+     *
+     * @return list<int>
+     */
+    public static function subtreeIds(int $categoryId): array
+    {
+        $byParent = self::query()->get(['id', 'parent_id'])->groupBy('parent_id');
+
+        $ids = [$categoryId];
+        $frontier = [$categoryId];
+        while ($frontier !== []) {
+            $next = [];
+            foreach ($frontier as $id) {
+                foreach ($byParent->get($id, collect()) as $child) {
+                    $ids[] = $child->id;
+                    $next[] = $child->id;
+                }
+            }
+            $frontier = $next;
+        }
+
+        return $ids;
     }
 
     public function scopeOfType(Builder $q, ListingType|string $type): Builder

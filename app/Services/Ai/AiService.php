@@ -3,6 +3,7 @@
 namespace App\Services\Ai;
 
 use App\Models\AiConversation;
+use App\Models\Category;
 use App\Models\Listing;
 use App\Models\User;
 use Illuminate\Http\Client\PendingRequest;
@@ -128,9 +129,11 @@ class AiService
             ."- fermachi:support : human support\n"
             .'Link only when it truly helps (do not append a link to every reply), and NEVER invent a listing id.';
 
+        $out .= $this->taxonomyContext();
+
         $nearby = Listing::query()->available()->approved()
             ->where('provider_id', '!=', $user->id)
-            ->with('provider:id,name');
+            ->with(['provider:id,name', 'category.parent.parent']);
 
         if ($user->home_lat !== null && $user->home_lng !== null) {
             $nearby->withinRadius((float) $user->home_lat, (float) $user->home_lng, 50)->orderBy('distance_km');
@@ -149,7 +152,7 @@ class AiService
                 ->where(fn ($q) => $q
                     ->where('title', 'ilike', "%{$term}%")
                     ->orWhere('description', 'ilike', "%{$term}%"))
-                ->with('provider:id,name')
+                ->with(['provider:id,name', 'category.parent.parent'])
                 ->latest()
                 ->take(4)
                 ->get();
@@ -172,12 +175,49 @@ class AiService
             $desc = $l->description
                 ? ' - '.Str::limit(preg_replace('/\s+/', ' ', $l->description), 90)
                 : '';
+            // The breadcrumb tells the model WHAT the product is even when the
+            // title doesn't ("Premium məhsul" under Gübrə > Kaliumlu).
+            $path = $l->category ? implode(' > ', $l->category->pathNames()) : $l->type->value;
 
-            return "- fermachi:listing/{$l->id} : {$l->title} ({$l->type->value}, {$price}) by "
+            return "- fermachi:listing/{$l->id} : {$l->title} ({$path}, {$price}) by "
                 .($l->provider?->name ?? 'a provider').$desc;
         })->implode("\n");
 
         return $out."\n\nCURRENT LISTINGS on Fermachi you may link to by id (do not invent others):\n".$lines;
+    }
+
+    /**
+     * The marketplace's category tree, compact ("Gübrə > Kaliumlu gübrələr:
+     * Kalium sulfat, ..."), so the assistant names the exact shelf a product
+     * lives on and its advice matches how the app is organised. Goods only:
+     * that is where the taxonomy is deep and where product advice lands.
+     */
+    protected function taxonomyContext(): string
+    {
+        $roots = Category::query()->active()->whereNull('parent_id')->ofType('goods')
+            ->with(['children' => fn ($q) => $q->where('is_active', true)->orderBy('sort_order'),
+                'children.children' => fn ($q) => $q->where('is_active', true)->orderBy('sort_order')])
+            ->orderBy('name')->get();
+
+        if ($roots->isEmpty()) {
+            return '';
+        }
+
+        $lines = $roots->flatMap(function (Category $root) {
+            if ($root->children->isEmpty()) {
+                return ["- {$root->name}"];
+            }
+
+            return $root->children->map(function (Category $mid) use ($root) {
+                $leaves = $mid->children->pluck('name')->implode(', ');
+
+                return "- {$root->name} > {$mid->name}".($leaves !== '' ? ": {$leaves}" : '');
+            });
+        })->implode("\n");
+
+        return "\n\nPRODUCT CATEGORIES on Fermachi (category > subcategory: products). Use these exact names "
+            ."when telling the user where to look or sell, and mention the product's category path when "
+            ."recommending one:\n".$lines;
     }
 
     /**

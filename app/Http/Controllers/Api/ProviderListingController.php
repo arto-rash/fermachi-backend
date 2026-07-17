@@ -38,7 +38,7 @@ class ProviderListingController extends Controller
     {
         return ListingResource::collection(
             $request->user()->listings()
-                ->with(['category'])
+                ->with(['category.parent.parent'])
                 ->latest()
                 ->paginate($this->perPage($request))
         );
@@ -52,7 +52,7 @@ class ProviderListingController extends Controller
         $listing = $request->user()->listings()->create($data);
         $this->notifyAdmins($listing);
 
-        return ListingResource::make($listing->load(['category']))
+        return ListingResource::make($listing->load(['category.parent.parent']))
             ->response()
             ->setStatusCode(201);
     }
@@ -62,7 +62,7 @@ class ProviderListingController extends Controller
         $this->authorize('view', $listing);
 
         return ListingResource::make(
-            $listing->load(['provider', 'category'])
+            $listing->load(['provider', 'category.parent.parent'])
         );
     }
 
@@ -88,7 +88,7 @@ class ProviderListingController extends Controller
             $this->notifyAdmins($listing);
         }
 
-        return ListingResource::make($listing->load(['category']));
+        return ListingResource::make($listing->load(['category.parent.parent']));
     }
 
     public function destroy(Request $request, Listing $listing): JsonResponse

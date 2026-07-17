@@ -19,6 +19,8 @@ class CategoryResource extends JsonResource
             'icon' => $this->icon,
             'description' => $this->description,
             'is_active' => $this->is_active,
+            // Nested subtree, present when the index eager-loads it.
+            'children' => CategoryResource::collection($this->whenLoaded('children')),
         ];
     }
 }

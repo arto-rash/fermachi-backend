@@ -6,6 +6,7 @@ use App\Enums\ApprovalStatus;
 use App\Enums\ListingStatus;
 use App\Enums\ListingType;
 use App\Enums\PriceUnit;
+use Database\Factories\ListingFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -15,7 +16,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Listing extends Model
 {
-    /** @use HasFactory<\Database\Factories\ListingFactory> */
+    /** @use HasFactory<ListingFactory> */
     use HasFactory, SoftDeletes;
 
     protected $fillable = [
@@ -112,7 +113,10 @@ class Listing extends Model
 
     public function scopeOfCategory(Builder $q, int $categoryId): Builder
     {
-        return $q->where('category_id', $categoryId);
+        // Subtree-aware: filtering by "Gübrə" includes listings filed under
+        // "Kaliumlu gübrələr › Kalium sulfat", or a parent category would read
+        // as an empty shelf the moment sellers use the finer nodes.
+        return $q->whereIn('category_id', Category::subtreeIds($categoryId));
     }
 
     /**

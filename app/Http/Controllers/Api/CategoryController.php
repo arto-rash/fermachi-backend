@@ -24,7 +24,15 @@ class CategoryController extends Controller
             'type' => ['nullable', Rule::in(ListingType::values())],
         ]);
 
-        $query = Category::query()->where('is_active', true);
+        // Roots with their subtree nested (three levels max). Clients that
+        // predate the taxonomy read this exactly as the flat root list they
+        // always got; newer ones drill into `children`.
+        $order = fn ($q) => $q->where('is_active', true)->orderBy('sort_order')->orderBy('name');
+
+        $query = Category::query()
+            ->where('is_active', true)
+            ->whereNull('parent_id')
+            ->with(['children' => $order, 'children.children' => $order]);
 
         if ($request->filled('type')) {
             $query->ofType($request->string('type')->toString());

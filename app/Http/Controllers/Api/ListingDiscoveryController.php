@@ -34,7 +34,7 @@ class ListingDiscoveryController extends Controller
         ]);
 
         $query = Listing::query()
-            ->with(['provider', 'category'])
+            ->with(['provider', 'category.parent.parent'])
             ->where('status', ListingStatus::Available->value)
             // Only admin-approved listings are publicly discoverable.
             ->where('approval_status', ApprovalStatus::Approved->value);
@@ -94,7 +94,7 @@ class ListingDiscoveryController extends Controller
         }
 
         return ListingResource::make(
-            $listing->load(['provider', 'category'])
+            $listing->load(['provider', 'category.parent.parent'])
         );
     }
 }

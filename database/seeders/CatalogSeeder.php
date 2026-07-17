@@ -46,5 +46,9 @@ class CatalogSeeder extends Seeder
                 $cat + ['is_active' => true],
             );
         }
+
+        // Sub/sub-sub categories. On a fresh DB the taxonomy migration ran
+        // before these roots existed and skipped; this pass fills the tree in.
+        $this->call(TaxonomySeeder::class);
     }
 }

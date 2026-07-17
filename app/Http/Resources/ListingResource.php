@@ -14,6 +14,11 @@ class ListingResource extends JsonResource
             'type' => $this->type?->value,
             'category_id' => $this->category_id,
             'category' => CategoryResource::make($this->whenLoaded('category')),
+            // Root-to-leaf chain ("Gübrə › Kaliumlu gübrələr › Kalium sulfat")
+            // with ids + slugs, so clients render the breadcrumb, localize each
+            // segment by slug and link each level to a filtered marketplace.
+            // Eager-load category.parent.parent or this costs queries.
+            'category_path' => $this->whenLoaded('category', fn () => $this->category->pathNodes()),
             'title' => $this->title,
             'description' => $this->description,
             'status' => $this->status?->value,
