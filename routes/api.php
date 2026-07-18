@@ -154,6 +154,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // Admin
     Route::middleware('role:admin')->prefix('admin')->group(function () {
         Route::get('users', [AdminController::class, 'users']);
+        Route::get('users/{user}', [AdminController::class, 'showUser']);
         Route::patch('users/{user}/suspend', [AdminController::class, 'suspendUser']);
         Route::patch('users/{user}/reactivate', [AdminController::class, 'reactivateUser']);
         Route::get('bookings', [AdminController::class, 'bookings']);

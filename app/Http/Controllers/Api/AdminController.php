@@ -60,6 +60,44 @@ class AdminController extends Controller
         return UserResource::collection($query->latest()->paginate($this->perPage($request)));
     }
 
+    /**
+     * Full detail for one member: profile + activity aggregates + a few recent
+     * bookings, for the admin user-detail page. UserResource carries the
+     * profile fields (incl. sectors); this adds the counts an admin wants at a
+     * glance without loading every related row.
+     */
+    public function showUser(User $user): JsonResponse
+    {
+        $user->load('roles', 'farms.sectors');
+
+        $customerStatuses = Booking::where('customer_id', $user->id);
+        $providerStatuses = Booking::where('provider_id', $user->id);
+
+        $recent = Booking::query()
+            ->where(fn ($q) => $q->where('customer_id', $user->id)->orWhere('provider_id', $user->id))
+            ->with(['customer.roles', 'provider.roles', 'category'])
+            ->latest('requested_at')
+            ->take(8)
+            ->get();
+
+        return response()->json([
+            'data' => UserResource::make($user),
+            'stats' => [
+                'farms' => $user->farms()->count(),
+                'listings' => Listing::where('provider_id', $user->id)->count(),
+                'orders_placed' => (clone $customerStatuses)->count(),
+                'jobs_taken' => (clone $providerStatuses)->count(),
+                'completed' => Booking::where(fn ($q) => $q->where('customer_id', $user->id)->orWhere('provider_id', $user->id))
+                    ->where('status', BookingStatus::Completed->value)->count(),
+                'spent' => (float) Payment::where('payer_id', $user->id)
+                    ->where('status', PaymentStatus::Completed->value)->sum('amount'),
+                'earned' => (float) Payment::where('payee_id', $user->id)
+                    ->where('status', PaymentStatus::Completed->value)->sum('amount'),
+            ],
+            'recent_bookings' => BookingResource::collection($recent),
+        ]);
+    }
+
     public function suspendUser(Request $request, User $user): UserResource
     {
         $user->update([

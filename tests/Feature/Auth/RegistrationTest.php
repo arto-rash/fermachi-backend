@@ -227,6 +227,21 @@ class RegistrationTest extends TestCase
         ])->assertStatus(422)->assertJsonValidationErrors('phone');
     }
 
+    /**
+     * A legacy row whose phone was stored non-canonically (a space in it) must
+     * still log in: the lookup compares digit-only forms. This is the exact bug
+     * that locked out a real account.
+     */
+    public function test_login_finds_a_legacy_non_normalized_phone(): void
+    {
+        $user = User::factory()->create(['phone' => '+994 103120665']);
+
+        $this->postJson('/api/auth/login', [
+            'phone' => '+994103120665',
+            'password' => 'password',
+        ])->assertOk()->assertJsonPath('user.id', $user->id);
+    }
+
     public function test_email_login_is_gone(): void
     {
         $user = User::factory()->create(['email' => 'legacy@example.com']);

@@ -83,7 +83,13 @@ class AuthController extends Controller
     public function login(LoginRequest $request): JsonResponse
     {
         $data = $request->validated();
-        $user = User::where('phone', $data['phone'])->first();
+
+        // Match on digits, not the exact string: a legacy row may hold the
+        // number in a non-canonical shape ("+994 103120665" with a space) that
+        // the normalized input never equals. Comparing digit-only forms makes
+        // login resilient to however the phone was stored or typed.
+        $digits = preg_replace('/\D/', '', $data['phone']);
+        $user = User::whereRaw("regexp_replace(phone, '[^0-9]', '', 'g') = ?", [$digits])->first();
 
         if (! $user || ! Hash::check($data['password'], $user->password)) {
             throw ValidationException::withMessages([
