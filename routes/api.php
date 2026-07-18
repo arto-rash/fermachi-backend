@@ -22,6 +22,7 @@ use App\Http\Controllers\Api\PasswordResetController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\ProviderListingController;
 use App\Http\Controllers\Api\SectorController;
+use App\Http\Controllers\Api\SiteSettingsController;
 use App\Http\Controllers\Api\SupportController;
 use App\Http\Controllers\Api\UploadController;
 use Illuminate\Support\Facades\Route;
@@ -54,6 +55,9 @@ Route::get('banners', [BannerController::class, 'index']);
 
 // Public legal documents (Privacy Policy + Terms of Service), edited by admins
 Route::get('legal/{slug}', [LegalController::class, 'show']);
+
+// Public contact block (phone, email, socials), edited by admins at /admin/settings.
+Route::get('settings/contact', [SiteSettingsController::class, 'contact']);
 
 // Authenticated routes
 Route::middleware('auth:sanctum')->group(function () {
@@ -172,6 +176,10 @@ Route::middleware('auth:sanctum')->group(function () {
         // Legal documents (Privacy Policy + Terms of Service)
         Route::get('legal', [LegalController::class, 'adminIndex']);
         Route::put('legal/{slug}', [LegalController::class, 'adminUpdate']);
+
+        // Site contact block (phone, email, social links)
+        Route::get('settings/contact', [SiteSettingsController::class, 'adminContact']);
+        Route::put('settings/contact', [SiteSettingsController::class, 'updateContact']);
 
         // Promo banners (dashboard carousel)
         Route::get('banners', [AdminBannerController::class, 'index']);
