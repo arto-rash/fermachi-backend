@@ -22,6 +22,7 @@ use App\Http\Controllers\Api\PasswordResetController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\ProviderListingController;
 use App\Http\Controllers\Api\SectorController;
+use App\Http\Controllers\Api\SellerProfileController;
 use App\Http\Controllers\Api\SiteSettingsController;
 use App\Http\Controllers\Api\SupportController;
 use App\Http\Controllers\Api\UploadController;
@@ -71,6 +72,10 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Farms (farmer-owned)
     Route::apiResource('farms', FarmController::class);
+
+    // Seller (təchizatçı) business identity — one per member, upserted.
+    Route::get('seller-profile', [SellerProfileController::class, 'show']);
+    Route::put('seller-profile', [SellerProfileController::class, 'store']);
 
     // Equipment / machinery (user-owned). Owning matching equipment gates
     // claiming a category's job and targets nearby open-request notifications.

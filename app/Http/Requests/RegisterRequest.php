@@ -46,6 +46,11 @@ class RegisterRequest extends FormRequest
             'home_lat' => ['nullable', 'numeric', 'between:-90,90'],
             'home_lng' => ['nullable', 'numeric', 'between:-180,180'],
             'locale' => ['nullable', 'in:az,en,ru'],
+            // How the member self-identifies (fermer / təchizatçı). Both optional
+            // here; the wizard requires at least one but the account is valid
+            // with neither. The seller profile itself is created separately.
+            'is_farmer' => ['sometimes', 'boolean'],
+            'is_seller' => ['sometimes', 'boolean'],
             // The member must actively accept the Terms of Service + Privacy
             // Policy; the clients gate the submit and send this true.
             'accept_terms' => ['accepted'],

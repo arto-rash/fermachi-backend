@@ -25,6 +25,25 @@ class UserResource extends JsonResource
             'rating_avg' => (float) $this->rating_avg,
             'rating_count' => $this->rating_count,
             'is_active' => $this->is_active,
+            // How the member self-identifies + whether they may sell goods yet
+            // (a VÖEN on the seller profile is the gate).
+            'is_farmer' => (bool) $this->is_farmer,
+            'is_seller' => (bool) $this->is_seller,
+            'can_sell_goods' => $this->canSellGoods(),
+            // The supplier's business identity, only where eager-loaded.
+            'seller_profile' => $this->whenLoaded('sellerProfile', fn () => $this->sellerProfile ? [
+                'business_name' => $this->sellerProfile->business_name,
+                'voen' => $this->sellerProfile->voen,
+                'has_voen' => filled($this->sellerProfile->voen),
+                'categories' => $this->sellerProfile->relationLoaded('categories')
+                    ? $this->sellerProfile->categories->map(fn ($c) => [
+                        'id' => $c->id,
+                        'slug' => $c->slug,
+                        'name' => $c->name,
+                        'icon' => $c->icon,
+                    ])->values()
+                    : [],
+            ] : null),
             // Distinct farming sectors across the user's farms (admin views eager
             // -load `farms.sectors`; absent everywhere else so it stays cheap).
             'sectors' => $this->whenLoaded('farms', fn () => $this->farms

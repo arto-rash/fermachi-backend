@@ -64,6 +64,8 @@ class AuthController extends Controller
             // Stored so notifications + in-app copy match the language the
             // member signed up in; Azerbaijani is the default.
             'locale' => $data['locale'] ?? 'az',
+            'is_farmer' => $data['is_farmer'] ?? false,
+            'is_seller' => $data['is_seller'] ?? false,
             'terms_accepted_at' => now(),
         ]);
 
@@ -116,7 +118,7 @@ class AuthController extends Controller
      */
     public function me(Request $request): UserResource
     {
-        return UserResource::make($request->user());
+        return UserResource::make($request->user()->load('sellerProfile.categories'));
     }
 
     /**

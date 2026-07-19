@@ -98,6 +98,31 @@ class RegistrationTest extends TestCase
         ]);
     }
 
+    /** The wizard asks who the member is; the flags ride along on register. */
+    public function test_registration_stores_the_role_flags(): void
+    {
+        $this->postJson('/api/auth/register', $this->payload(['is_farmer' => true, 'is_seller' => true]))
+            ->assertCreated()
+            ->assertJsonPath('user.is_farmer', true)
+            ->assertJsonPath('user.is_seller', true);
+
+        $this->assertDatabaseHas('users', [
+            'phone' => '+994501234567',
+            'is_farmer' => true,
+            'is_seller' => true,
+        ]);
+    }
+
+    /** A member who picks neither role still gets a valid (both-false) account. */
+    public function test_role_flags_default_to_false(): void
+    {
+        $this->postJson('/api/auth/register', $this->payload())
+            ->assertCreated()
+            ->assertJsonPath('user.is_farmer', false)
+            ->assertJsonPath('user.is_seller', false)
+            ->assertJsonPath('user.can_sell_goods', false);
+    }
+
     public function test_registration_requires_a_verified_phone(): void
     {
         $this->postJson('/api/auth/register', [

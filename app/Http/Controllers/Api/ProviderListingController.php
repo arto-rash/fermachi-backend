@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Enums\ApprovalStatus;
+use App\Enums\ListingType;
 use App\Enums\UserRole;
 use App\Http\Controllers\Concerns\Paginates;
 use App\Http\Controllers\Controller;
@@ -15,6 +16,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Validation\ValidationException;
 
 /**
  * @group Provider: Listings
@@ -47,6 +49,16 @@ class ProviderListingController extends Controller
     public function store(StoreListingRequest $request): JsonResponse
     {
         $data = $this->withPhotos($request->validated());
+
+        // Selling goods pays a real, taxable business through escrow, so the
+        // first Goods listing needs a VÖEN on the member's seller profile.
+        // Rentals and services (the farmer-provider path) are unaffected.
+        if (($data['type'] ?? null) === ListingType::Goods->value && ! $request->user()->canSellGoods()) {
+            throw ValidationException::withMessages([
+                'voen' => [__('messages.voen_required')],
+            ]);
+        }
+
         $data['approval_status'] = ApprovalStatus::Pending->value;
 
         $listing = $request->user()->listings()->create($data);

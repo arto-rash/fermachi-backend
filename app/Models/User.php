@@ -7,6 +7,7 @@ use App\Enums\UserRole;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
@@ -35,6 +36,8 @@ class User extends Authenticatable
         'home_lat',
         'home_lng',
         'is_active',
+        'is_farmer',
+        'is_seller',
         'terms_accepted_at',
         'ai_premium_until',
     ];
@@ -54,6 +57,8 @@ class User extends Authenticatable
             'home_lat' => 'decimal:7',
             'home_lng' => 'decimal:7',
             'is_active' => 'boolean',
+            'is_farmer' => 'boolean',
+            'is_seller' => 'boolean',
             'suspended_at' => 'datetime',
             'rating_avg' => 'decimal:2',
             'ai_premium_until' => 'datetime',
@@ -89,6 +94,22 @@ class User extends Authenticatable
     public function listings(): HasMany
     {
         return $this->hasMany(Listing::class, 'provider_id');
+    }
+
+    /** The supplier (təchizatçı) business identity, if the member is a seller. */
+    public function sellerProfile(): HasOne
+    {
+        return $this->hasOne(SellerProfile::class);
+    }
+
+    /**
+     * Whether the member may publish a Goods listing. A VÖEN is the minimum
+     * business identity a sale needs (escrow pays a real, taxable entity), so it
+     * gates the first sale even though it is optional at signup.
+     */
+    public function canSellGoods(): bool
+    {
+        return filled($this->sellerProfile?->voen);
     }
 
     public function ordersAsCustomer(): HasMany
