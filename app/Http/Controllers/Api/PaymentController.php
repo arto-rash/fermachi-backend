@@ -3,12 +3,15 @@
 namespace App\Http\Controllers\Api;
 
 use App\Enums\BookingStatus;
+use App\Enums\PaymentStatus;
+use App\Exceptions\PaymentGatewayException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StorePaymentRequest;
 use App\Http\Resources\PaymentResource;
 use App\Models\Booking;
 use App\Models\Payment;
 use App\Services\Payment\PaymentGateway;
+use App\Services\Payment\PaymentSettler;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -42,15 +45,40 @@ class PaymentController extends Controller
             'provider_reference' => $request->input('provider_reference'),
         ]);
 
-        $payment = $this->gateway->charge($payment);
+        try {
+            $payment = $this->gateway->charge($payment);
+        } catch (PaymentGatewayException $e) {
+            report($e);
+            // Don't leave an orphaned pending row when the provider never took it.
+            $payment->delete();
+            abort(503, __('messages.payment_unavailable'));
+        }
 
         // A normal booking payment is HELD in escrow until both sides confirm the
-        // job is done. A late-cancellation fee, by contrast, settles immediately.
-        if ($booking->status === BookingStatus::Cancelled) {
+        // job is done. A late-cancellation fee, by contrast, settles immediately —
+        // but only once actually funded: redirect rails (United Payment) are still
+        // `processing` here and settle on confirm() instead.
+        if ($booking->status === BookingStatus::Cancelled && $payment->status === PaymentStatus::Held) {
             $payment = $this->gateway->release($payment);
         }
 
         return PaymentResource::make($payment)->response()->setStatusCode(201);
+    }
+
+    /**
+     * Settle a redirect payment after the buyer returns from the hosted page.
+     * The client polls this; the provider webhook calls the same path. Safe to
+     * call repeatedly — the gateway re-checks the provider and only an open
+     * payment can move.
+     */
+    public function confirm(Request $request, Payment $payment, PaymentSettler $settle): PaymentResource
+    {
+        abort_unless(
+            $request->user()->id === $payment->payer_id || $request->user()->isAdmin(),
+            403,
+        );
+
+        return PaymentResource::make($settle($payment->loadMissing('booking')));
     }
 
     public function show(Request $request, Payment $payment): PaymentResource

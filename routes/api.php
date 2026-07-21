@@ -23,6 +23,8 @@ use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\ProviderListingController;
 use App\Http\Controllers\Api\SectorController;
 use App\Http\Controllers\Api\SellerProfileController;
+use App\Http\Controllers\Api\UnitedPaymentWebhookController;
+use App\Http\Controllers\Api\UnitedTokenPaymentController;
 use App\Http\Controllers\Api\SiteSettingsController;
 use App\Http\Controllers\Api\SupportController;
 use App\Http\Controllers\Api\UploadController;
@@ -56,6 +58,10 @@ Route::get('banners', [BannerController::class, 'index']);
 
 // Public legal documents (Privacy Policy + Terms of Service), edited by admins
 Route::get('legal/{slug}', [LegalController::class, 'show']);
+
+// United Payment server-to-server webhook (unauthenticated by nature; the handler
+// re-queries the provider, so the payload is never trusted).
+Route::post('payments/united/webhook', UnitedPaymentWebhookController::class);
 
 // Public contact block (phone, email, socials), edited by admins at /admin/settings.
 Route::get('settings/contact', [SiteSettingsController::class, 'contact']);
@@ -104,7 +110,18 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Payments
     Route::get('payments/{payment}', [PaymentController::class, 'show']);
+    // Settle a redirect payment after the buyer returns from the hosted page
+    // (the client polls this; the webhook above hits the same settle path).
+    Route::post('payments/{payment}/confirm', [PaymentController::class, 'confirm']);
     Route::post('payments/{payment}/refund', [PaymentController::class, 'refund']);
+
+    // Apple Pay / Google Pay (token payments, non-decrypted) — backend only.
+    Route::prefix('payments/united')->group(function () {
+        Route::post('token-order', [UnitedTokenPaymentController::class, 'createOrder']);
+        Route::get('apple-pay/validation/{orderId}', [UnitedTokenPaymentController::class, 'applePayValidation']);
+        Route::post('orders/{orderId}/apple-pay/complete', [UnitedTokenPaymentController::class, 'applePayComplete']);
+        Route::post('orders/{orderId}/google-pay/complete', [UnitedTokenPaymentController::class, 'googlePayComplete']);
+    });
 
     // Provider listings (any user can provide). Browsing your own listings is
     // open; publishing/editing them and buying promotion are gated on a

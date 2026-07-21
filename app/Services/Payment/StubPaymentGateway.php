@@ -35,6 +35,12 @@ class StubPaymentGateway implements PaymentGateway
         return $payment;
     }
 
+    public function confirm(Payment $payment): Payment
+    {
+        // Instant rail: charge() already captured into escrow, nothing to settle.
+        return $payment;
+    }
+
     public function release(Payment $payment): Payment
     {
         $payment->forceFill([

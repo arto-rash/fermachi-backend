@@ -1,0 +1,163 @@
+<?php
+
+namespace App\Services\Payment;
+
+use App\Enums\PaymentStatus;
+use App\Exceptions\PaymentGatewayException;
+use App\Models\Payment;
+use App\Services\Payment\United\UnitedPaymentClient;
+use Illuminate\Support\Facades\Log;
+
+/**
+ * Real card escrow via United Payment (Azerbaijan). Unlike the stub, funding is
+ * two-phase and redirect-based: `charge()` opens a hosted checkout and returns a
+ * URL the buyer is sent to (status `processing`); the money is only `held` once
+ * `confirm()` re-queries United Payment and sees it approved. `confirm()` is
+ * driven by the provider webhook and a client status-poll, and always re-checks
+ * with United Payment rather than trusting the caller — so a forged webhook can
+ * never mark a payment funded.
+ */
+class UnitedPaymentGateway implements PaymentGateway
+{
+    public function __construct(private readonly UnitedPaymentClient $client) {}
+
+    public function charge(Payment $payment): Payment
+    {
+        $booking = $payment->booking;
+        $payer = $payment->payer;
+
+        $amount = (float) $payment->amount;
+        // Same split as the stub: the seller's net is authoritative from the
+        // booking; the platform's cut is whatever the buyer paid above it.
+        $payout = $booking?->providerNet()
+            ?? round($amount * (1 - (float) config('marketplace.commission_rate', 0.20)), 2);
+        $commission = round($amount - $payout, 2);
+
+        $ref = $payment->reference;
+        $frontend = rtrim((string) config('app.frontend_url'), '/');
+        $api = rtrim((string) config('app.url'), '/');
+        // Where United Payment sends the buyer's browser back. Carries the payment
+        // id so the return page can confirm it directly (webhook matches by ref).
+        $ret = fn (string $outcome) => $frontend.'/pay/return?payment='.$payment->id.'&outcome='.$outcome;
+
+        $res = $this->client->checkout([
+            'amount' => $amount,
+            'currency' => $payment->currency ?: 'AZN',
+            'clientOrderId' => $ref,
+            'language' => strtoupper((string) config('united_payment.language', 'AZ')),
+            'description' => 'Fermachi booking #'.($payment->booking_id ?? '-'),
+            'partnerId' => (string) $this->client->partnerId(),
+            'memberId' => (string) $payment->payer_id,
+            'clientName' => $payer?->name,
+            'phoneNumber' => $payer?->phone,
+            'email' => $payer?->email,
+            'successUrl' => $ret('paid'),
+            'cancelUrl' => $ret('cancelled'),
+            'declineUrl' => $ret('declined'),
+            'webhookUrl' => $api.'/api/payments/united/webhook',
+            'addCard' => false,
+            'applePay' => false,
+        ]);
+
+        $payment->forceFill([
+            'provider' => 'united',
+            'provider_reference' => (string) ($res['transactionId'] ?? ''),
+            'status' => PaymentStatus::Processing->value,
+            'commission_amount' => $commission,
+            'payout_amount' => $payout,
+            'metadata' => array_merge($payment->metadata ?? [], [
+                'checkout_url' => $res['url'] ?? null,
+                'client_order_id' => $ref,
+                'united_status' => $res['status'] ?? null,
+            ]),
+        ])->save();
+
+        return $payment;
+    }
+
+    /**
+     * Re-query United Payment and settle the escrow transition. Idempotent: only
+     * a still-open (processing/pending) payment can move, so repeated webhook +
+     * poll calls converge on the same result.
+     */
+    public function confirm(Payment $payment): Payment
+    {
+        if (! in_array($payment->status, [PaymentStatus::Processing, PaymentStatus::Pending], true)) {
+            return $payment;
+        }
+        if (! $payment->provider_reference) {
+            return $payment;
+        }
+
+        $res = $this->client->statusByTrxId($payment->provider_reference);
+        $verdict = $this->classify($res);
+
+        if ($verdict === 'approved') {
+            $payment->forceFill([
+                'status' => PaymentStatus::Held->value,
+                'metadata' => array_merge($payment->metadata ?? [], ['confirm_response' => $res]),
+            ])->save();
+        } elseif ($verdict === 'declined') {
+            $payment->forceFill([
+                'status' => PaymentStatus::Failed->value,
+                'metadata' => array_merge($payment->metadata ?? [], ['confirm_response' => $res]),
+            ])->save();
+        }
+        // pending → leave as-is; a later webhook/poll will settle it.
+
+        return $payment;
+    }
+
+    public function release(Payment $payment): Payment
+    {
+        // Book-only: the money sits in the platform's United Payment account.
+        // Paying the seller out (Transfer to their card/IBAN) is a separate step.
+        $payment->forceFill([
+            'status' => PaymentStatus::Completed->value,
+            'processed_at' => now(),
+        ])->save();
+
+        return $payment;
+    }
+
+    public function refund(Payment $payment, ?float $amount = null): Payment
+    {
+        $amount ??= (float) $payment->amount;
+
+        $res = $this->client->refund($payment->provider_reference, $amount);
+        if ($this->classify($res) !== 'approved') {
+            throw new PaymentGatewayException('United Payment refund was not approved: '.json_encode($res));
+        }
+
+        $payment->forceFill([
+            'status' => PaymentStatus::Refunded->value,
+            'refunded_amount' => $amount,
+            'refunded_at' => now(),
+            'metadata' => array_merge($payment->metadata ?? [], ['refund_response' => $res]),
+        ])->save();
+
+        return $payment;
+    }
+
+    /**
+     * Classify a United Payment status/refund response into approved | declined |
+     * pending. The API uses a few different vocabularies across endpoints
+     * ("APPROVED", "00", "Pending", "DECLINED"…); unknown values are treated as
+     * still-pending and logged, so a genuine payment is never wrongly failed.
+     */
+    private function classify(array $res): string
+    {
+        $s = strtolower(trim((string) ($res['status'] ?? $res['statusCode'] ?? $res['transactionStatus'] ?? '')));
+
+        if (in_array($s, ['approved', 'completed', 'success', 'successful', 'paid', '00'], true)) {
+            return 'approved';
+        }
+        if (in_array($s, ['declined', 'failed', 'error', 'cancelled', 'canceled', 'expired', 'reversed'], true)) {
+            return 'declined';
+        }
+
+        Log::info('United Payment: unclassified status', ['status' => $s, 'response' => $res]);
+
+        return 'pending';
+    }
+}

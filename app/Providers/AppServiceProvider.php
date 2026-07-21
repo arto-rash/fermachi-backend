@@ -13,6 +13,8 @@ use App\Policies\FarmPolicy;
 use App\Policies\ListingPolicy;
 use App\Services\Payment\PaymentGateway;
 use App\Services\Payment\StubPaymentGateway;
+use App\Services\Payment\United\UnitedPaymentClient;
+use App\Services\Payment\UnitedPaymentGateway;
 use App\Services\Sms\ArraySmsDriver;
 use App\Services\Sms\AtlSmsDriver;
 use App\Services\Sms\LogSmsDriver;
@@ -26,8 +28,19 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->bind(PaymentGateway::class, function () {
+        $this->app->singleton(UnitedPaymentClient::class, function () {
+            return new UnitedPaymentClient(
+                baseUrl: rtrim((string) config('united_payment.base_url'), '/'),
+                email: config('united_payment.email'),
+                password: config('united_payment.password'),
+                partnerId: config('united_payment.partner_id'),
+                timeout: (int) config('united_payment.timeout', 30),
+            );
+        });
+
+        $this->app->bind(PaymentGateway::class, function ($app) {
             return match (config('app.payment_provider', env('PAYMENT_PROVIDER', 'stub'))) {
+                'united' => new UnitedPaymentGateway($app->make(UnitedPaymentClient::class)),
                 default => new StubPaymentGateway,
             };
         });
