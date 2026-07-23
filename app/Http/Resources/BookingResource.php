@@ -38,7 +38,7 @@ class BookingResource extends JsonResource
             // What the customer owes right now: transaction value + buyer fee
             // (or the cancellation fee at face value).
             'total_due' => $this->totalDue(),
-            // Buyer-side commission (2% service fee) baked into total_due.
+            // Buyer-side commission (0 today; the buyer pays no service fee).
             'buyer_commission_rate' => $this->buyerCommissionRate(),
             'buyer_fee' => $this->buyerFee(),
             // Seller-side commission rate and the provider's net after it.

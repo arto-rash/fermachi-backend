@@ -12,16 +12,16 @@ return [
     // A job may be started at most this many hours before its scheduled time.
     'start_window_hours' => env('MARKET_START_WINDOW_HOURS', 2),
 
-    // Platform commission is charged to BOTH sides:
+    // Platform commission is charged to the SELLER only:
     //  - seller_commission (a.k.a. commission_rate) is deducted from the
     //    provider's payout (provider nets base × (1 − rate));
-    //  - buyer_commission is added on top of the price the buyer pays
-    //    (buyer owes base × (1 + rate)) as a service fee.
-    // At 0.20 seller / 0.02 buyer the platform takes 22% of every transaction:
-    // 20% from the seller's payout and a 2% service fee from the buyer.
+    //  - the buyer pays NO commission (buyer_commission_rate = 0), so the buyer
+    //    owes exactly the agreed price. The field stays configurable in case a
+    //    buyer-side service fee is ever reintroduced.
+    // At 0.20 seller / 0 buyer the platform takes 20% from the seller's payout.
     // Cancellation penalty fees are NOT marked up (see Booking::totalDue).
     'commission_rate' => (float) env('MARKET_COMMISSION_RATE', 0.20),
-    'buyer_commission_rate' => (float) env('MARKET_BUYER_COMMISSION_RATE', 0.02),
+    'buyer_commission_rate' => (float) env('MARKET_BUYER_COMMISSION_RATE', 0.0),
 
     // "Premium" listing promotion: a flat fee buys this many days at the top of
     // discovery. It lapses afterwards; the owner re-buys to extend.

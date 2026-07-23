@@ -201,7 +201,7 @@ class Booking extends Model
         return (float) config('marketplace.commission_rate', 0.20);
     }
 
-    /** Commission added on top of what the buyer pays as a service fee (0.02 = 2%). */
+    /** Commission added on top of what the buyer pays as a service fee (0 = none today). */
     public function buyerCommissionRate(): float
     {
         return (float) config('marketplace.buyer_commission_rate', 0.0);

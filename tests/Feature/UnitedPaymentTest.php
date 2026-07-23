@@ -89,7 +89,7 @@ class UnitedPaymentTest extends TestCase
         $this->patchJson("/api/bookings/$id/accept")->assertOk();
 
         Sanctum::actingAs($this->customer);
-        $res = $this->postJson("/api/bookings/$id/payments", ['amount' => 306, 'method' => 'card'])->assertCreated();
+        $res = $this->postJson("/api/bookings/$id/payments", ['amount' => 300, 'method' => 'card'])->assertCreated();
 
         return [$id, (int) $res->json('data.id'), $res];
     }
@@ -178,7 +178,7 @@ class UnitedPaymentTest extends TestCase
         $this->patchJson("/api/bookings/$id/accept")->assertOk();
 
         Sanctum::actingAs($this->customer);
-        $this->postJson("/api/bookings/$id/payments", ['amount' => 306, 'method' => 'card'])->assertStatus(503);
+        $this->postJson("/api/bookings/$id/payments", ['amount' => 300, 'method' => 'card'])->assertStatus(503);
 
         $this->assertSame(0, Payment::where('booking_id', $id)->count());
     }

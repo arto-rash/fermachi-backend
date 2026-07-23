@@ -86,14 +86,14 @@ class BookingFlowTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.agreed_price', 350);
 
-        // 4. Customer funds escrow upfront (357: 350 base + 2% buyer fee) — HELD,
+        // 4. Customer funds escrow upfront (350: the base, no buyer fee) — HELD,
         //    not released. A job can't even start until it's funded.
         Sanctum::actingAs($this->provider);
         $this->patchJson("/api/bookings/$bookingId/start")->assertForbidden(); // not funded yet
 
         Sanctum::actingAs($this->customer);
         $this->postJson("/api/bookings/$bookingId/payments", [
-            'amount' => 357,
+            'amount' => 350,
             'method' => 'mobile_money',
         ])->assertCreated()
             ->assertJsonPath('data.status', PaymentStatus::Held->value);

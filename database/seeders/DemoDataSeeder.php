@@ -196,7 +196,7 @@ class DemoDataSeeder extends Seeder
             'booking_id' => $demoOrder->id,
             'payer_id' => $demo->id,
             'payee_id' => $owner->id,
-            'amount' => $demoOrder->totalDue(), // base + 2% buyer fee
+            'amount' => $demoOrder->totalDue(), // the base (buyer pays no fee)
             'currency' => 'AZN',
             'method' => 'card',
         ]);
@@ -240,7 +240,7 @@ class DemoDataSeeder extends Seeder
             'booking_id' => $completed->id,
             'payer_id' => $farmer->id,
             'payee_id' => $owner->id,
-            'amount' => $completed->totalDue(), // base + 2% buyer fee
+            'amount' => $completed->totalDue(), // the base (buyer pays no fee)
             'currency' => 'AZN',
             'method' => 'mobile_money',
         ]);
