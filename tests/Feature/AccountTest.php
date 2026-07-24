@@ -41,8 +41,25 @@ class AccountTest extends TestCase
         $this->assertFalse((bool) $user->is_active);
         $this->assertNotSame('Real Name', $user->name);
         $this->assertNull($user->phone);
-        // The row is kept (financial history references it).
+        // Soft-deleted: the row is kept (financial history references it) but
+        // drops out of every normal query.
+        $this->assertNotNull($user->deleted_at);
         $this->assertDatabaseHas('users', ['id' => $user->id]);
+        $this->assertNull(User::find($user->id));
+        $this->assertNotNull(User::withTrashed()->find($user->id));
+    }
+
+    /** History (payments/bookings) still resolves a soft-deleted user, as the
+     *  scrubbed "Deleted user", via the withTrashed() relations. */
+    public function test_history_still_resolves_a_deleted_user(): void
+    {
+        $user = $this->member(['name' => 'Seller']);
+        $payment = Payment::factory()->create(['payer_id' => $user->id]);
+
+        $user->delete();
+
+        $this->assertNull(User::find($user->id));
+        $this->assertSame($user->id, $payment->fresh()->payer?->id);
     }
 
     public function test_delete_is_blocked_with_an_active_booking(): void

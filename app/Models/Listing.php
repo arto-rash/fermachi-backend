@@ -66,7 +66,7 @@ class Listing extends Model
 
     public function provider(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'provider_id');
+        return $this->belongsTo(User::class, 'provider_id')->withTrashed();
     }
 
     public function category(): BelongsTo
@@ -86,7 +86,7 @@ class Listing extends Model
 
     public function approvedBy(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'approved_by');
+        return $this->belongsTo(User::class, 'approved_by')->withTrashed();
     }
 
     /** A paid promotion that hasn't lapsed yet. */

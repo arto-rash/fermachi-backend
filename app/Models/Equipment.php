@@ -52,7 +52,7 @@ class Equipment extends Model
 
     public function user(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class)->withTrashed();
     }
 
     /** The equipment type, as a rental category (null for "Other"). */

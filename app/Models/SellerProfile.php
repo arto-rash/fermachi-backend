@@ -21,7 +21,7 @@ class SellerProfile extends Model
 
     public function user(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class)->withTrashed();
     }
 
     /** Top-level Goods categories this supplier sells in. */

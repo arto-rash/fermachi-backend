@@ -176,10 +176,10 @@ class AuthController extends Controller
     }
 
     /**
-     * Delete (soft-close) the member's own account (#5). Blocked while there is
-     * unfinished business — an active booking or escrow still held. Otherwise we
-     * anonymize the personal data, deactivate the account and revoke every token,
-     * but keep the row so financial history (Payments) stays intact.
+     * Delete the member's own account (#5). Blocked while there is unfinished
+     * business — an active booking or escrow still held. Otherwise we scrub the
+     * personal data, revoke every token, and soft-delete the row: it drops out of
+     * every normal query but is kept so financial history (Payments) stays intact.
      */
     public function deleteAccount(Request $request): JsonResponse
     {
@@ -222,6 +222,11 @@ class AuthController extends Controller
         ])->save();
 
         $user->tokens()->delete();
+
+        // Soft-delete the (now scrubbed) row: it drops out of every normal query
+        // via the global scope, but stays for the financial history that
+        // references it, resolvable through the withTrashed() relations.
+        $user->delete();
 
         return response()->json(['message' => __('auth.account_deleted')]);
     }
