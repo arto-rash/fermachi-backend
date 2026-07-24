@@ -45,7 +45,13 @@ class AdminController extends Controller
     {
         // Eager-load roles (UserResource::getRoleNames) + farm sectors (the admin
         // list shows each member's farming sectors) so neither is an N+1.
-        $query = User::query()->with('roles', 'farms.sectors');
+        // Include soft-deleted accounts so admins can see + restore them; `?deleted=only`
+        // narrows to just the deleted ones.
+        $query = User::query()->withTrashed()->with('roles', 'farms.sectors');
+
+        if ($request->string('deleted')->toString() === 'only') {
+            $query->onlyTrashed();
+        }
 
         if ($request->filled('role')) {
             $query->role($request->string('role')->toString());
@@ -118,6 +124,18 @@ class AdminController extends Controller
         ]);
 
         return UserResource::make($user);
+    }
+
+    /**
+     * Restore a soft-deleted (self-deleted) account: clears deleted_at so the row
+     * returns to normal queries. The PII was scrubbed on deletion, so it comes
+     * back as a deactivated, anonymized shell (an admin can reactivate separately).
+     */
+    public function restoreUser(Request $request, User $user): UserResource
+    {
+        $user->restore();
+
+        return UserResource::make($user->load('roles', 'farms.sectors'));
     }
 
     public function bookings(Request $request): AnonymousResourceCollection

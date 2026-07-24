@@ -176,9 +176,11 @@ Route::middleware('auth:sanctum')->group(function () {
     // Admin
     Route::middleware('role:admin')->prefix('admin')->group(function () {
         Route::get('users', [AdminController::class, 'users']);
-        Route::get('users/{user}', [AdminController::class, 'showUser']);
-        Route::patch('users/{user}/suspend', [AdminController::class, 'suspendUser']);
-        Route::patch('users/{user}/reactivate', [AdminController::class, 'reactivateUser']);
+        // withTrashed: admins can open, manage and restore soft-deleted accounts.
+        Route::get('users/{user}', [AdminController::class, 'showUser'])->withTrashed();
+        Route::patch('users/{user}/suspend', [AdminController::class, 'suspendUser'])->withTrashed();
+        Route::patch('users/{user}/reactivate', [AdminController::class, 'reactivateUser'])->withTrashed();
+        Route::patch('users/{user}/restore', [AdminController::class, 'restoreUser'])->withTrashed();
         Route::get('bookings', [AdminController::class, 'bookings']);
         Route::get('payments', [AdminController::class, 'payments']);
         Route::get('stats', [AdminController::class, 'stats']);

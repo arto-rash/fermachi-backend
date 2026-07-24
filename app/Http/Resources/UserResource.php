@@ -62,6 +62,8 @@ class UserResource extends JsonResource
                 fn () => $this->aiFreeRemaining(),
             ),
             'created_at' => $this->created_at?->toIso8601String(),
+            // Set only for soft-deleted accounts (admin views them via withTrashed).
+            'deleted_at' => $this->deleted_at?->toIso8601String(),
         ];
     }
 }
