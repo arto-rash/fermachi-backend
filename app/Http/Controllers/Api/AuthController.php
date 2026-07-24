@@ -14,6 +14,7 @@ use App\Models\Payment;
 use App\Models\PhoneVerification;
 use App\Models\User;
 use App\Services\Sms\OtpService;
+use App\Support\AzPhone;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -48,6 +49,20 @@ class AuthController extends Controller
             throw ValidationException::withMessages([
                 'otp_token' => [__('auth.otp_token_invalid')],
             ]);
+        }
+
+        // Repeated-registration testing: the test number bypasses uniqueness, so
+        // free it by anonymizing any prior account with it. This keeps exactly
+        // one live account on the number, so login-by-phone stays unambiguous.
+        if (AzPhone::isTestPhone($data['phone'])) {
+            User::where('phone', $data['phone'])->get()->each(function (User $existing): void {
+                $existing->tokens()->delete();
+                $existing->forceFill([
+                    'phone' => null,
+                    'is_active' => false,
+                    'suspended_at' => now(),
+                ])->save();
+            });
         }
 
         $user = User::create([

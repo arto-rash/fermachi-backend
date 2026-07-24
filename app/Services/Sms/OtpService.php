@@ -37,9 +37,16 @@ class OtpService
      */
     public function send(string $e164, string $purpose, ?string $ip = null): array
     {
-        $this->assertWithinLimits($e164, $purpose);
+        // The designated test number skips the spend/rate limits, gets a fixed
+        // code, and is never actually texted — so registration can be exercised
+        // over and over without a unit or a real SMS.
+        $isTest = AzPhone::isTestPhone($e164);
 
-        $code = $this->generateCode();
+        if (! $isTest) {
+            $this->assertWithinLimits($e164, $purpose);
+        }
+
+        $code = $isTest ? (string) config('sms.test_code', '000000') : $this->generateCode();
 
         // Only the newest code for a number should ever work.
         PhoneVerification::for($e164, $purpose)->live()->update(['consumed_at' => now()]);
@@ -52,13 +59,15 @@ class OtpService
             'ip' => $ip,
         ]);
 
-        try {
-            $this->gateway->send($e164, $this->message($code));
-        } catch (SmsSendException $e) {
-            // The provider is down or misconfigured; that is ours, not theirs.
-            Log::error('otp.send_failed', ['purpose' => $purpose, 'error' => $e->getMessage()]);
+        if (! $isTest) {
+            try {
+                $this->gateway->send($e164, $this->message($code));
+            } catch (SmsSendException $e) {
+                // The provider is down or misconfigured; that is ours, not theirs.
+                Log::error('otp.send_failed', ['purpose' => $purpose, 'error' => $e->getMessage()]);
 
-            throw ValidationException::withMessages(['phone' => [__('auth.sms_failed')]]);
+                throw ValidationException::withMessages(['phone' => [__('auth.sms_failed')]]);
+            }
         }
 
         return [

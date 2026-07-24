@@ -293,4 +293,40 @@ class RegistrationTest extends TestCase
             PhoneVerification::where('phone', '+994501234567')->latest('id')->first()->consumed_at,
         );
     }
+
+    /**
+     * The designated test number (AUTH_TEST_PHONE) can register over and over,
+     * with no SMS and a fixed code, so the signup flow can be exercised
+     * repeatedly. Each new signup anonymizes the previous account on the number,
+     * so exactly one live account ever holds it and login stays unambiguous.
+     */
+    public function test_the_designated_test_number_registers_repeatedly_without_sms(): void
+    {
+        config(['sms.test_phone' => '+994103120665']);
+        $phone = '+994103120665';
+
+        $signUp = function () use ($phone) {
+            $this->postJson('/api/auth/otp/request', ['phone' => $phone, 'purpose' => 'register'])->assertOk();
+            $token = $this->postJson('/api/auth/otp/verify', [
+                'phone' => $phone, 'code' => '000000', 'purpose' => 'register',
+            ])->assertOk()->json('token');
+
+            return $this->postJson('/api/auth/register', [
+                'name' => 'Repeat Tester', 'phone' => $phone, 'otp_token' => $token,
+                'password' => 'password', 'password_confirmation' => 'password',
+                'accept_terms' => true,
+            ]);
+        };
+
+        $signUp()->assertCreated();
+        // The uniqueness rule + resend cooldown would normally both block a
+        // second immediate signup on the same number.
+        $signUp()->assertCreated();
+
+        // Never texted; exactly one live account holds the number (the first was
+        // anonymized: phone nulled, deactivated).
+        $this->assertSame(0, $this->sms->count());
+        $this->assertSame(1, User::where('phone', $phone)->count());
+        $this->assertSame(1, User::whereNull('phone')->where('is_active', false)->count());
+    }
 }

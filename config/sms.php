@@ -19,6 +19,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Test phone
+    |--------------------------------------------------------------------------
+    |
+    | A single AZ mobile designated for repeated registration testing. When set,
+    | that number: skips the SMS send and OTP rate limits, always verifies with
+    | `test_code`, bypasses the phone-uniqueness rule, and has any prior account
+    | anonymized on re-register (so login stays unambiguous). Leave UNSET in real
+    | production — anyone who knows the number could register it without owning it.
+    |
+    */
+
+    'test_phone' => env('AUTH_TEST_PHONE'),
+    'test_code' => env('AUTH_TEST_CODE', '000000'),
+
+    /*
+    |--------------------------------------------------------------------------
     | ATL InfoTech
     |--------------------------------------------------------------------------
     |

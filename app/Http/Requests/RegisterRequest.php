@@ -32,10 +32,17 @@ class RegisterRequest extends FormRequest
 
     public function rules(): array
     {
+        // Identity. Proven by otp_token before the account is created. The
+        // designated test number skips uniqueness so it can be re-registered
+        // repeatedly (register anonymizes the prior account with it).
+        $phoneRules = ['required', 'string', new AzerbaijaniMobile];
+        if (! AzPhone::isTestPhone($this->input('phone'))) {
+            $phoneRules[] = 'unique:users,phone';
+        }
+
         return [
             'name' => ['required', 'string', 'max:120'],
-            // Identity. Proven by otp_token before the account is created.
-            'phone' => ['required', 'string', 'unique:users,phone', new AzerbaijaniMobile],
+            'phone' => $phoneRules,
             'otp_token' => ['required', 'string'],
             // An optional contact detail, not identity: members may add one
             // later from their profile, and most never will.

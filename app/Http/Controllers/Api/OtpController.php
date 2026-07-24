@@ -7,6 +7,7 @@ use App\Models\PhoneVerification;
 use App\Models\User;
 use App\Rules\AzerbaijaniMobile;
 use App\Services\Sms\OtpService;
+use App\Support\AzPhone;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -40,7 +41,9 @@ class OtpController extends Controller
         $exists = User::where('phone', $phone)->exists();
 
         if ($data['purpose'] === PhoneVerification::PURPOSE_REGISTER) {
-            if ($exists) {
+            // The test number is allowed to re-register even while an account
+            // exists (register anonymizes the old one), so don't block it here.
+            if ($exists && ! AzPhone::isTestPhone($phone)) {
                 throw ValidationException::withMessages(['phone' => [__('auth.phone_taken')]]);
             }
         } elseif (! $exists) {
