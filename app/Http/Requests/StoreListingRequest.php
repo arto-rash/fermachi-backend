@@ -40,6 +40,8 @@ class StoreListingRequest extends FormRequest
             'photo_url' => ['nullable', 'string', 'max:2048'],
             'photo_urls' => ['nullable', 'array', 'max:8'],
             'photo_urls.*' => ['string', 'max:2048'],
+            // Optional single product video (already-uploaded hosted URL).
+            'video_url' => ['nullable', 'string', 'max:2048'],
 
             'attributes' => ['nullable', 'array'],
         ];

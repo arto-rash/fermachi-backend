@@ -41,6 +41,8 @@ class ListingResource extends JsonResource
             'photos' => ! empty($this->photos)
                 ? array_values($this->photos)
                 : ($this->photo_url ? [$this->photo_url] : []),
+            // Optional short product video (hosted URL), one per listing.
+            'video_url' => $this->video_url,
             'approval_status' => $this->approval_status?->value,
             'approved_at' => $this->approved_at?->toIso8601String(),
             'rejection_reason' => $this->rejection_reason,

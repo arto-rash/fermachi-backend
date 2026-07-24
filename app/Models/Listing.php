@@ -36,6 +36,7 @@ class Listing extends Model
         'unit',
         'photo_url',
         'photos',
+        'video_url',
         'attributes',
         'approval_status',
         'approved_at',

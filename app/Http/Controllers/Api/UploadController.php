@@ -53,4 +53,30 @@ class UploadController extends Controller
 
         return response()->json(['url' => $url, 'path' => $path], 201);
     }
+
+    /**
+     * Upload one short product video for a listing. Same storage flow as image(),
+     * but video mime types and a much larger size cap (uploads.video_max_kb).
+     */
+    public function video(Request $request): JsonResponse
+    {
+        $request->validate([
+            'file' => [
+                'required',
+                'file',
+                'mimetypes:video/mp4,video/quicktime,video/webm',
+                'max:'.config('uploads.video_max_kb', 51200),
+            ],
+        ]);
+
+        $disk = config('uploads.disk', 'public');
+        $path = $request->file('file')->store('listing-videos', $disk);
+        $url = Storage::disk($disk)->url($path);
+
+        if (str_starts_with($url, '/')) {
+            $url = rtrim((string) config('app.url'), '/').$url;
+        }
+
+        return response()->json(['url' => $url, 'path' => $path], 201);
+    }
 }

@@ -141,6 +141,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Image uploads (listing photos, avatars)
     Route::post('uploads/image', [UploadController::class, 'image']);
+    Route::post('uploads/video', [UploadController::class, 'video']);
 
     // FermachiAI — saved AI chats per user
     Route::get('ai/usage', [AiConversationController::class, 'usage']);

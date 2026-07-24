@@ -112,4 +112,30 @@ class UploadTest extends TestCase
             'file' => UploadedFile::fake()->image('x.jpg'),
         ])->assertUnauthorized();
     }
+
+    public function test_a_member_can_upload_a_listing_video(): void
+    {
+        Storage::fake('public');
+        $user = User::factory()->create();
+        $user->assignRole(UserRole::Member->value);
+        Sanctum::actingAs($user);
+
+        $res = $this->postJson('/api/uploads/video', [
+            'file' => UploadedFile::fake()->create('clip.mp4', 2000, 'video/mp4'),
+        ])->assertCreated()->assertJsonStructure(['url', 'path']);
+
+        Storage::disk('public')->assertExists($res->json('path'));
+    }
+
+    public function test_a_non_video_upload_is_rejected(): void
+    {
+        Storage::fake('public');
+        $user = User::factory()->create();
+        $user->assignRole(UserRole::Member->value);
+        Sanctum::actingAs($user);
+
+        $this->postJson('/api/uploads/video', [
+            'file' => UploadedFile::fake()->image('photo.jpg'),
+        ])->assertStatus(422)->assertJsonValidationErrors(['file']);
+    }
 }

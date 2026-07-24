@@ -20,6 +20,11 @@ return [
     */
     'disk' => env('UPLOAD_DISK', 'public'),
 
-    // Max upload size in kilobytes.
+    // Max image upload size in kilobytes.
     'max_kb' => (int) env('UPLOAD_MAX_KB', 5120),
+
+    // Max VIDEO upload size in kilobytes (one short product clip per listing).
+    // Videos are far bigger than photos, so the web-server body limit
+    // (nginx client_max_body_size + public/.user.ini) must allow at least this.
+    'video_max_kb' => (int) env('UPLOAD_VIDEO_MAX_KB', 51200),
 ];

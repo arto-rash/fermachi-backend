@@ -32,7 +32,7 @@ class ProviderListingController extends Controller
     /** Content fields whose change requires re-moderation (availability alone does not). */
     private const CONTENT_KEYS = [
         'title', 'description', 'price', 'price_unit', 'currency', 'category_id', 'type',
-        'photo_url', 'photos', 'attributes', 'quantity_available', 'unit',
+        'photo_url', 'photos', 'video_url', 'attributes', 'quantity_available', 'unit',
         'current_lat', 'current_lng', 'service_radius_km',
     ];
 
