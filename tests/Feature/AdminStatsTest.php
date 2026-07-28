@@ -111,26 +111,51 @@ class AdminStatsTest extends TestCase
         $this->getJson('/api/admin/stats/traffic')->assertForbidden();
     }
 
-    public function test_traffic_buckets_visits_by_day_and_counts_live(): void
+    public function test_traffic_buckets_an_anchored_month_with_prev_totals(): void
     {
-        // Two visits yesterday, one visit + a live heartbeat now.
-        MetricEvent::create(['type' => 'visit', 'visitor_id' => 'a', 'platform' => 'web', 'created_at' => now()->subDay()]);
-        MetricEvent::create(['type' => 'visit', 'visitor_id' => 'b', 'platform' => 'lp', 'created_at' => now()->subDay()]);
-        MetricEvent::create(['type' => 'visit', 'visitor_id' => 'c', 'platform' => 'mobile', 'created_at' => now()->subMinute()]);
-        MetricEvent::create(['type' => 'heartbeat', 'visitor_id' => 'c', 'platform' => 'mobile', 'created_at' => now()]);
+        // Last year's June is fully in the past whenever the suite runs.
+        // Baku is UTC+4; noon UTC is unambiguously the same local day.
+        $june = fn (int $day) => now()->setDate(now()->year - 1, 6, $day)->setTime(12, 0);
+        MetricEvent::create(['type' => 'visit', 'visitor_id' => 'a', 'platform' => 'web', 'created_at' => $june(14)]);
+        MetricEvent::create(['type' => 'visit', 'visitor_id' => 'b', 'platform' => 'lp', 'created_at' => $june(15)]);
+        MetricEvent::create(['type' => 'listing_view', 'visitor_id' => 'b', 'platform' => 'lp', 'created_at' => $june(15)]);
+        // Previous month: must land in `prev`, not the series.
+        MetricEvent::create(['type' => 'visit', 'visitor_id' => 'c', 'platform' => 'mobile', 'created_at' => $june(15)->subMonth()]);
 
         Sanctum::actingAs($this->admin());
-        $res = $this->getJson('/api/admin/stats/traffic?granularity=day')
+        $year = now()->year - 1;
+        $res = $this->getJson("/api/admin/stats/traffic?granularity=day&date={$year}-06-15")
             ->assertOk()
             ->assertJsonPath('granularity', 'day')
-            ->assertJsonPath('live', 1)
             ->json();
 
-        $this->assertCount(30, $res['series']);
-        $this->assertSame(3, array_sum(array_column($res['series'], 'visits')));
-        $this->assertSame(1, $res['totals']['today']);
-        $this->assertSame(3, $res['totals']['last_7d']);
+        $this->assertCount(30, $res['series']); // June, fully in the past
+        $this->assertSame(2, array_sum(array_column($res['series'], 'visits')));
+        $this->assertSame(2, $res['totals']['visits']);
+        $this->assertSame(1, $res['totals']['listing_views']);
+        $this->assertSame(1, $res['prev']['visits']);
         $this->assertSame(1, $res['by_platform']['web']);
+        $this->assertSame("{$year}-06-01", $res['period']['start']);
+        $this->assertSame("{$year}-05-31", $res['period']['prev_date']);
+        $this->assertSame("{$year}-07-01", $res['period']['next_date']);
+        $this->assertTrue($res['period']['has_next']);
+    }
+
+    public function test_live_visitors_are_split_by_platform(): void
+    {
+        MetricEvent::create(['type' => 'heartbeat', 'visitor_id' => 'm1', 'platform' => 'mobile', 'created_at' => now()]);
+        MetricEvent::create(['type' => 'visit', 'visitor_id' => 'w1', 'platform' => 'web', 'created_at' => now()->subMinute()]);
+        // Same mobile device twice = still one live visitor.
+        MetricEvent::create(['type' => 'heartbeat', 'visitor_id' => 'm1', 'platform' => 'mobile', 'created_at' => now()->subMinutes(2)]);
+        // Too old to be live.
+        MetricEvent::create(['type' => 'heartbeat', 'visitor_id' => 'x', 'platform' => 'lp', 'created_at' => now()->subMinutes(20)]);
+
+        Sanctum::actingAs($this->admin());
+        $this->getJson('/api/admin/stats/traffic')
+            ->assertOk()
+            ->assertJsonPath('live.total', 2)
+            ->assertJsonPath('live.by_platform.mobile', 1)
+            ->assertJsonPath('live.by_platform.web', 1);
     }
 
     public function test_traffic_rejects_a_bad_granularity(): void
@@ -139,11 +164,22 @@ class AdminStatsTest extends TestCase
         $this->getJson('/api/admin/stats/traffic?granularity=minute')->assertUnprocessable();
     }
 
-    public function test_hourly_traffic_returns_24_buckets(): void
+    public function test_an_anchored_past_day_returns_24_hour_buckets(): void
+    {
+        Sanctum::actingAs($this->admin());
+        $date = now()->subDays(10)->format('Y-m-d');
+        $res = $this->getJson("/api/admin/stats/traffic?granularity=hour&date={$date}")->assertOk()->json();
+        $this->assertCount(24, $res['series']);
+        $this->assertTrue($res['period']['has_next']);
+    }
+
+    public function test_the_current_period_has_no_next(): void
     {
         Sanctum::actingAs($this->admin());
         $res = $this->getJson('/api/admin/stats/traffic?granularity=hour')->assertOk()->json();
-        $this->assertCount(24, $res['series']);
+        $this->assertFalse($res['period']['has_next']);
+        // Today is partial: buckets stop at the current hour.
+        $this->assertLessThanOrEqual(24, count($res['series']));
     }
 
     // ---- admin per-listing stats ------------------------------------------

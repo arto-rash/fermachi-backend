@@ -20,33 +20,44 @@ use Illuminate\Validation\Rule;
  */
 class AdminStatsController extends Controller
 {
-    /** How many buckets each granularity charts. */
-    private const WINDOWS = [
-        'hour' => 24,
-        'day' => 30,
-        'week' => 12,
-        'month' => 12,
-        'year' => 5,
-    ];
+    private const GRANULARITIES = ['hour', 'day', 'week', 'month', 'year'];
 
     /** A visitor seen in the last N minutes counts as "live". */
     private const LIVE_MINUTES = 5;
 
     /**
-     * Visits over time: one bucket per hour/day/week/month/year (local time),
-     * plus the live-visitor count and rolling totals.
+     * Visits over time for one navigable period (local time): the anchor date's
+     * day (hourly), month (daily), trailing 12 weeks (weekly), year (monthly)
+     * or 5 years (yearly). Ships everything the dashboard shows for that slice:
+     * the zero-filled series, period + previous-period totals (deltas), the
+     * per-platform visit split, and the live count split by platform.
      */
     public function traffic(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'granularity' => ['sometimes', Rule::in(array_keys(self::WINDOWS))],
+            'granularity' => ['sometimes', Rule::in(self::GRANULARITIES)],
+            'date' => ['sometimes', 'date_format:Y-m-d'],
         ]);
         $granularity = $data['granularity'] ?? 'day';
         $tz = config('marketplace.stats_timezone');
+        $now = CarbonImmutable::now($tz);
 
-        $count = self::WINDOWS[$granularity];
-        $startLocal = CarbonImmutable::now($tz)->startOf($granularity)->sub($granularity, $count - 1);
-        $startUtc = $startLocal->utc();
+        $anchor = isset($data['date'])
+            ? CarbonImmutable::createFromFormat('Y-m-d', $data['date'], $tz)->startOfDay()
+            : $now;
+        if ($anchor->greaterThan($now)) {
+            $anchor = $now;
+        }
+
+        // The window the anchor falls in, its exclusive end, and where the
+        // equally-sized previous window starts (for the delta chips).
+        [$start, $end, $prevStart] = match ($granularity) {
+            'hour' => [$s = $anchor->startOfDay(), $s->addDay(), $s->subDay()],
+            'day' => [$s = $anchor->startOfMonth(), $s->addMonth(), $s->subMonth()],
+            'week' => [$s = $anchor->startOfWeek()->subWeeks(11), $s->addWeeks(12), $s->subWeeks(12)],
+            'month' => [$s = $anchor->startOfYear(), $s->addYear(), $s->subYear()],
+            'year' => [$s = $anchor->startOfYear()->subYears(4), $s->addYears(5), $s->subYears(5)],
+        };
 
         // One pass over the window; visits = session starts, visitors = unique
         // devices (visit or heartbeat), listing_views for the second series.
@@ -56,7 +67,7 @@ class AdminStatsController extends Controller
                     COUNT(DISTINCT visitor_id) FILTER (WHERE type IN (?, ?)) AS visitors,
                     COUNT(*) FILTER (WHERE type = ?) AS listing_views
              FROM metric_events
-             WHERE created_at >= ?
+             WHERE created_at >= ? AND created_at < ?
              GROUP BY 1
              ORDER BY 1",
             [
@@ -66,18 +77,20 @@ class AdminStatsController extends Controller
                 MetricEvent::TYPE_VISIT,
                 MetricEvent::TYPE_HEARTBEAT,
                 MetricEvent::TYPE_LISTING_VIEW,
-                $startUtc,
+                $start->utc(),
+                $end->utc(),
             ],
         );
         $byBucket = collect($rows)->keyBy(fn ($r) => substr($r->bucket, 0, 19));
 
         // Emit every bucket in the window, zero-filled, so charts don't skip
-        // quiet hours/days.
+        // quiet hours/days — but stop at "now": future buckets aren't zeros,
+        // they don't exist yet.
         $series = [];
-        $period = $startLocal->toPeriod(CarbonImmutable::now($tz), CarbonInterval::make("1 {$granularity}"));
+        $seriesEnd = $end->subSecond()->min($now);
+        $period = $start->toPeriod($seriesEnd, CarbonInterval::make("1 {$granularity}"));
         foreach ($period as $cursor) {
-            $key = $cursor->format('Y-m-d H:i:s');
-            $row = $byBucket->get($key);
+            $row = $byBucket->get($cursor->format('Y-m-d H:i:s'));
             $series[] = [
                 'bucket' => $cursor->format('Y-m-d\TH:i:s'),
                 'visits' => (int) ($row->visits ?? 0),
@@ -86,34 +99,67 @@ class AdminStatsController extends Controller
             ];
         }
 
+        // Period totals + the equally-sized previous period, for delta chips.
+        $totalsBetween = function (CarbonImmutable $from, CarbonImmutable $to): array {
+            $r = DB::selectOne(
+                'SELECT COUNT(*) FILTER (WHERE type = ?) AS visits,
+                        COUNT(DISTINCT visitor_id) FILTER (WHERE type IN (?, ?)) AS visitors,
+                        COUNT(*) FILTER (WHERE type = ?) AS listing_views
+                 FROM metric_events
+                 WHERE created_at >= ? AND created_at < ?',
+                [
+                    MetricEvent::TYPE_VISIT,
+                    MetricEvent::TYPE_VISIT,
+                    MetricEvent::TYPE_HEARTBEAT,
+                    MetricEvent::TYPE_LISTING_VIEW,
+                    $from->utc(),
+                    $to->utc(),
+                ],
+            );
+
+            return [
+                'visits' => (int) $r->visits,
+                'visitors' => (int) $r->visitors,
+                'listing_views' => (int) $r->listing_views,
+            ];
+        };
+
+        // Who is on right now, split by client (unique devices per platform).
         $presence = [MetricEvent::TYPE_VISIT, MetricEvent::TYPE_HEARTBEAT];
-        $live = MetricEvent::query()
+        $liveSince = now()->subMinutes(self::LIVE_MINUTES);
+        $liveByPlatform = MetricEvent::query()
             ->whereIn('type', $presence)
-            ->where('created_at', '>=', now()->subMinutes(self::LIVE_MINUTES))
+            ->where('created_at', '>=', $liveSince)
+            ->selectRaw("COALESCE(platform, 'unknown') AS platform, COUNT(DISTINCT visitor_id) AS count")
+            ->groupBy('platform')
+            ->pluck('count', 'platform');
+        $liveTotal = MetricEvent::query()
+            ->whereIn('type', $presence)
+            ->where('created_at', '>=', $liveSince)
             ->distinct('visitor_id')
             ->count('visitor_id');
-
-        $visitsSince = fn (CarbonImmutable $since) => MetricEvent::query()
-            ->where('type', MetricEvent::TYPE_VISIT)
-            ->where('created_at', '>=', $since->utc())
-            ->count();
-        $nowLocal = CarbonImmutable::now($tz);
 
         return response()->json([
             'granularity' => $granularity,
             'timezone' => $tz,
-            'live' => $live,
-            'series' => $series,
-            'totals' => [
-                'today' => $visitsSince($nowLocal->startOfDay()),
-                'last_7d' => $visitsSince($nowLocal->subDays(7)),
-                'last_30d' => $visitsSince($nowLocal->subDays(30)),
+            'period' => [
+                'start' => $start->format('Y-m-d'),
+                // Inclusive last day, for the header label.
+                'end' => $end->subDay()->format('Y-m-d'),
+                // Anchor dates the prev/next arrows navigate to.
+                'prev_date' => $start->subDay()->format('Y-m-d'),
+                'next_date' => $end->format('Y-m-d'),
+                'has_next' => $end->lessThanOrEqualTo($now),
             ],
-            // Where the last 30 days of visits came from.
+            'live' => ['total' => $liveTotal, 'by_platform' => $liveByPlatform],
+            'series' => $series,
+            'totals' => $totalsBetween($start, $end),
+            'prev' => $totalsBetween($prevStart, $start),
+            // Where this period's visits came from (the pie).
             'by_platform' => MetricEvent::query()
                 ->where('type', MetricEvent::TYPE_VISIT)
-                ->where('created_at', '>=', $nowLocal->subDays(30)->utc())
-                ->selectRaw('COALESCE(platform, \'unknown\') AS platform, COUNT(*) AS count')
+                ->whereBetween('created_at', [$start->utc(), $end->utc()])
+                ->selectRaw("COALESCE(platform, 'unknown') AS platform, COUNT(*) AS count")
                 ->groupBy('platform')
                 ->pluck('count', 'platform'),
         ]);
