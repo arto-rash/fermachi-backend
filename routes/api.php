@@ -14,8 +14,10 @@ use App\Http\Controllers\Api\ConversationController;
 use App\Http\Controllers\Api\EquipmentController;
 use App\Http\Controllers\Api\FarmController;
 use App\Http\Controllers\Api\LegalController;
+use App\Http\Controllers\Api\AdminStatsController;
 use App\Http\Controllers\Api\ListingDiscoveryController;
 use App\Http\Controllers\Api\ListingPremiumController;
+use App\Http\Controllers\Api\MetricsController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\OtpController;
 use App\Http\Controllers\Api\PasswordResetController;
@@ -55,6 +57,10 @@ Route::get('listings/{listing}', [ListingDiscoveryController::class, 'show']);
 
 // Public promo banners for the dashboard carousel (empty list = render nothing)
 Route::get('banners', [BannerController::class, 'index']);
+
+// Anonymous presence ping from every client (visit + heartbeat); feeds the
+// admin traffic stats. Public so logged-out browsing counts too.
+Route::post('metrics/visit', [MetricsController::class, 'visit'])->middleware('throttle:60,1');
 
 // Public legal documents (Privacy Policy + Terms of Service), edited by admins
 Route::get('legal/{slug}', [LegalController::class, 'show']);
@@ -185,6 +191,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('bookings', [AdminController::class, 'bookings']);
         Route::get('payments', [AdminController::class, 'payments']);
         Route::get('stats', [AdminController::class, 'stats']);
+        Route::get('stats/traffic', [AdminStatsController::class, 'traffic']);
+        Route::get('stats/listings', [AdminStatsController::class, 'listings']);
         Route::get('listings', [AdminController::class, 'listings']);
         Route::get('listings/{listing}', [AdminController::class, 'showListing']);
         Route::patch('listings/{listing}/approve', [AdminController::class, 'approveListing']);

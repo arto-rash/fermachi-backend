@@ -33,4 +33,7 @@ return [
     'ai_free_monthly' => (int) env('MARKET_AI_FREE_MONTHLY', 10),
     'ai_monthly_price' => (float) env('MARKET_AI_MONTHLY_PRICE', 5),
     'ai_period_days' => (int) env('MARKET_AI_PERIOD_DAYS', 30),
+
+    // Admin traffic stats are bucketed in this timezone (hour/day boundaries).
+    'stats_timezone' => env('MARKET_STATS_TIMEZONE', 'Asia/Baku'),
 ];

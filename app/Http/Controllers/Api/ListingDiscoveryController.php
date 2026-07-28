@@ -8,6 +8,7 @@ use App\Enums\ListingType;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ListingResource;
 use App\Models\Listing;
+use App\Models\MetricEvent;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Validation\Rule;
@@ -93,8 +94,31 @@ class ListingDiscoveryController extends Controller
             abort_unless($user && ($user->id === $listing->provider_id || $user->isAdmin()), 404);
         }
 
+        $this->recordView($request, $listing);
+
         return ListingResource::make(
             $listing->load(['provider', 'category.parent.parent'])
         );
+    }
+
+    /**
+     * Count the open for admin stats. Owner and admin opens are noise, not
+     * demand, so they're skipped; a failure must never break the page.
+     */
+    private function recordView(Request $request, Listing $listing): void
+    {
+        $viewer = $request->user('sanctum');
+        if ($viewer && ($viewer->id === $listing->provider_id || $viewer->isAdmin())) {
+            return;
+        }
+        $platform = $request->header('X-Platform');
+        rescue(fn () => MetricEvent::create([
+            'type' => MetricEvent::TYPE_LISTING_VIEW,
+            'listing_id' => $listing->id,
+            'user_id' => $viewer?->id,
+            'visitor_id' => substr((string) $request->header('X-Visitor-Id'), 0, 64) ?: null,
+            'platform' => in_array($platform, MetricEvent::PLATFORMS, true) ? $platform : null,
+            'created_at' => now(),
+        ]), report: false);
     }
 }
