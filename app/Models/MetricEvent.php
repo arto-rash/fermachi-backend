@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** An append-only analytics event; see the metric_events migration for types. */
 class MetricEvent extends Model
@@ -43,6 +44,58 @@ class MetricEvent extends Model
         }
 
         return false;
+    }
+
+    /** The signed-in member behind the event, when there was one. */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    /**
+     * Readable client description for the admin visitor log: which device it
+     * was, and whether the page was opened inside another app's browser
+     * (a WhatsApp/Instagram link) — the most telling signal for whether the
+     * traffic came from a share rather than a crawler.
+     *
+     * @return array{device: string, os: string, in_app: bool}
+     */
+    public static function describeClient(?string $userAgent, ?string $platform = null): array
+    {
+        $ua = (string) $userAgent;
+
+        if ($platform === 'mobile') {
+            return ['device' => 'Fermachi', 'os' => str_contains($ua, 'Darwin') ? 'iOS' : 'Android', 'in_app' => false];
+        }
+
+        // Android WebView (`; wv)`) or a named in-app browser.
+        $inApp = str_contains($ua, '; wv)')
+            || (bool) preg_match('/\b(FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|Snapchat|TikTok|GSA)\b/i', $ua);
+
+        $os = '–';
+        $device = '–';
+
+        if (preg_match('/Android (\d+)[^;]*; ([^;)]+?)(?: Build|\))/', $ua, $m)) {
+            $os = "Android {$m[1]}";
+            $device = trim($m[2]);
+        } elseif (str_contains($ua, 'iPhone')) {
+            $os = 'iOS';
+            $device = 'iPhone';
+        } elseif (str_contains($ua, 'iPad')) {
+            $os = 'iPadOS';
+            $device = 'iPad';
+        } elseif (str_contains($ua, 'Macintosh')) {
+            $os = 'macOS';
+            $device = 'Mac';
+        } elseif (str_contains($ua, 'Windows')) {
+            $os = 'Windows';
+            $device = 'PC';
+        } elseif (str_contains($ua, 'Linux')) {
+            $os = 'Linux';
+            $device = 'PC';
+        }
+
+        return ['device' => $device, 'os' => $os, 'in_app' => $inApp];
     }
 
     protected function casts(): array

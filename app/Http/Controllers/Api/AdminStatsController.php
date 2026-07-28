@@ -186,6 +186,80 @@ class AdminStatsController extends Controller
     }
 
     /**
+     * The visit log behind the traffic numbers: one row per session start,
+     * with when it happened, which client it came from, the device, and what
+     * the visitor did afterwards (how long they stayed, how many listings they
+     * opened). This is what makes "are these real people?" answerable without
+     * shell access.
+     */
+    public function visitors(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'from' => ['nullable', 'date_format:Y-m-d', 'required_with:to'],
+            'to' => ['nullable', 'date_format:Y-m-d', 'required_with:from', 'after_or_equal:from'],
+            'platform' => ['sometimes', Rule::in(MetricEvent::PLATFORMS)],
+        ]);
+        $tz = config('marketplace.stats_timezone');
+
+        $query = MetricEvent::query()->where('metric_events.type', MetricEvent::TYPE_VISIT);
+        if (isset($data['from'], $data['to'])) {
+            $query->whereBetween('metric_events.created_at', [
+                CarbonImmutable::createFromFormat('Y-m-d', $data['from'], $tz)->startOfDay()->utc(),
+                CarbonImmutable::createFromFormat('Y-m-d', $data['to'], $tz)->endOfDay()->utc(),
+            ]);
+        }
+        if (isset($data['platform'])) {
+            $query->where('metric_events.platform', $data['platform']);
+        }
+
+        // What the same visitor did in the 30 minutes after landing: their last
+        // sign of life (dwell) and how many listings they opened.
+        $page = $query
+            ->leftJoin(DB::raw('LATERAL (
+                SELECT MAX(x.created_at) AS last_seen,
+                       COUNT(*) FILTER (WHERE x.type = \'listing_view\') AS views
+                FROM metric_events x
+                WHERE x.visitor_id = metric_events.visitor_id
+                  AND x.created_at >= metric_events.created_at
+                  AND x.created_at < metric_events.created_at + interval \'30 minutes\'
+            ) act'), fn ($join) => $join->on(DB::raw('true'), DB::raw('true')))
+            ->with('user:id,name')
+            ->select('metric_events.*', 'act.last_seen', 'act.views')
+            ->orderByDesc('metric_events.created_at')
+            ->paginate(min(200, max(1, $request->integer('per_page', 20))));
+
+        $rows = $page->getCollection()->map(function (MetricEvent $e) {
+            $client = MetricEvent::describeClient($e->user_agent, $e->platform);
+            $stayed = $e->last_seen ? max(0, strtotime((string) $e->last_seen) - strtotime((string) $e->created_at)) : 0;
+
+            return [
+                'id' => $e->id,
+                'at' => $e->created_at?->toIso8601String(),
+                'platform' => $e->platform,
+                'device' => $client['device'],
+                'os' => $client['os'],
+                'in_app' => $client['in_app'],
+                /** Seconds between landing and the visitor's last signal. */
+                'stayed_seconds' => $stayed,
+                'listing_views' => (int) ($e->views ?? 0),
+                'user' => $e->user ? ['id' => $e->user->id, 'name' => $e->user->name] : null,
+            ];
+        });
+
+        return response()->json([
+            'data' => $rows,
+            'meta' => [
+                'current_page' => $page->currentPage(),
+                'last_page' => $page->lastPage(),
+                'per_page' => $page->perPage(),
+                'total' => $page->total(),
+                'from' => $page->firstItem(),
+                'to' => $page->lastItem(),
+            ],
+        ]);
+    }
+
+    /**
      * Per-listing funnel: detail views, orders placed, orders completed, and
      * conversion (orders / views). Sortable; optional rolling window (?days=).
      */

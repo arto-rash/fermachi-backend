@@ -193,6 +193,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('stats', [AdminController::class, 'stats']);
         Route::get('stats/traffic', [AdminStatsController::class, 'traffic']);
         Route::get('stats/listings', [AdminStatsController::class, 'listings']);
+        Route::get('stats/visitors', [AdminStatsController::class, 'visitors']);
         Route::get('listings', [AdminController::class, 'listings']);
         Route::get('listings/{listing}', [AdminController::class, 'showListing']);
         Route::patch('listings/{listing}/approve', [AdminController::class, 'approveListing']);

@@ -255,6 +255,51 @@ class AdminStatsTest extends TestCase
         $this->assertLessThanOrEqual(24, count($res['series']));
     }
 
+    // ---- admin visitor log ------------------------------------------------
+
+    public function test_the_visitor_log_describes_the_client_and_its_activity(): void
+    {
+        $whatsapp = 'Mozilla/5.0 (Linux; Android 14; SM-A235F Build/UP1A; wv) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36';
+        MetricEvent::create(['type' => 'visit', 'visitor_id' => 'shared', 'platform' => 'web', 'user_agent' => $whatsapp, 'created_at' => now()->subMinutes(10)]);
+        // Same visitor, 4 minutes later: dwell + a listing opened.
+        MetricEvent::create(['type' => 'listing_view', 'visitor_id' => 'shared', 'platform' => 'web', 'created_at' => now()->subMinutes(8)]);
+        MetricEvent::create(['type' => 'heartbeat', 'visitor_id' => 'shared', 'platform' => 'web', 'created_at' => now()->subMinutes(6)]);
+
+        Sanctum::actingAs($this->admin());
+        $res = $this->getJson('/api/admin/stats/visitors')->assertOk()->json();
+
+        $this->assertCount(1, $res['data']); // heartbeats/views are not sessions
+        $row = $res['data'][0];
+        $this->assertSame('web', $row['platform']);
+        $this->assertSame('SM-A235F', $row['device']);
+        $this->assertSame('Android 14', $row['os']);
+        $this->assertTrue($row['in_app']); // opened from WhatsApp
+        $this->assertSame(1, $row['listing_views']);
+        $this->assertEqualsWithDelta(240, $row['stayed_seconds'], 5);
+    }
+
+    public function test_the_visitor_log_filters_by_date_and_platform(): void
+    {
+        $year = now()->year - 1;
+        MetricEvent::create(['type' => 'visit', 'visitor_id' => 'a', 'platform' => 'web', 'created_at' => now()->parse("{$year}-05-10 12:00")]);
+        MetricEvent::create(['type' => 'visit', 'visitor_id' => 'b', 'platform' => 'lp', 'created_at' => now()->parse("{$year}-05-10 12:00")]);
+        MetricEvent::create(['type' => 'visit', 'visitor_id' => 'c', 'platform' => 'web', 'created_at' => now()->parse("{$year}-06-10 12:00")]);
+
+        Sanctum::actingAs($this->admin());
+
+        $this->getJson("/api/admin/stats/visitors?from={$year}-05-01&to={$year}-05-31")
+            ->assertOk()->assertJsonPath('meta.total', 2);
+
+        $this->getJson("/api/admin/stats/visitors?from={$year}-05-01&to={$year}-05-31&platform=web")
+            ->assertOk()->assertJsonPath('meta.total', 1);
+    }
+
+    public function test_the_visitor_log_requires_an_admin(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+        $this->getJson('/api/admin/stats/visitors')->assertForbidden();
+    }
+
     // ---- admin per-listing stats ------------------------------------------
 
     public function test_listing_stats_report_views_orders_and_conversion(): void
