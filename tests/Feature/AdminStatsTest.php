@@ -199,6 +199,44 @@ class AdminStatsTest extends TestCase
         $this->getJson('/api/admin/stats/traffic?granularity=minute')->assertUnprocessable();
     }
 
+    public function test_a_custom_date_range_is_charted_inclusively(): void
+    {
+        $year = now()->year - 1;
+        $at = fn (string $d) => now()->parse("{$d} 12:00");
+        MetricEvent::create(['type' => 'visit', 'visitor_id' => 'in1', 'platform' => 'web', 'created_at' => $at("{$year}-03-10")]);
+        MetricEvent::create(['type' => 'visit', 'visitor_id' => 'in2', 'platform' => 'web', 'created_at' => $at("{$year}-03-12")]); // last day, inclusive
+        MetricEvent::create(['type' => 'visit', 'visitor_id' => 'out', 'platform' => 'web', 'created_at' => $at("{$year}-03-13")]);
+
+        Sanctum::actingAs($this->admin());
+        $res = $this->getJson("/api/admin/stats/traffic?from={$year}-03-10&to={$year}-03-12")
+            ->assertOk()
+            ->assertJsonPath('period.custom', true)
+            ->assertJsonPath('period.has_next', false)
+            ->json();
+
+        $this->assertSame(2, $res['totals']['visits']);
+        $this->assertCount(3, $res['series']); // 3 daily buckets
+        $this->assertSame("{$year}-03-10", $res['period']['start']);
+        $this->assertSame("{$year}-03-12", $res['period']['end']);
+    }
+
+    public function test_a_long_custom_range_buckets_by_month(): void
+    {
+        Sanctum::actingAs($this->admin());
+        $year = now()->year - 1;
+        $res = $this->getJson("/api/admin/stats/traffic?from={$year}-01-01&to={$year}-12-31")->assertOk()->json();
+        $this->assertSame('month', $res['granularity']);
+        $this->assertCount(12, $res['series']);
+    }
+
+    public function test_a_reversed_custom_range_is_rejected(): void
+    {
+        Sanctum::actingAs($this->admin());
+        $this->getJson('/api/admin/stats/traffic?from=2026-03-10&to=2026-03-01')->assertUnprocessable();
+        // `to` without `from` is incomplete.
+        $this->getJson('/api/admin/stats/traffic?to=2026-03-01')->assertUnprocessable();
+    }
+
     public function test_an_anchored_past_day_returns_24_hour_buckets(): void
     {
         Sanctum::actingAs($this->admin());

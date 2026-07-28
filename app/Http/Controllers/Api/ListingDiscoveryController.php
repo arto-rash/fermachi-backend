@@ -122,6 +122,7 @@ class ListingDiscoveryController extends Controller
             'user_id' => $viewer?->id,
             'visitor_id' => substr((string) $request->header('X-Visitor-Id'), 0, 64) ?: null,
             'platform' => in_array($platform, MetricEvent::PLATFORMS, true) ? $platform : null,
+            'user_agent' => substr((string) $request->userAgent(), 0, 255) ?: null,
             'created_at' => now(),
         ]), report: false);
     }

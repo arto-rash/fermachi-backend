@@ -15,7 +15,7 @@ class MetricEvent extends Model
 
     public $timestamps = false;
 
-    protected $fillable = ['type', 'visitor_id', 'user_id', 'listing_id', 'platform', 'created_at'];
+    protected $fillable = ['type', 'visitor_id', 'user_id', 'listing_id', 'platform', 'user_agent', 'created_at'];
 
     /**
      * Crawlers, scanners and preview fetchers execute JS too, so they would

@@ -34,6 +34,7 @@ class MetricsController extends Controller
             'type' => $request->boolean('new_session') ? MetricEvent::TYPE_VISIT : MetricEvent::TYPE_HEARTBEAT,
             'visitor_id' => $data['visitor_id'],
             'platform' => $data['platform'],
+            'user_agent' => substr((string) $request->userAgent(), 0, 255) ?: null,
             'user_id' => $request->user('sanctum')?->id,
             'created_at' => now(),
         ]);

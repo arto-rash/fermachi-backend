@@ -37,27 +37,46 @@ class AdminStatsController extends Controller
         $data = $request->validate([
             'granularity' => ['sometimes', Rule::in(self::GRANULARITIES)],
             'date' => ['sometimes', 'date_format:Y-m-d'],
+            // Custom range (the date picker); inclusive of both days. `nullable`
+            // rather than `sometimes` so required_with still binds the pair.
+            'from' => ['nullable', 'date_format:Y-m-d', 'required_with:to'],
+            'to' => ['nullable', 'date_format:Y-m-d', 'required_with:from', 'after_or_equal:from'],
         ]);
-        $granularity = $data['granularity'] ?? 'day';
         $tz = config('marketplace.stats_timezone');
         $now = CarbonImmutable::now($tz);
+        $custom = isset($data['from'], $data['to']);
 
-        $anchor = isset($data['date'])
-            ? CarbonImmutable::createFromFormat('Y-m-d', $data['date'], $tz)->startOfDay()
-            : $now;
-        if ($anchor->greaterThan($now)) {
-            $anchor = $now;
+        if ($custom) {
+            $start = CarbonImmutable::createFromFormat('Y-m-d', $data['from'], $tz)->startOfDay();
+            $end = CarbonImmutable::createFromFormat('Y-m-d', $data['to'], $tz)->startOfDay()->addDay();
+            $prevStart = $start->sub($start->diffAsCarbonInterval($end));
+            // Bucket the span at a readable resolution unless one was asked for.
+            $spanDays = max(1, $start->diffInDays($end));
+            $granularity = $data['granularity'] ?? match (true) {
+                $spanDays <= 2 => 'hour',
+                $spanDays <= 92 => 'day',
+                $spanDays <= 730 => 'month',
+                default => 'year',
+            };
+        } else {
+            $granularity = $data['granularity'] ?? 'day';
+            $anchor = isset($data['date'])
+                ? CarbonImmutable::createFromFormat('Y-m-d', $data['date'], $tz)->startOfDay()
+                : $now;
+            if ($anchor->greaterThan($now)) {
+                $anchor = $now;
+            }
+
+            // The window the anchor falls in, its exclusive end, and where the
+            // equally-sized previous window starts (for the delta chips).
+            [$start, $end, $prevStart] = match ($granularity) {
+                'hour' => [$s = $anchor->startOfDay(), $s->addDay(), $s->subDay()],
+                'day' => [$s = $anchor->startOfMonth(), $s->addMonth(), $s->subMonth()],
+                'week' => [$s = $anchor->startOfWeek()->subWeeks(11), $s->addWeeks(12), $s->subWeeks(12)],
+                'month' => [$s = $anchor->startOfYear(), $s->addYear(), $s->subYear()],
+                'year' => [$s = $anchor->startOfYear()->subYears(4), $s->addYears(5), $s->subYears(5)],
+            };
         }
-
-        // The window the anchor falls in, its exclusive end, and where the
-        // equally-sized previous window starts (for the delta chips).
-        [$start, $end, $prevStart] = match ($granularity) {
-            'hour' => [$s = $anchor->startOfDay(), $s->addDay(), $s->subDay()],
-            'day' => [$s = $anchor->startOfMonth(), $s->addMonth(), $s->subMonth()],
-            'week' => [$s = $anchor->startOfWeek()->subWeeks(11), $s->addWeeks(12), $s->subWeeks(12)],
-            'month' => [$s = $anchor->startOfYear(), $s->addYear(), $s->subYear()],
-            'year' => [$s = $anchor->startOfYear()->subYears(4), $s->addYears(5), $s->subYears(5)],
-        };
 
         // One pass over the window; visits = session starts, visitors = unique
         // devices (visit or heartbeat), listing_views for the second series.
@@ -143,13 +162,14 @@ class AdminStatsController extends Controller
             'granularity' => $granularity,
             'timezone' => $tz,
             'period' => [
+                'custom' => $custom,
                 'start' => $start->format('Y-m-d'),
                 // Inclusive last day, for the header label.
                 'end' => $end->subDay()->format('Y-m-d'),
-                // Anchor dates the prev/next arrows navigate to.
+                // Anchor dates the prev/next arrows navigate to (preset mode).
                 'prev_date' => $start->subDay()->format('Y-m-d'),
                 'next_date' => $end->format('Y-m-d'),
-                'has_next' => $end->lessThanOrEqualTo($now),
+                'has_next' => ! $custom && $end->lessThanOrEqualTo($now),
             ],
             'live' => ['total' => $liveTotal, 'by_platform' => $liveByPlatform],
             'series' => $series,
