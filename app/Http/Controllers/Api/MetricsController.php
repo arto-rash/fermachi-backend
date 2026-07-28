@@ -24,6 +24,12 @@ class MetricsController extends Controller
             'new_session' => ['sometimes', 'boolean'],
         ]);
 
+        // Silently accept-and-drop automated traffic (crawlers render JS too);
+        // 204 either way so bots learn nothing. Native mobile is exempt.
+        if ($data['platform'] !== 'mobile' && MetricEvent::isAutomatedUa($request->userAgent())) {
+            return response()->noContent();
+        }
+
         MetricEvent::create([
             'type' => $request->boolean('new_session') ? MetricEvent::TYPE_VISIT : MetricEvent::TYPE_HEARTBEAT,
             'visitor_id' => $data['visitor_id'],

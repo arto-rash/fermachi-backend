@@ -112,6 +112,10 @@ class ListingDiscoveryController extends Controller
             return;
         }
         $platform = $request->header('X-Platform');
+        // Crawlers opening listing pages are not demand (mobile's native UA is exempt).
+        if ($platform !== 'mobile' && MetricEvent::isAutomatedUa($request->userAgent())) {
+            return;
+        }
         rescue(fn () => MetricEvent::create([
             'type' => MetricEvent::TYPE_LISTING_VIEW,
             'listing_id' => $listing->id,

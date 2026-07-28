@@ -72,6 +72,30 @@ class AdminStatsTest extends TestCase
         ])->assertUnprocessable();
     }
 
+    public function test_bot_visits_are_accepted_but_not_recorded(): void
+    {
+        $this->postJson('/api/metrics/visit', [
+            'visitor_id' => 'v-bot',
+            'platform' => 'web',
+            'new_session' => true,
+        ], ['User-Agent' => 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'])
+            ->assertNoContent();
+
+        $this->assertDatabaseCount('metric_events', 0);
+    }
+
+    public function test_the_native_mobile_ua_is_exempt_from_the_bot_filter(): void
+    {
+        // Android's networking stack identifies as okhttp; that's a person.
+        $this->postJson('/api/metrics/visit', [
+            'visitor_id' => 'v-android',
+            'platform' => 'mobile',
+            'new_session' => true,
+        ], ['User-Agent' => 'okhttp/4.12.0'])->assertNoContent();
+
+        $this->assertDatabaseCount('metric_events', 1);
+    }
+
     // ---- listing view recording -------------------------------------------
 
     public function test_opening_a_listing_records_a_view(): void
@@ -88,6 +112,17 @@ class AdminStatsTest extends TestCase
             'visitor_id' => 'v-1',
             'platform' => 'web',
         ]);
+    }
+
+    public function test_crawler_listing_opens_are_not_counted(): void
+    {
+        $listing = Listing::factory()->create();
+
+        $this->withHeaders(['User-Agent' => 'python-requests/2.31.0'])
+            ->getJson("/api/listings/{$listing->id}")
+            ->assertOk();
+
+        $this->assertDatabaseCount('metric_events', 0);
     }
 
     public function test_owner_and_admin_opens_are_not_counted(): void
