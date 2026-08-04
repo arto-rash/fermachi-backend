@@ -195,7 +195,12 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('stats/listings', [AdminStatsController::class, 'listings']);
         Route::get('stats/visitors', [AdminStatsController::class, 'visitors']);
         Route::get('listings', [AdminController::class, 'listings']);
-        Route::get('listings/{listing}', [AdminController::class, 'showListing']);
+        // withTrashed: the "listing awaiting approval" notification outlives the
+        // listing it points at — a seller can withdraw a submission before an
+        // admin gets to it. Resolving trashed rows here lets the review page say
+        // so, instead of 404ing on a link we sent ourselves. Approve/reject keep
+        // the default binding: a deleted listing must not be moderatable.
+        Route::get('listings/{listing}', [AdminController::class, 'showListing'])->withTrashed();
         Route::patch('listings/{listing}/approve', [AdminController::class, 'approveListing']);
         Route::patch('listings/{listing}/reject', [AdminController::class, 'rejectListing']);
         Route::get('support', [SupportController::class, 'adminIndex']);

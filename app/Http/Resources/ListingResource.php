@@ -46,6 +46,10 @@ class ListingResource extends JsonResource
             'approval_status' => $this->approval_status?->value,
             'approved_at' => $this->approved_at?->toIso8601String(),
             'rejection_reason' => $this->rejection_reason,
+            // Null for every live listing. Only the admin review route resolves
+            // trashed rows, and it needs to tell the admin the submission was
+            // withdrawn rather than present it as still moderatable.
+            'deleted_at' => $this->deleted_at?->toIso8601String(),
             'is_premium' => $this->isPremium(),
             'premium_until' => $this->premium_until?->toIso8601String(),
             'provider' => UserResource::make($this->whenLoaded('provider')),

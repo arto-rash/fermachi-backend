@@ -8,6 +8,7 @@ use App\Enums\ListingType;
 use App\Enums\PriceUnit;
 use App\Enums\UserRole;
 use App\Models\Category;
+use App\Models\Listing;
 use App\Models\User;
 use App\Notifications\ListingApprovedNotification;
 use App\Notifications\ListingPhotosRemovedNotification;
@@ -221,6 +222,45 @@ class ListingModerationTest extends TestCase
         $this->getJson("/api/admin/listings/$id")->assertOk()
             ->assertJsonPath('data.id', $id)
             ->assertJsonPath('data.approval_status', ApprovalStatus::Pending->value);
+    }
+
+    /**
+     * The "listing awaiting approval" notification outlives the listing: a
+     * seller can withdraw a submission before an admin opens it. The review
+     * route must still resolve it — otherwise the link we sent 404s, which the
+     * web app surfaced as a server error page.
+     */
+    public function test_admin_can_fetch_a_withdrawn_submission(): void
+    {
+        $id = $this->createListing();
+        Listing::findOrFail($id)->delete();
+
+        Sanctum::actingAs($this->admin);
+        $response = $this->getJson("/api/admin/listings/$id")->assertOk()
+            ->assertJsonPath('data.id', $id)
+            ->assertJsonPath('data.approval_status', ApprovalStatus::Pending->value);
+
+        // The client keys off deleted_at to show "withdrawn" instead of the
+        // approve/reject controls, so it has to actually come back.
+        $this->assertNotNull($response->json('data.deleted_at'));
+    }
+
+    /** Resolving a withdrawn listing must not make it moderatable again. */
+    public function test_admin_cannot_moderate_a_withdrawn_submission(): void
+    {
+        $id = $this->createListing();
+        Listing::findOrFail($id)->delete();
+
+        Sanctum::actingAs($this->admin);
+        $this->patchJson("/api/admin/listings/$id/approve")->assertNotFound();
+        $this->patchJson("/api/admin/listings/$id/reject", ['reason' => 'x'])->assertNotFound();
+    }
+
+    /** An id that never existed is still a 404, trashed handling aside. */
+    public function test_admin_fetching_an_unknown_listing_404s(): void
+    {
+        Sanctum::actingAs($this->admin);
+        $this->getJson('/api/admin/listings/999999')->assertNotFound();
     }
 
     public function test_admin_can_remove_an_approved_listing_with_a_message(): void
