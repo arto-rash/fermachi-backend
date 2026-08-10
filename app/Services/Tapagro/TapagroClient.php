@@ -28,11 +28,16 @@ class TapagroClient
         private readonly string $language,
         private readonly int $timeout,
         private readonly string $userAgent,
+        private readonly ?string $proxy = null,
     ) {}
 
-    private function http(): PendingRequest
+    /**
+     * Protected so tests can assert how the request is configured (notably the
+     * proxy) without reaching the network.
+     */
+    protected function http(): PendingRequest
     {
-        return Http::baseUrl($this->baseUrl)
+        $request = Http::baseUrl($this->baseUrl)
             ->timeout($this->timeout)
             ->acceptJson()
             ->withHeaders([
@@ -42,6 +47,38 @@ class TapagroClient
             // 429/5xx are transient on their side; three tries with a widening
             // gap costs us nothing and avoids hammering them on a blip.
             ->retry(3, 1000, throw: false);
+
+        // Tapagro doesn't answer every network. Routing through a host they do
+        // accept is the difference between a working nightly sync and a daily
+        // connection timeout.
+        if ($this->proxy !== null) {
+            $request->withOptions(['proxy' => $this->proxy]);
+        }
+
+        return $request;
+    }
+
+    /**
+     * One cheap request, for `tapagro:sync --check`. Returns what happened
+     * rather than throwing, so the command can report it plainly.
+     *
+     * @return array{ok: bool, detail: string}
+     */
+    public function check(): array
+    {
+        try {
+            $res = $this->http()->get('/public/ecommerce/products', ['page' => 0, 'size' => 1]);
+        } catch (\Throwable $e) {
+            return ['ok' => false, 'detail' => $e->getMessage()];
+        }
+
+        if (! $res->successful()) {
+            return ['ok' => false, 'detail' => "HTTP {$res->status()}: ".mb_substr((string) $res->body(), 0, 200)];
+        }
+
+        $total = (int) ($res->json()['totalElements'] ?? 0);
+
+        return ['ok' => true, 'detail' => "reachable, {$total} products upstream"];
     }
 
     /**

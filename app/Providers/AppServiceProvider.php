@@ -52,6 +52,7 @@ class AppServiceProvider extends ServiceProvider
                 language: (string) config('marketplace.tapagro.language', 'AZE'),
                 timeout: (int) config('marketplace.tapagro.timeout', 30),
                 userAgent: (string) config('marketplace.tapagro.user_agent'),
+                proxy: config('marketplace.tapagro.proxy'),
             );
         });
 

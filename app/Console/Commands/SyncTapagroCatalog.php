@@ -28,6 +28,7 @@ use Throwable;
 class SyncTapagroCatalog extends Command
 {
     protected $signature = 'tapagro:sync
+        {--check : Make one request and report whether their API is reachable, then stop}
         {--dry-run : Map everything and report, write nothing}
         {--limit=0 : Stop after this many products (0 = the whole catalogue)}
         {--details : Instead of the list pass, enrich existing rows from their detail endpoint}
@@ -43,9 +44,37 @@ class SyncTapagroCatalog extends Command
             return self::SUCCESS;
         }
 
+        if ($this->option('check')) {
+            return $this->check($client);
+        }
+
         return $this->option('details')
             ? $this->enrich($client, $mapper)
             : $this->importFeeds($client, $mapper);
+    }
+
+    /**
+     * Can we actually reach them from this host? Worth its own flag: they
+     * refuse some hosting ranges outright, and finding that out from a failed
+     * 03:00 run is a slow way to learn it.
+     */
+    private function check(TapagroClient $client): int
+    {
+        $proxy = config('marketplace.tapagro.proxy');
+        $this->line('Proxy: '.($proxy ? preg_replace('#://[^@/]+@#', '://<credentials>@', (string) $proxy) : 'none (direct connection)'));
+
+        $result = $client->check();
+
+        if ($result['ok']) {
+            $this->info("Tapagro is reachable: {$result['detail']}");
+
+            return self::SUCCESS;
+        }
+
+        $this->error("Tapagro is NOT reachable: {$result['detail']}");
+        $this->line('If this host is blocked upstream, set TAPAGRO_PROXY to a host they answer.');
+
+        return self::FAILURE;
     }
 
     private function importFeeds(TapagroClient $client, TapagroMapper $mapper): int

@@ -49,6 +49,12 @@ return [
         'timeout' => (int) env('TAPAGRO_TIMEOUT', 30),
         // Identify ourselves so their operators can see who is calling.
         'user_agent' => env('TAPAGRO_USER_AGENT', 'FermachiBot/1.0 (+https://fermachi.com; catalogue referral sync)'),
+        // Optional outbound proxy, e.g. "http://user:pass@host:3128". Tapagro
+        // refuses connections from some hosting ranges (our Hetzner/FI server
+        // times out at the TCP level while a local machine connects fine), so
+        // the sync can be routed through a host they do answer. Unset means a
+        // direct connection. Run `tapagro:sync --check` to test one.
+        'proxy' => env('TAPAGRO_PROXY') ?: null,
         // How long an enriched detail record is trusted before we refetch it.
         'detail_ttl_hours' => (int) env('TAPAGRO_DETAIL_TTL_HOURS', 24),
         // Seconds to wait before each attempt at a failed page. Rides out the

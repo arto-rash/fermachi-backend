@@ -309,6 +309,61 @@ class ExternalListingTest extends TestCase
         $this->getJson('/api/listings')->assertOk()->assertJsonCount(2, 'data');
     }
 
+    public function test_requests_go_direct_when_no_proxy_is_configured(): void
+    {
+        config()->set('marketplace.tapagro.proxy', null);
+
+        $this->assertArrayNotHasKey('proxy', $this->clientOptions());
+    }
+
+    public function test_requests_route_through_the_proxy_when_one_is_configured(): void
+    {
+        // Tapagro refuses some hosting ranges outright, so the sync has to be
+        // routable through a host they answer.
+        config()->set('marketplace.tapagro.proxy', 'http://user:pass@proxy.example:3128');
+
+        $this->assertSame('http://user:pass@proxy.example:3128', $this->clientOptions()['proxy'] ?? null);
+    }
+
+    public function test_check_reports_reachability_without_writing_anything(): void
+    {
+        $catalogue = [$this->fakeProduct(1, 'Karbamid')];
+        $this->fakeCatalogue($catalogue);
+
+        $this->artisan('tapagro:sync --check')->assertSuccessful();
+        $this->assertSame(0, Listing::query()->external()->count());
+
+        // And it fails loudly when they can't be reached, so a blocked host is
+        // found by running one command rather than by a silent 03:00 run.
+        $catalogue = null;
+        $this->artisan('tapagro:sync --check')->assertFailed();
+    }
+
+    /**
+     * The Guzzle options the client would send, without touching the network.
+     *
+     * @return array<string, mixed>
+     */
+    private function clientOptions(): array
+    {
+        $client = app(TapagroClient::class);
+
+        return (new class($client) extends TapagroClient
+        {
+            public function __construct(private readonly TapagroClient $inner)
+            {
+                //
+            }
+
+            public function optionsFor(): array
+            {
+                $http = (fn () => $this->http())->call($this->inner);
+
+                return $http->getOptions();
+            }
+        })->optionsFor();
+    }
+
     public function test_sync_is_a_no_op_when_disabled(): void
     {
         config()->set('marketplace.tapagro.enabled', false);
