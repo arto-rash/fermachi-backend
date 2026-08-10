@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\ApprovalStatus;
+use App\Enums\ListingSource;
 use App\Enums\ListingStatus;
 use App\Enums\ListingType;
 use App\Enums\PriceUnit;
@@ -43,6 +44,11 @@ class Listing extends Model
         'approved_by',
         'rejection_reason',
         'premium_until',
+        'source',
+        'external_id',
+        'external_url',
+        'external_store_name',
+        'synced_at',
     ];
 
     protected function casts(): array
@@ -52,8 +58,10 @@ class Listing extends Model
             'status' => ListingStatus::class,
             'price_unit' => PriceUnit::class,
             'approval_status' => ApprovalStatus::class,
+            'source' => ListingSource::class,
             'approved_at' => 'datetime',
             'premium_until' => 'datetime',
+            'synced_at' => 'datetime',
             'photos' => 'array',
             'attributes' => 'array',
             'price' => 'decimal:2',
@@ -94,6 +102,28 @@ class Listing extends Model
     public function isPremium(): bool
     {
         return $this->premium_until !== null && $this->premium_until->isFuture();
+    }
+
+    /**
+     * Imported from a partner catalogue. These render as normal cards but are
+     * referral-only: no booking, order, payment, review or premium may touch
+     * them, and the importer owns their content.
+     */
+    public function isExternal(): bool
+    {
+        return ($this->source ?? ListingSource::Fermachi)->isExternal();
+    }
+
+    /** Our members' own listings. */
+    public function scopeNative(Builder $q): Builder
+    {
+        return $q->where('source', ListingSource::Fermachi->value);
+    }
+
+    /** Imported partner listings. */
+    public function scopeExternal(Builder $q): Builder
+    {
+        return $q->where('source', '!=', ListingSource::Fermachi->value);
     }
 
     public function scopeAvailable(Builder $q): Builder

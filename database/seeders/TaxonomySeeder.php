@@ -24,6 +24,38 @@ use Illuminate\Support\Facades\DB;
  */
 class TaxonomySeeder extends Seeder
 {
+    /**
+     * Roots that didn't exist in CatalogSeeder's original 20 and are created
+     * here if missing. Keyed by slug so re-running is a no-op.
+     *
+     * @var array<string, array{type: string, name: string, default_price_unit: string, description: string}>
+     */
+    public const ROOTS = [
+        'plant-protection' => [
+            'type' => 'goods',
+            'name' => 'Bitki mühafizəsi',
+            'default_price_unit' => 'per_item',
+            'description' => 'Herbisid, insektisid və fungisidlər.',
+        ],
+        // Machinery sold outright, as opposed to the rental roots (traktor,
+        // biçərdöyən…). Filing a for-sale tractor under the rental tree would
+        // make "rent a tractor" return machines nobody can rent.
+        'machinery-sale' => [
+            'type' => 'goods',
+            'name' => 'Texnika və avadanlıq satışı',
+            'default_price_unit' => 'per_item',
+            'description' => 'Satılan texnika, avadanlıq və ehtiyat hissələri.',
+        ],
+        // Lab and remote-sensing services that don't fit the field-work roots
+        // (şumlama, çiləmə…). Torpaq analizi keeps its own root.
+        'agro-services' => [
+            'type' => 'service',
+            'name' => 'Aqro xidmətlər',
+            'default_price_unit' => 'per_item',
+            'description' => 'Laboratoriya analizləri və sahə müşahidəsi.',
+        ],
+    ];
+
     /** @var array<string, array<int, array{slug: string, name: string, children?: array<int, array{slug: string, name: string}>}>> */
     public const TREE = [
         'fertilizer' => [
@@ -66,6 +98,28 @@ class TaxonomySeeder extends Seeder
             ['slug' => 'seed-forage', 'name' => 'Yem bitkiləri', 'children' => [
                 ['slug' => 'seed-alfalfa', 'name' => 'Yonca toxumu'],
             ]],
+            ['slug' => 'seedlings', 'name' => 'Tinglər'],
+        ],
+        'machinery-sale' => [
+            ['slug' => 'machinery-for-sale', 'name' => 'Texnika'],
+            ['slug' => 'equipment-for-sale', 'name' => 'Avadanlıqlar'],
+            ['slug' => 'irrigation-systems', 'name' => 'Suvarma sistemləri'],
+            ['slug' => 'spare-parts', 'name' => 'Ehtiyat hissələri'],
+            ['slug' => 'trailers', 'name' => 'Qoşqular'],
+            ['slug' => 'smart-farming', 'name' => 'Ağıllı həllər'],
+        ],
+        'agro-services' => [
+            ['slug' => 'agrotech-services', 'name' => 'Aqrotexniki xidmətlər'],
+            ['slug' => 'water-analysis', 'name' => 'Suvarma suyunun analizi'],
+            ['slug' => 'plant-analysis', 'name' => 'Bitki analizi'],
+            ['slug' => 'seed-analysis', 'name' => 'Toxum analizi'],
+            ['slug' => 'drone-survey', 'name' => 'Dron müşahidəsi'],
+            ['slug' => 'satellite-monitoring', 'name' => 'Peyk müşahidəsi'],
+            ['slug' => 'geodesy', 'name' => 'Geodeziya xidmətləri'],
+            ['slug' => 'proximal-sensing', 'name' => 'Proksimal sensor xidmətləri'],
+            ['slug' => 'climate-data', 'name' => 'Uzunmüddətli iqlim məlumatları'],
+            ['slug' => 'gps-services', 'name' => 'GPS xidmətləri'],
+            ['slug' => 'other-services', 'name' => 'Digər xidmətlər'],
         ],
         'plant-protection' => [
             ['slug' => 'herbicides', 'name' => 'Herbisidlər'],
@@ -93,14 +147,13 @@ class TaxonomySeeder extends Seeder
     {
         $now = now();
 
-        // "Bitki mühafizəsi" is a new root: pesticides were previously homeless.
-        if (! DB::table('categories')->where('slug', 'plant-protection')->exists()) {
-            DB::table('categories')->insert([
-                'slug' => 'plant-protection',
-                'type' => 'goods',
-                'name' => 'Bitki mühafizəsi',
-                'default_price_unit' => 'per_item',
-                'description' => 'Herbisid, insektisid və fungisidlər.',
+        // Roots that CatalogSeeder's original 20 didn't cover.
+        foreach (self::ROOTS as $slug => $root) {
+            if (DB::table('categories')->where('slug', $slug)->exists()) {
+                continue;
+            }
+            DB::table('categories')->insert($root + [
+                'slug' => $slug,
                 'is_active' => true,
                 'created_at' => $now,
                 'updated_at' => $now,

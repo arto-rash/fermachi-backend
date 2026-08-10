@@ -36,4 +36,23 @@ return [
 
     // Admin traffic stats are bucketed in this timezone (hour/day boundaries).
     'stats_timezone' => env('MARKET_STATS_TIMEZONE', 'Asia/Baku'),
+
+    // Imported partner catalogue (tapagro.az). These listings are referral-only:
+    // they render as normal cards and link out, and every transactable path
+    // rejects them server-side. See App\Services\Tapagro.
+    'tapagro' => [
+        'enabled' => (bool) env('TAPAGRO_ENABLED', true),
+        'base_url' => env('TAPAGRO_BASE_URL', 'https://api.tapagro.az/tapagro/api'),
+        // Their API demands a three-letter code and 400s without the header.
+        'language' => env('TAPAGRO_LANGUAGE', 'AZE'),
+        'page_size' => (int) env('TAPAGRO_PAGE_SIZE', 100),
+        'timeout' => (int) env('TAPAGRO_TIMEOUT', 30),
+        // Identify ourselves so their operators can see who is calling.
+        'user_agent' => env('TAPAGRO_USER_AGENT', 'FermachiBot/1.0 (+https://fermachi.com; catalogue referral sync)'),
+        // How long an enriched detail record is trusted before we refetch it.
+        'detail_ttl_hours' => (int) env('TAPAGRO_DETAIL_TTL_HOURS', 24),
+        // Seconds to wait before each attempt at a failed page. Rides out the
+        // short outages that would otherwise abandon a whole run.
+        'retry_waits' => [0, 3, 10],
+    ],
 ];

@@ -1,0 +1,272 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Enums\ListingSource;
+use App\Enums\ListingStatus;
+use App\Models\Listing;
+use App\Services\Tapagro\TapagroClient;
+use App\Services\Tapagro\TapagroMapper;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
+use Throwable;
+
+/**
+ * Pulls tapagro.az's public catalogue into `listings` as referral-only rows.
+ *
+ * Two passes, deliberately separate:
+ *
+ * - the list pass walks every page of both feeds and upserts the card-level
+ *   fields. That's ~180 requests and everything a card needs;
+ * - `--details` enriches N rows with description, unit and specs, one request
+ *   per product. Never run over the whole catalogue in one go - it would be
+ *   17k requests at their expense for data most members never open.
+ *
+ * Products that vanish from the feed are marked `inactive`, never deleted, so a
+ * bad upstream day can't wipe the catalogue and a returning product keeps its id.
+ */
+class SyncTapagroCatalog extends Command
+{
+    protected $signature = 'tapagro:sync
+        {--dry-run : Map everything and report, write nothing}
+        {--limit=0 : Stop after this many products (0 = the whole catalogue)}
+        {--details : Instead of the list pass, enrich existing rows from their detail endpoint}
+        {--chunk=200 : How many rows the --details pass enriches per run}';
+
+    protected $description = 'Import the tapagro.az catalogue as referral-only listings';
+
+    public function handle(TapagroClient $client, TapagroMapper $mapper): int
+    {
+        if (! config('marketplace.tapagro.enabled')) {
+            $this->warn('Tapagro sync is disabled (TAPAGRO_ENABLED=false).');
+
+            return self::SUCCESS;
+        }
+
+        return $this->option('details')
+            ? $this->enrich($client, $mapper)
+            : $this->importFeeds($client, $mapper);
+    }
+
+    private function importFeeds(TapagroClient $client, TapagroMapper $mapper): int
+    {
+        $dryRun = (bool) $this->option('dry-run');
+        $limit = (int) $this->option('limit');
+        $size = (int) config('marketplace.tapagro.page_size', 100);
+
+        $seen = [];
+        $stats = ['upserted' => 0, 'skipped' => 0];
+        $unmapped = [];
+
+        foreach ([
+            ['products', fn (int $p) => $client->products($p, $size), fn (array $i) => $mapper->mapProduct($i)],
+            ['farmer products', fn (int $p) => $client->farmerProducts($p, $size), fn (array $i) => $mapper->mapFarmerProduct($i)],
+        ] as [$label, $fetch, $map]) {
+            $page = 0;
+            $pages = 1;
+
+            do {
+                $result = $this->fetchPage($fetch, $page, $label);
+
+                if ($result === null) {
+                    // Bail out without touching what we already have. Crucially
+                    // deactivateVanished() never runs on this path: a network
+                    // blip halfway through must not read as "the other 9k
+                    // products were withdrawn" and hide the catalogue.
+                    $this->error('Aborting; already-synced rows are left as they are.');
+
+                    return self::FAILURE;
+                }
+
+                $pages = max($result['totalPages'], 1);
+                if ($page === 0) {
+                    $this->info("Tapagro {$label}: {$result['totalElements']} items across {$pages} pages.");
+                }
+
+                foreach ($result['content'] as $item) {
+                    $row = $map($item);
+
+                    if ($row === null) {
+                        $stats['skipped']++;
+                        $key = data_get($item, 'subcategory.id').' '.data_get($item, 'subcategory.name');
+                        $unmapped[$key] = ($unmapped[$key] ?? 0) + 1;
+
+                        continue;
+                    }
+
+                    $seen[] = $row['external_id'];
+                    $stats['upserted']++;
+
+                    if (! $dryRun) {
+                        $this->upsert($row);
+                    }
+
+                    if ($limit > 0 && $stats['upserted'] >= $limit) {
+                        break 3; // out of the page, the feed and the feed list
+                    }
+                }
+
+                $page++;
+            } while ($page < $pages);
+        }
+
+        $this->table(
+            ['metric', 'value'],
+            [
+                ['upserted', $stats['upserted']],
+                ['skipped (no category mapping)', $stats['skipped']],
+                ['mode', $dryRun ? 'dry run, nothing written' : 'written'],
+            ]
+        );
+
+        if ($unmapped !== []) {
+            $this->warn('Unmapped Tapagro categories (add them to TapagroMapper::CATEGORY_MAP):');
+            foreach ($unmapped as $key => $count) {
+                $this->line("  {$key}: {$count}");
+            }
+        }
+
+        if (! $dryRun && $limit === 0) {
+            $this->deactivateVanished($seen);
+        }
+
+        return self::SUCCESS;
+    }
+
+    /**
+     * One page, with a patient retry. The client already retries inside a
+     * request; this covers the longer outages (a DNS blip took out a mid-run
+     * page during development) where waiting a few seconds is what fixes it.
+     *
+     * @param  callable(int): array{content: array<int, array<string, mixed>>, totalPages: int, totalElements: int}  $fetch
+     * @return array{content: array<int, array<string, mixed>>, totalPages: int, totalElements: int}|null  null once the page is genuinely unreachable
+     */
+    private function fetchPage(callable $fetch, int $page, string $label): ?array
+    {
+        foreach ((array) config('marketplace.tapagro.retry_waits', [0, 3, 10]) as $attempt => $wait) {
+            if ($wait > 0) {
+                sleep($wait);
+            }
+
+            try {
+                return $fetch($page);
+            } catch (Throwable $e) {
+                $this->warn("Tapagro {$label} page {$page} attempt ".($attempt + 1)." failed: {$e->getMessage()}");
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Upsert on (source, external_id). `created_at` is only set on insert, and
+     * the row's own moderation/premium columns are left alone so an admin action
+     * isn't undone by the next sync.
+     *
+     * @param  array<string, mixed>  $row
+     */
+    private function upsert(array $row): void
+    {
+        Listing::query()->updateOrCreate(
+            ['source' => $row['source'], 'external_id' => $row['external_id']],
+            $row,
+        );
+    }
+
+    /**
+     * Anything we didn't see this run is hidden rather than deleted: discovery
+     * only returns `available`, so an inactive row disappears from the feed but
+     * keeps its id, category and any links pointing at it.
+     *
+     * @param  array<int, string>  $seen
+     */
+    private function deactivateVanished(array $seen): void
+    {
+        $stale = Listing::query()
+            ->where('source', ListingSource::Tapagro->value)
+            ->where('status', '!=', ListingStatus::Inactive->value)
+            ->whereNotIn('external_id', $seen)
+            ->count();
+
+        if ($stale === 0) {
+            $this->info('No stale Tapagro listings.');
+
+            return;
+        }
+
+        // Chunked: whereNotIn with 17k bindings is fine in Postgres, but the
+        // update itself is worth keeping off one long transaction.
+        DB::transaction(function () use ($seen) {
+            Listing::query()
+                ->where('source', ListingSource::Tapagro->value)
+                ->where('status', '!=', ListingStatus::Inactive->value)
+                ->whereNotIn('external_id', $seen)
+                ->update(['status' => ListingStatus::Inactive->value, 'synced_at' => now()]);
+        });
+
+        $this->info("Marked {$stale} vanished Tapagro listings inactive.");
+    }
+
+    /**
+     * Fill in description/unit/specs for rows whose detail we've never fetched
+     * or last fetched a while ago. Rate-limited by --chunk on purpose.
+     */
+    private function enrich(TapagroClient $client, TapagroMapper $mapper): int
+    {
+        $chunk = max((int) $this->option('chunk'), 1);
+        $dryRun = (bool) $this->option('dry-run');
+        $ttl = (int) config('marketplace.tapagro.detail_ttl_hours', 24);
+
+        $rows = Listing::query()
+            ->where('source', ListingSource::Tapagro->value)
+            // Farmer products have no detail endpoint of this shape.
+            ->where('external_id', 'not like', 'farmer-%')
+            ->where(fn ($q) => $q->whereNull('description')->orWhere('synced_at', '<', now()->subHours($ttl)))
+            ->orderBy('synced_at')
+            ->limit($chunk)
+            ->get();
+
+        if ($rows->isEmpty()) {
+            $this->info('Nothing to enrich.');
+
+            return self::SUCCESS;
+        }
+
+        $done = 0;
+        $gone = 0;
+
+        foreach ($rows as $listing) {
+            try {
+                $detail = $client->product($listing->external_id);
+            } catch (Throwable $e) {
+                $this->error("Detail {$listing->external_id} failed: {$e->getMessage()}");
+
+                continue;
+            }
+
+            if ($detail === null) {
+                // Withdrawn upstream. Hide it, same as the list pass would.
+                if (! $dryRun) {
+                    $listing->update(['status' => ListingStatus::Inactive->value, 'synced_at' => now()]);
+                }
+                $gone++;
+
+                continue;
+            }
+
+            $row = $mapper->mapProduct($detail + ['id' => $listing->external_id]);
+            if ($row === null) {
+                continue;
+            }
+
+            if (! $dryRun) {
+                $listing->update($row);
+            }
+            $done++;
+        }
+
+        $this->info("Enriched {$done} listings".($gone ? ", hid {$gone} withdrawn upstream" : '').($dryRun ? ' (dry run)' : '').'.');
+
+        return self::SUCCESS;
+    }
+}

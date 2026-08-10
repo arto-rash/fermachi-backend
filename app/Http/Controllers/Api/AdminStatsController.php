@@ -288,6 +288,9 @@ class AdminStatsController extends Controller
             ->groupBy('listing_id');
 
         $page = Listing::query()
+            // Partner rows have no seller and can't be ordered, so they have no
+            // conversion to report on.
+            ->native()
             ->leftJoinSub($views, 'v', 'v.listing_id', '=', 'listings.id')
             ->leftJoinSub($orders, 'o', 'o.listing_id', '=', 'listings.id')
             ->with('provider:id,name')

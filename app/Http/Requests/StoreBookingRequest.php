@@ -95,6 +95,15 @@ class StoreBookingRequest extends FormRequest
                     return; // the `exists` rule reports a missing listing
                 }
 
+                // Imported partner listings are referral-only: they carry no
+                // Fermachi seller, price or stock we control, so nothing can be
+                // transacted against them. Clients link out instead.
+                if ($listing->isExternal()) {
+                    $validator->errors()->add('listing_id', 'This listing is sold on a partner site and cannot be ordered through Fermachi.');
+
+                    return;
+                }
+
                 // Unified accounts: you cannot transact against your own listing.
                 if ($listing->provider_id === $this->user()->id) {
                     $validator->errors()->add('listing_id', 'You cannot book or buy your own listing.');

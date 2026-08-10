@@ -159,7 +159,9 @@ class AdminController extends Controller
             ? $request->string('status')->toString()
             : ApprovalStatus::Pending->value;
 
-        $query = Listing::query()->with(['provider.roles', 'category']);
+        // Imported partner listings are not ours to moderate and outnumber our
+        // own many times over; leaving them in would drown every admin screen.
+        $query = Listing::query()->native()->with(['provider.roles', 'category']);
         if ($status !== 'all') {
             $query->where('approval_status', $status);
         }
@@ -256,17 +258,22 @@ class AdminController extends Controller
             'users' => [
                 'total' => User::count(),
                 'members' => User::role(UserRole::Member->value)->count(),
-                'providers' => Listing::query()->distinct('provider_id')->count('provider_id'),
+                'providers' => Listing::query()->native()->distinct('provider_id')->count('provider_id'),
                 'suspended' => User::whereNotNull('suspended_at')->count(),
             ],
+            // Our own marketplace only. The imported partner catalogue is
+            // referral inventory, not business we transact, and it is many times
+            // larger - folding it in would make every figure here meaningless.
             'listings' => [
-                'total' => Listing::count(),
-                'available' => Listing::available()->count(),
-                'pending_approval' => Listing::where('approval_status', ApprovalStatus::Pending->value)->count(),
+                'total' => Listing::query()->native()->count(),
+                'available' => Listing::query()->native()->available()->count(),
+                'pending_approval' => Listing::query()->native()->where('approval_status', ApprovalStatus::Pending->value)->count(),
                 'by_type' => Listing::query()
+                    ->native()
                     ->selectRaw('type, COUNT(*) as count')
                     ->groupBy('type')
                     ->pluck('count', 'type'),
+                'external' => Listing::query()->external()->available()->count(),
             ],
             'bookings' => [
                 'total' => Booking::count(),

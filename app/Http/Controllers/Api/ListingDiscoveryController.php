@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Enums\ApprovalStatus;
+use App\Enums\ListingSource;
 use App\Enums\ListingStatus;
 use App\Enums\ListingType;
 use App\Http\Controllers\Controller;
@@ -69,10 +70,15 @@ class ListingDiscoveryController extends Controller
             );
         }
 
-        // Paid "premium" listings float to the top regardless of sort mode.
+        // Our own members outrank the imported partner catalogue, always and
+        // before anything else. That catalogue is far larger than ours, so
+        // without this every real seller would be buried under referral cards
+        // the platform earns nothing from. Premium then floats WITHIN each
+        // group, which keeps a paid promotion worth buying.
         // reorder() drops the distance ordering withinRadius() added so we can
-        // re-apply it below as the secondary sort.
+        // re-apply it below as the final sort.
         $query->reorder()
+            ->orderByRaw("(source = '".ListingSource::Fermachi->value."') desc")
             ->orderByRaw('(premium_until is not null and premium_until > now()) desc');
 
         if ($located) {

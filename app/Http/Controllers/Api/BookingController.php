@@ -702,6 +702,8 @@ class BookingController extends Controller
         // (we can't place them, so don't silently exclude them).
         $providerIds = Listing::query()
             ->available()
+            // Partner rows carry a null provider and nobody to notify.
+            ->native()
             ->where('category_id', $booking->category_id)
             ->where(function ($q) use ($haversine, $lat, $lng, $radiusKm) {
                 $q->whereNull('current_lat')

@@ -35,3 +35,8 @@ Artisan::command('bookings:expire-pending', function () {
 })->purpose('Cancel pending bookings whose scheduled time has passed');
 
 Schedule::command('bookings:expire-pending')->hourly();
+
+// Refresh the imported partner catalogue overnight, then trickle detail
+// enrichment through the day so we never fire 17k detail requests at once.
+Schedule::command('tapagro:sync')->dailyAt('03:00')->withoutOverlapping();
+Schedule::command('tapagro:sync --details --chunk=200')->hourly()->withoutOverlapping();

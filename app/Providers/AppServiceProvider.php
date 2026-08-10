@@ -19,6 +19,7 @@ use App\Services\Sms\ArraySmsDriver;
 use App\Services\Sms\AtlSmsDriver;
 use App\Services\Sms\LogSmsDriver;
 use App\Services\Sms\SmsDriver;
+use App\Services\Tapagro\TapagroClient;
 use Illuminate\Notifications\Events\NotificationSent;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -43,6 +44,15 @@ class AppServiceProvider extends ServiceProvider
                 'united' => new UnitedPaymentGateway($app->make(UnitedPaymentClient::class)),
                 default => new StubPaymentGateway,
             };
+        });
+
+        $this->app->singleton(TapagroClient::class, function () {
+            return new TapagroClient(
+                baseUrl: rtrim((string) config('marketplace.tapagro.base_url'), '/'),
+                language: (string) config('marketplace.tapagro.language', 'AZE'),
+                timeout: (int) config('marketplace.tapagro.timeout', 30),
+                userAgent: (string) config('marketplace.tapagro.user_agent'),
+            );
         });
 
         // Singletons: ArraySmsDriver is only useful to tests if they inspect the

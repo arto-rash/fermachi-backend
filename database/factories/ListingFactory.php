@@ -70,6 +70,23 @@ class ListingFactory extends Factory
         return $this->state(['approval_status' => ApprovalStatus::Pending->value]);
     }
 
+    /**
+     * An imported partner listing: no Fermachi provider, a link out instead of
+     * a booking, and already approved (the partner moderates its own sellers).
+     */
+    public function external(string $source = 'tapagro'): static
+    {
+        return $this->state(fn () => [
+            'source' => $source,
+            'provider_id' => null,
+            'external_id' => (string) fake()->unique()->numberBetween(1000, 999999),
+            'external_url' => 'https://tapagro.az/mehsullar/mehsul-etraflisi/'.fake()->numberBetween(1000, 99999),
+            'external_store_name' => fake()->company(),
+            'approval_status' => ApprovalStatus::Approved->value,
+            'synced_at' => now(),
+        ]);
+    }
+
     public function rental(): static
     {
         return $this->state([

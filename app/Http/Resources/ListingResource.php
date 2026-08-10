@@ -52,6 +52,13 @@ class ListingResource extends JsonResource
             'deleted_at' => $this->deleted_at?->toIso8601String(),
             'is_premium' => $this->isPremium(),
             'premium_until' => $this->premium_until?->toIso8601String(),
+            // Where the listing came from. `is_external` is the flag clients
+            // branch on: an external card links out instead of offering to
+            // book, and has no Fermachi provider behind it.
+            'source' => $this->source?->value,
+            'is_external' => $this->isExternal(),
+            'external_url' => $this->external_url,
+            'external_store_name' => $this->external_store_name,
             'provider' => UserResource::make($this->whenLoaded('provider')),
         ];
     }
