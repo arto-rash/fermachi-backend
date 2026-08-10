@@ -8,6 +8,7 @@ use App\Enums\PaymentStatus;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\BookingResource;
+use App\Http\Resources\FarmResource;
 use App\Http\Resources\ListingResource;
 use App\Http\Resources\PaymentResource;
 use App\Http\Resources\UserResource;
@@ -88,8 +89,13 @@ class AdminController extends Controller
 
         return response()->json([
             'data' => UserResource::make($user),
+            // The member's actual farms, not just how many. UserResource only
+            // carries the distinct sectors across them, which told an admin a
+            // member farms grain without ever showing which fields, where, or
+            // how big. Already eager-loaded above, so this costs no query.
+            'farms' => FarmResource::collection($user->farms),
             'stats' => [
-                'farms' => $user->farms()->count(),
+                'farms' => $user->farms->count(),
                 'listings' => Listing::where('provider_id', $user->id)->count(),
                 'orders_placed' => (clone $customerStatuses)->count(),
                 'jobs_taken' => (clone $providerStatuses)->count(),
