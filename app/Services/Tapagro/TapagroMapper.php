@@ -106,6 +106,24 @@ class TapagroMapper
         'gün' => PriceUnit::PerDay,
     ];
 
+    /**
+     * Countries that appear in their product names, so the parser can tell
+     * "TÜRKİYƏ" (drop it from the title, keep it as a spec) from "BASF" or
+     * "KORUMA KLOR ALKALI" (a brand, which belongs in the title's tail).
+     * Taken from the values that actually occur in the catalogue.
+     */
+    private const COUNTRIES = [
+        'TÜRKİYƏ', 'AZƏRBAYCAN', 'RUSİYA FEDERASİYASI', 'ALMANİYA', 'İSPANİYA', 'İSRAİL',
+        'HOLLANDİYA', 'ÇİN XALQ RESP.', 'ÇİN', 'IORDANIYA', 'İORDANİYA', 'İSVEÇRƏ', 'İTALİYA',
+        'BELÇİKA', 'POLŞA', 'HİNDİSTAN', 'FRANSA', 'FİNLANDİYA', 'GÜRCÜSTAN', 'ABŞ', 'UKRAYNA',
+        'İNGİLTƏRƏ', 'BÖYÜK BRİTANİYA', 'YUNANISTAN', 'MACARISTAN', 'AVSTRİYA', 'DANİMARKA',
+        'ÇEXİYA', 'SERBİYA', 'ÖZBƏKİSTAN', 'İRAN', 'MISIR', 'BREZİLİYA', 'ARGENTİNA', 'KANADA',
+        'YAPONİYA', 'CƏNUBİ KOREYA', 'KOREYA', 'İSVEÇ', 'NORVEÇ', 'RUMINİYA', 'BOLQARISTAN',
+        'SLOVAKİYA', 'SLOVENİYA', 'LİTVA', 'LATVİYA', 'ESTONİYA', 'BELARUS', 'QAZAXISTAN',
+        'TÜRKMƏNİSTAN', 'PAKİSTAN', 'VYETNAM', 'TAYLAND', 'İNDONEZİYA', 'MALAYZİYA',
+        'AVSTRALİYA', 'YENİ ZELANDİYA', 'MEKSİKA', 'ÇİLİ', 'PERU', 'KOLUMBİYA',
+    ];
+
     /** @var array<string, array{id: int, type: string}>|null */
     private ?array $categories = null;
 
@@ -128,7 +146,10 @@ class TapagroMapper
         }
 
         $id = (string) $p['id'];
-        $unit = $this->trim(data_get($p, 'measurementUnitName'));
+        $name = $this->parseName((string) ($p['name'] ?? ''));
+        // The detail record's own unit wins when the name carries none.
+        $unit = $name['unit'] ?? $this->trim(data_get($p, 'measurementUnitName'));
+        $amount = $name['amount'] ?? (is_numeric(data_get($p, 'measurementValue')) ? (float) data_get($p, 'measurementValue') : null);
 
         return [
             'source' => ListingSource::Tapagro->value,
@@ -138,7 +159,7 @@ class TapagroMapper
             'provider_id' => null,
             'category_id' => $category['id'],
             'type' => $category['type'],
-            'title' => Str::limit($this->trim($p['name']) ?? "Tapagro #{$id}", 250, ''),
+            'title' => Str::limit($name['title'] !== '' ? $name['title'] : "Tapagro #{$id}", 250, ''),
             'description' => $this->plainText(data_get($p, 'description')),
             // Tapagro only publishes live products, and they moderate their own
             // sellers; routing 17k referral rows through our review queue would
@@ -146,12 +167,15 @@ class TapagroMapper
             'status' => ListingStatus::Available->value,
             'approval_status' => ApprovalStatus::Approved->value,
             'price' => $this->price($p),
-            'price_unit' => ($unit ? (self::PRICE_UNIT_MAP[mb_strtolower($unit)] ?? null) : null)?->value,
+            // Left null on purpose: `unit` already carries what the price buys
+            // ("0.25 litr"), and a PriceUnit would render a second, coarser
+            // "per kg" beside it.
+            'price_unit' => null,
             'currency' => 'AZN',
-            'unit' => $unit,
+            'unit' => $this->priceUnitLabel($unit, $amount),
             'photo_url' => $this->photoUrl($p),
             'photos' => $this->photos($p),
-            'attributes' => $this->attributes($p),
+            'attributes' => $this->attributes($p, $name),
             'synced_at' => now(),
         ];
     }
@@ -285,9 +309,10 @@ class TapagroMapper
      * out: it would read as debug output on a customer-facing screen.
      *
      * @param  array<string, mixed>  $p
+     * @param  array{title: string, country: ?string, brand: ?string, unit: ?string, amount: ?float}|null  $name  parsed name parts
      * @return array<string, mixed>
      */
-    private function attributes(array $p): array
+    private function attributes(array $p, ?array $name = null): array
     {
         $out = [];
 
@@ -300,10 +325,21 @@ class TapagroMapper
         }
 
         // Machinery carries the country as a spec; everything else has it as a
-        // top-level field. Only fill the gap, never overwrite the richer spec.
-        $country = $this->trim(data_get($p, 'sourceCountryName'));
+        // top-level field, and for the rest it is only in the name. Fill the
+        // gap in that order, never overwriting the richer spec.
+        $country = $this->trim(data_get($p, 'sourceCountryName')) ?? ($name['country'] ?? null);
         if ($country !== null && ! isset($out['production_country'])) {
             $out['production_country'] = $country;
+        }
+
+        // The maker/grade lifted out of the title, so the detail page keeps
+        // what the card drops.
+        if (($name['brand'] ?? null) !== null) {
+            $out['brand'] ??= $name['brand'];
+        }
+
+        if (($name['amount'] ?? null) !== null && ($name['unit'] ?? null) !== null) {
+            $out['pack_size'] = rtrim(rtrim(number_format($name['amount'], 2, '.', ''), '0'), '.').' '.$name['unit'];
         }
 
         return $out;
@@ -323,6 +359,221 @@ class TapagroMapper
         $text = trim(preg_replace('/\s+/u', ' ', $text) ?? '');
 
         return $text === '' ? null : Str::limit($text, 4000, '');
+    }
+
+    /**
+     * Their product names are a slash-joined record, not a title:
+     *
+     *   "Avirmec EC / TÜRKİYƏ / KORUMA KLOR ALKALI / litr / 0.25 litr"
+     *    ^ name       ^ country  ^ brand             ^ unit  ^ pack size
+     *
+     * Rendered whole it wraps to four lines on a card and buries the product.
+     * Split into its parts so the card can show "Avirmec EC" with "5 ₼ / 0.25
+     * litr" beside the price, and the country/brand can live on the detail page.
+     *
+     * Measured over all 17,714 names: 96.6% end in "<number> <unit>", and the
+     * bare-unit segment before it appears in only ~15%, so both are treated as
+     * optional. A name with no slashes passes through untouched.
+     *
+     * @return array{title: string, country: ?string, brand: ?string, unit: ?string, amount: ?float}
+     */
+    public function parseName(string $raw): array
+    {
+        $parts = $this->splitTopLevel($raw);
+
+        $out = ['title' => trim($raw), 'country' => null, 'brand' => null, 'unit' => null, 'amount' => null];
+
+        // Names with no slashes still hyphenate the maker on, so they go through
+        // the tail split before anything else can return early.
+        if (count($parts) < 2) {
+            [$out['title'], $tail] = $this->splitMakerTail(trim($raw));
+            $out['brand'] = $tail;
+
+            return $out;
+        }
+
+        // Trailing "0.25 litr" / "1.00 kq". The unit has to look like a unit and
+        // not like the tail of a model number ("IF-14MA-13WF-3 26 L").
+        $tail = end($parts);
+        if (preg_match('/^(\d+(?:[.,]\d+)?)\s*(\p{L}{1,12})$/u', $tail, $m) === 1) {
+            $out['amount'] = (float) str_replace(',', '.', $m[1]);
+            $out['unit'] = $m[2];
+            array_pop($parts);
+
+            // The unit often appears bare just before the quantity; drop the echo.
+            if ($parts !== [] && mb_strtolower(end($parts)) === mb_strtolower($m[2])) {
+                array_pop($parts);
+            }
+        }
+
+        $head = array_shift($parts) ?: trim($raw);
+        [$out['title'], $tail] = $this->splitMakerTail($head);
+        if ($tail !== null) {
+            $parts[] = $tail;
+        }
+
+        if ($parts !== [] && in_array(mb_strtoupper($parts[0]), self::COUNTRIES, true)) {
+            $out['country'] = array_shift($parts);
+        }
+
+        // Whatever is left is the maker or a grade; useful on the detail page
+        // and as a categorisation hint, but not in the card title.
+        $brand = trim(implode(' · ', $parts));
+        $out['brand'] = $brand === '' ? null : $brand;
+
+        return $out;
+    }
+
+    /**
+     * Byte offsets in `$s` that sit outside any bracket, as a lookup set.
+     *
+     * @return array<int, true>
+     */
+    private function topLevelOffsets(string $s): array
+    {
+        $out = [];
+        $depth = 0;
+        $offset = 0;
+
+        foreach (preg_split('//u', $s, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $char) {
+            if ($depth === 0) {
+                $out[$offset] = true;
+            }
+            if ($char === '(' || $char === '[') {
+                $depth++;
+            } elseif ($char === ')' || $char === ']') {
+                $depth = max(0, $depth - 1);
+            }
+            $offset += strlen($char);
+        }
+
+        return $out;
+    }
+
+    /**
+     * Split on "/" but not inside brackets: NPK grades are written with the
+     * same character, so "Ormiladrip (20/20/20) / kq / 1 kq" must yield the
+     * grade whole rather than a title cut off at "Ormiladrip (20".
+     *
+     * @return array<int, string>
+     */
+    private function splitTopLevel(string $raw): array
+    {
+        $parts = [];
+        $buffer = '';
+        $depth = 0;
+
+        foreach (preg_split('//u', $raw, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $char) {
+            if ($char === '(' || $char === '[') {
+                $depth++;
+            } elseif ($char === ')' || $char === ']') {
+                $depth = max(0, $depth - 1);
+            }
+
+            if ($char === '/' && $depth === 0) {
+                $parts[] = $buffer;
+                $buffer = '';
+
+                continue;
+            }
+
+            $buffer .= $char;
+        }
+        $parts[] = $buffer;
+
+        return array_values(array_filter(array_map('trim', $parts), fn ($p) => $p !== ''));
+    }
+
+    /**
+     * Roughly a third of their names append the maker with a hyphen rather than
+     * a slash: «Bakir Gold 50 WP-"Modern İnsecticides Ltd"-Hindistan».
+     *
+     * Only cut where a product code cannot plausibly be: a dash with spaces on
+     * both sides, or a dash running straight into a quote or a country name.
+     * That leaves "Nitroammofoska 16-16-16" and "Nitro Blue-X" intact, which a
+     * blanket dash split would have destroyed.
+     *
+     * @return array{0: string, 1: ?string}  title, and the tail we removed
+     */
+    private function splitMakerTail(string $title): array
+    {
+        $outside = $this->topLevelOffsets($title);
+
+        $cut = null;
+        // Only cut outside brackets: an NPK grade like "(20-20-20)" is full of
+        // dashes, and cutting at one of them beheads the product name.
+        $mark = function (?int $offset) use (&$cut, $outside) {
+            if ($offset !== null && isset($outside[$offset])) {
+                $cut = $cut === null ? $offset : min($cut, $offset);
+            }
+        };
+
+        foreach (['/\s+[-–—]\s+/u', '/[-–—]\s*(?=["“«”])/u'] as $pattern) {
+            if (preg_match_all($pattern, $title, $ms, PREG_OFFSET_CAPTURE) > 0) {
+                foreach ($ms[0] as [, $offset]) {
+                    $mark($offset);
+                }
+            }
+        }
+
+        // Country tails are matched on normalised text rather than with /i:
+        // Azerbaijani "İ" does not case-fold to "i", so a case-insensitive
+        // regex silently never matches TÜRKİYƏ. The country must begin right
+        // after the dash - merely appearing nearby matched things like the
+        // "-20-20)" inside a grade.
+        if (preg_match_all('/[-–—]/u', $title, $dashes, PREG_OFFSET_CAPTURE) > 0) {
+            foreach ($dashes[0] as [, $offset]) {
+                $after = $this->fold(ltrim(mb_strcut($title, $offset + 1), " \t-–—"));
+                foreach (self::COUNTRIES as $country) {
+                    if ($after !== '' && str_starts_with($after, $this->fold($country))) {
+                        $mark($offset);
+                        break;
+                    }
+                }
+            }
+        }
+
+        if ($cut === null) {
+            return [$title, null];
+        }
+
+        $head = trim(mb_strcut($title, 0, $cut));
+        // Never cut a name down to nothing: better a long title than a blank one.
+        if (mb_strlen($head) < 3) {
+            return [$title, null];
+        }
+
+        $tail = trim(preg_replace('/^[\s\-–—]+/u', '', mb_strcut($title, $cut)) ?? '');
+
+        return [$head, $tail === '' ? null : $tail];
+    }
+
+    /**
+     * What goes next to the price: "litr", or "0.25 litr" when the listed price
+     * buys a pack rather than one unit. Saying "5 ₼ / litr" for a 0.25 litr
+     * bottle would misprice it by 4x.
+     */
+    private function priceUnitLabel(?string $unit, ?float $amount): ?string
+    {
+        if ($unit === null) {
+            return null;
+        }
+
+        if ($amount === null || abs($amount - 1.0) < 0.0001) {
+            return $unit;
+        }
+
+        return rtrim(rtrim(number_format($amount, 2, '.', ''), '0'), '.').' '.$unit;
+    }
+
+    /**
+     * Upper-case with the Turkish/Azerbaijani dotted-i problem flattened, so
+     * "Türkiyə", "TÜRKİYƏ" and "TÜRKIYƏ" all compare equal. PHP's case folding
+     * maps İ (U+0130) to "i̇", not "i", which makes /i regexes miss silently.
+     */
+    private function fold(string $value): string
+    {
+        return str_replace(['İ', 'I', 'ı', 'i'], 'I', mb_strtoupper($value, 'UTF-8'));
     }
 
     private function trim(mixed $value): ?string

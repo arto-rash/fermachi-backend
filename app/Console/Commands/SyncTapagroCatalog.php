@@ -102,6 +102,9 @@ class SyncTapagroCatalog extends Command
                     // deactivateVanished() never runs on this path: a network
                     // blip halfway through must not read as "the other 9k
                     // products were withdrawn" and hide the catalogue.
+                    if (! $dryRun) {
+                        $this->flush(); // keep the pages we did fetch
+                    }
                     $this->error('Aborting; already-synced rows are left as they are.');
 
                     return self::FAILURE;
@@ -137,6 +140,10 @@ class SyncTapagroCatalog extends Command
 
                 $page++;
             } while ($page < $pages);
+        }
+
+        if (! $dryRun) {
+            $this->flush(); // whatever the last partial batch holds
         }
 
         $this->table(
@@ -188,18 +195,63 @@ class SyncTapagroCatalog extends Command
     }
 
     /**
-     * Upsert on (source, external_id). `created_at` is only set on insert, and
-     * the row's own moderation/premium columns are left alone so an admin action
-     * isn't undone by the next sync.
+     * Rows waiting to be written, flushed in batches.
+     *
+     * @var array<int, array<string, mixed>>
+     */
+    private array $buffer = [];
+
+    /** Rows per INSERT ... ON CONFLICT. */
+    private const BATCH = 500;
+
+    /**
+     * Columns the importer owns. Everything absent here survives a re-sync,
+     * which is what keeps `premium_until` and any admin moderation from being
+     * undone every night.
+     */
+    private const OWNED = [
+        'category_id', 'type', 'title', 'description', 'status', 'approval_status',
+        'price', 'price_unit', 'currency', 'unit', 'photo_url', 'photos',
+        'attributes', 'provider_id', 'external_url', 'external_store_name',
+        'synced_at', 'updated_at',
+    ];
+
+    /**
+     * Queue a row for the next batch.
+     *
+     * Batched rather than a row-at-a-time updateOrCreate: that was two round
+     * trips per product, ~35k for a full run, which is slow locally and openly
+     * fragile when the database is on the far end of an SSH tunnel. One
+     * statement per 500 rows is ~36 for the whole catalogue.
      *
      * @param  array<string, mixed>  $row
      */
     private function upsert(array $row): void
     {
-        Listing::query()->updateOrCreate(
-            ['source' => $row['source'], 'external_id' => $row['external_id']],
-            $row,
-        );
+        $now = now();
+        // upsert() writes through the query builder, so casts don't apply and
+        // timestamps aren't filled in for us.
+        $row['photos'] = json_encode(array_values($row['photos'] ?? []));
+        $row['attributes'] = json_encode((object) ($row['attributes'] ?? []));
+        $row['created_at'] = $now;
+        $row['updated_at'] = $now;
+
+        $this->buffer[] = $row;
+
+        if (count($this->buffer) >= self::BATCH) {
+            $this->flush();
+        }
+    }
+
+    /** Write the pending batch. Conflicts on (source, external_id) update in place. */
+    private function flush(): void
+    {
+        if ($this->buffer === []) {
+            return;
+        }
+
+        Listing::query()->upsert($this->buffer, ['source', 'external_id'], self::OWNED);
+        $this->buffer = [];
     }
 
     /**

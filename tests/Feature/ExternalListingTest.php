@@ -200,7 +200,10 @@ class ExternalListingTest extends TestCase
             Category::where('slug', 'fertilizer-ammonium-nitrate')->value('id'),
             $listing['category_id'],
         );
-        $this->assertSame('per_kg', $listing['price_unit']);
+        // `unit` carries what the price buys; a PriceUnit alongside it would
+        // render a second, coarser "per kg" next to the same number.
+        $this->assertSame('kq', $listing['unit']);
+        $this->assertNull($listing['price_unit']);
     }
 
     public function test_a_product_without_an_image_gets_no_photo_url(): void
@@ -307,6 +310,114 @@ class ExternalListingTest extends TestCase
 
         $this->assertSame(2, Listing::query()->external()->available()->count());
         $this->getJson('/api/listings')->assertOk()->assertJsonCount(2, 'data');
+    }
+
+    /**
+     * Their "name" is a slash-joined record, not a title. Rendered whole it
+     * wraps to four lines on a card and buries the product.
+     *
+     * @dataProvider tapagroNames
+     */
+    public function test_a_product_name_is_split_into_its_parts(
+        string $raw,
+        string $title,
+        ?string $country,
+        ?string $brand,
+        ?string $unit,
+        ?float $amount,
+    ): void {
+        $parsed = $this->mapper()->parseName($raw);
+
+        $this->assertSame($title, $parsed['title']);
+        $this->assertSame($country, $parsed['country']);
+        $this->assertSame($brand, $parsed['brand']);
+        $this->assertSame($unit, $parsed['unit']);
+        $this->assertSame($amount, $parsed['amount']);
+    }
+
+    /** @return array<string, array{0:string,1:string,2:?string,3:?string,4:?string,5:?float}> */
+    public static function tapagroNames(): array
+    {
+        return [
+            'name / country / unit / qty' => [
+                'Nitroammofoska / RUSİYA FEDERASİYASI / kq / 1.00 kq',
+                'Nitroammofoska', 'RUSİYA FEDERASİYASI', null, 'kq', 1.0,
+            ],
+            'name / country / brand / unit / qty' => [
+                'Avirmec EC / TÜRKİYƏ / KORUMA KLOR ALKALI / litr / 0.25 litr',
+                'Avirmec EC', 'TÜRKİYƏ', 'KORUMA KLOR ALKALI', 'litr', 0.25,
+            ],
+            'no bare-unit echo' => [
+                'Medeya, ME (Медея, МЭ) / 1 litr',
+                'Medeya, ME (Медея, МЭ)', null, null, 'litr', 1.0,
+            ],
+            'brand that is not a country stays as brand' => [
+                'Biocal / TÜRKİYƏ / Bioglobal / kq / 1.00 kq',
+                'Biocal', 'TÜRKİYƏ', 'Bioglobal', 'kq', 1.0,
+            ],
+            'no quantity at all' => [
+                'Traktor / ALTAY', 'Traktor', null, 'ALTAY', null, null,
+            ],
+            'a plain name passes through' => [
+                'AFKO pivot irrigation systems',
+                'AFKO pivot irrigation systems', null, null, null, null,
+            ],
+            // Must NOT be read as "26 L" of something: it is a model number.
+            'model numbers are not quantities' => [
+                'IF-14MA-13WF-3 26 L', 'IF-14MA-13WF-3 26 L', null, null, null, null,
+            ],
+            // A third of their names hyphenate the maker on instead of slashing it.
+            'maker appended with a quote' => [
+                'Bakir Gold 50 WP-“Modern İnsecticides Ltd”-Hindistan',
+                'Bakir Gold 50 WP', null, '“Modern İnsecticides Ltd”-Hindistan', null, null,
+            ],
+            'maker appended after a spaced dash' => [
+                'Nitroammofoska 16-16-16 - "Nevimomsk Azot"',
+                'Nitroammofoska 16-16-16', null, '"Nevimomsk Azot"', null, null,
+            ],
+            'maker appended straight onto a country' => [
+                'Fertilex Boron-Türkiyə Republikası / litr / 1 litr',
+                'Fertilex Boron', null, 'Türkiyə Republikası', 'litr', 1.0,
+            ],
+            // The dash rules must not eat real product codes.
+            'a hyphenated grade survives' => [
+                'Tarımıx 18-18-18 +TE', 'Tarımıx 18-18-18 +TE', null, null, null, null,
+            ],
+            'a hyphenated model survives' => [
+                'Nitro Blue-X', 'Nitro Blue-X', null, null, null, null,
+            ],
+            // NPK grades use the same separator as the record itself.
+            'a bracketed grade is not split' => [
+                'Ormiladrip (20/20/20) / kq / 1 kq',
+                'Ormiladrip (20/20/20)', null, null, 'kq', 1.0,
+            ],
+        ];
+    }
+
+    public function test_the_price_unit_reflects_what_the_price_actually_buys(): void
+    {
+        $this->seed(TaxonomySeeder::class);
+
+        // A 0.25 litre bottle: saying "per litr" would misprice it fourfold.
+        $pack = $this->mapper()->mapProduct([
+            'id' => 5, 'name' => 'Avirmec EC / TÜRKİYƏ / KORUMA KLOR ALKALI / litr / 0.25 litr',
+            'price' => ['discountedPrice' => 5],
+            'productType' => ['id' => 161], 'subcategory' => ['id' => 3],
+        ]);
+        $this->assertSame('Avirmec EC', $pack['title']);
+        $this->assertSame('0.25 litr', $pack['unit']);
+        $this->assertNull($pack['price_unit']);
+        $this->assertSame('TÜRKİYƏ', $pack['attributes']['production_country']);
+        $this->assertSame('KORUMA KLOR ALKALI', $pack['attributes']['brand']);
+
+        // Priced per single unit: no redundant "1".
+        $single = $this->mapper()->mapProduct([
+            'id' => 6, 'name' => 'Ammonium Nitrat / GÜRCÜSTAN / kq / 1.00 kq',
+            'price' => ['discountedPrice' => 0.53],
+            'productType' => ['id' => 401], 'subcategory' => ['id' => 1],
+        ]);
+        $this->assertSame('Ammonium Nitrat', $single['title']);
+        $this->assertSame('kq', $single['unit']);
     }
 
     public function test_requests_go_direct_when_no_proxy_is_configured(): void
