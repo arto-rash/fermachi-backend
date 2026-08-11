@@ -315,12 +315,23 @@ class SyncTapagroCatalog extends Command
 
         $done = 0;
         $gone = 0;
+        $failures = 0;
 
         foreach ($rows as $listing) {
             try {
                 $detail = $client->product($listing->external_id);
+                $failures = 0;
             } catch (Throwable $e) {
                 $this->error("Detail {$listing->external_id} failed: {$e->getMessage()}");
+
+                // Their API being unreachable is one problem, not N. Without
+                // this the hourly pass spends an hour timing out 200 times over
+                // and logging 200 copies of the same outage.
+                if (++$failures >= 3) {
+                    $this->error('Three consecutive failures; giving up until the next run.');
+
+                    break;
+                }
 
                 continue;
             }

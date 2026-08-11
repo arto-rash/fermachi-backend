@@ -531,6 +531,22 @@ class ExternalListingTest extends TestCase
         })->optionsFor();
     }
 
+    public function test_enrichment_gives_up_quickly_when_their_api_is_down(): void
+    {
+        $this->seed(TaxonomySeeder::class);
+        Listing::factory()->goods()->external()->count(25)->create(['description' => null]);
+
+        // Unreachable host: the run must stop after a few tries rather than
+        // spend the hour timing out once per row.
+        config()->set('marketplace.tapagro.retry_waits', [0, 0]);
+        Http::fake(fn () => Http::response('gateway down', 502));
+
+        $this->artisan('tapagro:sync --details --chunk=25')->assertSuccessful();
+
+        // 3 products attempted, each retried by the client, then it gives up.
+        $this->assertLessThanOrEqual(3 * 4, count(Http::recorded()));
+    }
+
     public function test_sync_is_a_no_op_when_disabled(): void
     {
         config()->set('marketplace.tapagro.enabled', false);
