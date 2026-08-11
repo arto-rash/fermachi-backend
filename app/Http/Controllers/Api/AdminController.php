@@ -46,13 +46,20 @@ class AdminController extends Controller
     {
         // Eager-load roles (UserResource::getRoleNames) + farm sectors (the admin
         // list shows each member's farming sectors) so neither is an N+1.
-        // Include soft-deleted accounts so admins can see + restore them; `?deleted=only`
-        // narrows to just the deleted ones.
         $query = User::query()->withTrashed()->with('roles', 'farms.sectors');
 
-        if ($request->string('deleted')->toString() === 'only') {
-            $query->onlyTrashed();
-        }
+        // `status` splits the list into the two things an admin actually wants
+        // to look at. It defaults to `active`, because a list that silently
+        // mixed live members with suspended and deleted ones made the count at
+        // the top of the page mean nothing.
+        $status = $request->string('status')->toString()
+            ?: ($request->string('deleted')->toString() === 'only' ? 'inactive' : 'active');
+
+        match ($status) {
+            'inactive' => $query->where(fn ($w) => $w->whereNotNull('deleted_at')->orWhere('is_active', false)),
+            'all' => null,
+            default => $query->whereNull('deleted_at')->where('is_active', true),
+        };
 
         if ($request->filled('role')) {
             $query->role($request->string('role')->toString());
@@ -261,11 +268,17 @@ class AdminController extends Controller
         // ~15 COUNT/GROUP/SUM queries; cache the dashboard for 5 minutes so a
         // refresh-heavy admin page doesn't hammer Postgres on every load.
         $stats = Cache::remember('admin.stats.v5', now()->addMinutes(5), fn () => [
+            // Live accounts only. Counting suspended and deleted ones alongside
+            // them made "İstifadəçilər" a number nobody could act on.
             'users' => [
-                'total' => User::count(),
-                'members' => User::role(UserRole::Member->value)->count(),
+                'total' => User::query()->where('is_active', true)->count(),
+                'members' => User::role(UserRole::Member->value)->where('is_active', true)->count(),
                 'providers' => Listing::query()->native()->distinct('provider_id')->count('provider_id'),
                 'suspended' => User::whereNotNull('suspended_at')->count(),
+                // Suspended or deleted, i.e. what the "Inactive" tab holds.
+                'inactive' => User::query()->withTrashed()
+                    ->where(fn ($w) => $w->whereNotNull('deleted_at')->orWhere('is_active', false))
+                    ->count(),
             ],
             // Our own marketplace only. The imported partner catalogue is
             // referral inventory, not business we transact, and it is many times
