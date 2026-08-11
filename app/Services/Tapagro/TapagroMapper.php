@@ -158,6 +158,9 @@ class TapagroMapper
             'external_id' => $id,
             'external_url' => "https://tapagro.az/mehsullar/mehsul-etraflisi/{$id}",
             'external_store_name' => $this->trim(data_get($p, 'storeName') ?? data_get($p, 'store.name')),
+            // Links the listing to the seller whose contact details the reveal
+            // endpoint serves.
+            'external_store_id' => $this->trim(data_get($p, 'storeId') ?? data_get($p, 'store.id')),
             'provider_id' => null,
             'category_id' => $category['id'],
             'type' => $category['type'],
@@ -258,6 +261,37 @@ class TapagroMapper
         'humic' => 'fertilizer-organic',
         'leonardit' => 'fertilizer-organic',
     ];
+
+    /**
+     * Map one seller record onto a PartnerStore row.
+     *
+     * @param  array<string, mixed>  $s
+     * @return array<string, mixed>
+     */
+    public function mapStore(array $s): array
+    {
+        $website = $this->trim(data_get($s, 'website'));
+        // Sellers with no site sometimes type "yoxdur" ("none") into the field.
+        if ($website !== null && in_array(mb_strtolower($website), ['yoxdur', 'yox', 'none', '-', 'n/a'], true)) {
+            $website = null;
+        }
+
+        return [
+            'source' => ListingSource::Tapagro->value,
+            'external_id' => (string) $s['id'],
+            'name' => $this->trim(data_get($s, 'name')) ?? 'Tapagro',
+            'phones' => PhoneNormaliser::parse($this->trim(data_get($s, 'phoneNumber'))),
+            'email' => $this->trim(data_get($s, 'email') ?? data_get($s, 'emailAddress')),
+            'website' => $website,
+            'address' => $this->trim(data_get($s, 'physicalAddress') ?? data_get($s, 'legalAddress')),
+            'delivery_cities' => array_values(array_filter(array_map(
+                fn ($c) => $this->trim(data_get($c, 'name')),
+                data_get($s, 'deliveryCities') ?? [],
+            ))),
+            'logo_url' => ($path = $this->trim(data_get($s, 'logoPath'))) ? $this->client->fileUrl($path) : null,
+            'synced_at' => now(),
+        ];
+    }
 
     /**
      * @return array{id: int, type: string}|null

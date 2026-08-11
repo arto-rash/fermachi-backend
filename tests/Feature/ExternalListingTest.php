@@ -6,7 +6,9 @@ use App\Enums\ListingSource;
 use App\Enums\ListingStatus;
 use App\Models\Category;
 use App\Models\Listing;
+use App\Models\PartnerStore;
 use App\Models\User;
+use App\Services\Tapagro\PhoneNormaliser;
 use App\Services\Tapagro\TapagroClient;
 use App\Services\Tapagro\TapagroMapper;
 use Database\Seeders\CatalogSeeder;
@@ -474,6 +476,89 @@ class ExternalListingTest extends TestCase
         ]);
 
         $this->assertSame(Category::where('slug', 'plant-protection')->value('id'), $listing['category_id']);
+    }
+
+    public function test_contact_details_are_absent_from_the_listing_payloads(): void
+    {
+        // The whole point of the separate endpoint: a crawler reading the
+        // marketplace or a detail page must not find a phone number.
+        $store = PartnerStore::create([
+            'source' => 'tapagro', 'external_id' => '900', 'name' => 'Agro MMC',
+            'phones' => [['raw' => '0503334455', 'e164' => '+994503334455']],
+            'email' => 'sales@agro.az',
+        ]);
+        $listing = Listing::factory()->goods()->external()->create(['external_store_id' => $store->external_id]);
+
+        foreach (["/api/listings", "/api/listings/{$listing->id}"] as $url) {
+            $body = $this->getJson($url)->assertOk()->getContent();
+            $this->assertStringNotContainsString('503334455', $body);
+            $this->assertStringNotContainsString('sales@agro.az', $body);
+        }
+    }
+
+    public function test_contact_details_are_served_on_request(): void
+    {
+        $store = PartnerStore::create([
+            'source' => 'tapagro', 'external_id' => '901', 'name' => 'Agro MMC',
+            'phones' => [
+                ['raw' => '0503334455', 'e164' => '+994503334455'],
+                // Upstream holds short codes and typos; they must not become
+                // dead tel: links.
+                ['raw' => '1655', 'e164' => null],
+            ],
+            'email' => 'sales@agro.az',
+            'website' => 'agro.az',
+        ]);
+        $listing = Listing::factory()->goods()->external()->create(['external_store_id' => $store->external_id]);
+
+        $this->getJson("/api/listings/{$listing->id}/contact")
+            ->assertOk()
+            ->assertJsonPath('data.seller', 'Agro MMC')
+            ->assertJsonPath('data.phones.0.display', '+994 50 333 44 55')
+            ->assertJsonPath('data.phones.0.tel', '+994503334455')
+            ->assertJsonPath('data.phones.1.display', '1655')
+            ->assertJsonPath('data.phones.1.tel', null)
+            ->assertJsonPath('data.email', 'sales@agro.az')
+            // Sellers type bare hosts as often as URLs.
+            ->assertJsonPath('data.website', 'https://agro.az');
+    }
+
+    public function test_our_own_listings_expose_no_contact_endpoint(): void
+    {
+        // Our members are reached through booking and chat, not by handing out
+        // their number to anyone who asks.
+        $listing = Listing::factory()->goods()->create(['provider_id' => User::factory()]);
+
+        $this->getJson("/api/listings/{$listing->id}/contact")->assertNotFound();
+    }
+
+    /** @dataProvider phoneFormats */
+    public function test_partner_phone_numbers_become_dialable(string $raw, ?string $expected): void
+    {
+        $this->assertSame($expected, PhoneNormaliser::e164($raw));
+    }
+
+    /** @return array<string, array{0:string,1:?string}> */
+    public static function phoneFormats(): array
+    {
+        return [
+            // The shapes that actually occur in their data.
+            'bare national' => ['508282828', '+994508282828'],
+            'with trunk zero' => ['0553603269', '+994553603269'],
+            'baku landline' => ['124503417', '+994124503417'],
+            'already international' => ['+994 50 828 28 28', '+994508282828'],
+            'short code is not a number' => ['1655', null],
+            'nonsense' => ['n/a', null],
+        ];
+    }
+
+    public function test_several_numbers_in_one_field_are_split(): void
+    {
+        $parsed = PhoneNormaliser::parse('0503334455 / 0124567890');
+
+        $this->assertCount(2, $parsed);
+        $this->assertSame('+994503334455', $parsed[0]['e164']);
+        $this->assertSame('+994124567890', $parsed[1]['e164']);
     }
 
     public function test_requests_go_direct_when_no_proxy_is_configured(): void

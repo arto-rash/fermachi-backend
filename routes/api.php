@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\EquipmentController;
 use App\Http\Controllers\Api\FarmController;
 use App\Http\Controllers\Api\LegalController;
 use App\Http\Controllers\Api\AdminStatsController;
+use App\Http\Controllers\Api\ListingContactController;
 use App\Http\Controllers\Api\ListingDiscoveryController;
 use App\Http\Controllers\Api\ListingPremiumController;
 use App\Http\Controllers\Api\MetricsController;
@@ -54,6 +55,11 @@ Route::get('categories/{category}', [CategoryController::class, 'show']);
 Route::get('sectors', [SectorController::class, 'index']);
 Route::get('listings', [ListingDiscoveryController::class, 'index']);
 Route::get('listings/{listing}', [ListingDiscoveryController::class, 'show']);
+// Seller contact details, fetched only when someone presses "show contact".
+// Keeping them off the listing payload is what stops crawlers harvesting the
+// numbers; the throttle is what stops anyone walking 17k listings for them.
+Route::get('listings/{listing}/contact', [ListingContactController::class, 'show'])
+    ->middleware('throttle:20,1');
 
 // Public promo banners for the dashboard carousel (empty list = render nothing)
 Route::get('banners', [BannerController::class, 'index']);

@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Enums\ListingSource;
 use App\Enums\ListingStatus;
 use App\Models\Listing;
+use App\Models\PartnerStore;
 use App\Services\Tapagro\TapagroClient;
 use App\Services\Tapagro\TapagroMapper;
 use Illuminate\Console\Command;
@@ -32,6 +33,7 @@ class SyncTapagroCatalog extends Command
         {--dry-run : Map everything and report, write nothing}
         {--limit=0 : Stop after this many products (0 = the whole catalogue)}
         {--details : Instead of the list pass, enrich existing rows from their detail endpoint}
+        {--stores : Instead of the list pass, refresh the sellers and their contact details}
         {--chunk=200 : How many rows the --details pass enriches per run}';
 
     protected $description = 'Import the tapagro.az catalogue as referral-only listings';
@@ -48,9 +50,95 @@ class SyncTapagroCatalog extends Command
             return $this->check($client);
         }
 
+        if ($this->option('stores')) {
+            return $this->importStores($client, $mapper);
+        }
+
         return $this->option('details')
             ? $this->enrich($client, $mapper)
             : $this->importFeeds($client, $mapper);
+    }
+
+    /**
+     * Refresh the sellers behind the catalogue, with the contact details the
+     * reveal endpoint serves.
+     *
+     * Keyed on the seller, not the product: 17.7k listings come from ~467
+     * sellers, so this is 467 requests rather than 17.7k, and a seller changing
+     * their number is one row to rewrite.
+     */
+    private function importStores(TapagroClient $client, TapagroMapper $mapper): int
+    {
+        $dryRun = (bool) $this->option('dry-run');
+        $size = (int) config('marketplace.tapagro.page_size', 100);
+
+        $page = 0;
+        $pages = 1;
+        $ids = [];
+
+        do {
+            $result = $this->fetchPage(fn (int $p) => $client->stores($p, $size), $page, 'stores');
+            if ($result === null) {
+                $this->error('Aborting; sellers already stored are left as they are.');
+
+                return self::FAILURE;
+            }
+            if ($page === 0) {
+                $this->info("Tapagro sellers: {$result['totalElements']} across ".max($result['totalPages'], 1).' pages.');
+            }
+            $pages = max($result['totalPages'], 1);
+            foreach ($result['content'] as $row) {
+                $ids[] = (string) $row['id'];
+            }
+            $page++;
+        } while ($page < $pages);
+
+        $saved = 0;
+        $withContact = 0;
+        $failures = 0;
+
+        foreach ($ids as $id) {
+            try {
+                $detail = $client->store($id);
+                $failures = 0;
+            } catch (Throwable $e) {
+                $this->error("Seller {$id} failed: {$e->getMessage()}");
+                // Their API being down is one problem, not 467 of them.
+                if (++$failures >= 3) {
+                    $this->error('Three consecutive failures; stopping.');
+
+                    break;
+                }
+
+                continue;
+            }
+
+            if ($detail === null) {
+                continue;
+            }
+
+            $row = $mapper->mapStore($detail);
+            if (! empty($row['phones']) || filled($row['email']) || filled($row['website'])) {
+                $withContact++;
+            }
+
+            if (! $dryRun) {
+                PartnerStore::query()->updateOrCreate(
+                    ['source' => $row['source'], 'external_id' => $row['external_id']],
+                    $row,
+                );
+            }
+            $saved++;
+        }
+
+        $this->table(['metric', 'value'], [
+            ['sellers seen', count($ids)],
+            ['saved', $saved],
+            ['with reachable contact', $withContact],
+            ['mode', $dryRun ? 'dry run, nothing written' : 'written'],
+        ]);
+
+        return self::SUCCESS;
     }
 
     /**
@@ -213,7 +301,7 @@ class SyncTapagroCatalog extends Command
         'category_id', 'type', 'title', 'description', 'status', 'approval_status',
         'price', 'price_unit', 'currency', 'unit', 'photo_url', 'photos',
         'attributes', 'provider_id', 'external_url', 'external_store_name',
-        'synced_at', 'updated_at',
+        'external_store_id', 'synced_at', 'updated_at',
     ];
 
     /**

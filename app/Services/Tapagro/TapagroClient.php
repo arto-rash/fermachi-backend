@@ -130,6 +130,57 @@ class TapagroClient
     }
 
     /**
+     * One page of sellers. The list carries no contact details; those come from
+     * `store()` per seller, which is still only ~467 requests against 17.7k
+     * products.
+     *
+     * @return array{content: array<int, array<string, mixed>>, totalPages: int, totalElements: int}
+     */
+    public function stores(int $page, int $size): array
+    {
+        $res = $this->http()->get('/public/ecommerce/stores', [
+            'page' => $page,
+            'size' => $size,
+        ])->throw();
+
+        return $this->page($res->json());
+    }
+
+    /**
+     * One seller with contact details: phone, email, website, addresses and the
+     * cities they deliver to. Null when the seller has gone.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function store(string|int $id): ?array
+    {
+        $res = $this->http()->get("/public/ecommerce/stores/{$id}");
+
+        if ($res->status() === 404) {
+            return null;
+        }
+
+        return $res->throw()->json();
+    }
+
+    /**
+     * Contact details for a farmer product, which sits outside the store model
+     * and answers with its own shape (`emailAddress`, not `email`).
+     *
+     * @return array<string, mixed>|null
+     */
+    public function farmerProductContact(string|int $id): ?array
+    {
+        $res = $this->http()->get("/public/ecommerce/farmer-products/{$id}/contact-details");
+
+        if ($res->status() === 404) {
+            return null;
+        }
+
+        return $res->throw()->json();
+    }
+
+    /**
      * Their six top-level categories.
      *
      * @return array<int, array<string, mixed>>
