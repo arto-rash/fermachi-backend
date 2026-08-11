@@ -497,10 +497,14 @@ class TapagroMapper
             $out['country'] = array_shift($parts);
         }
 
-        // Whatever is left is the maker or a grade; useful on the detail page
-        // and as a categorisation hint, but not in the card title.
-        $brand = trim(implode(' · ', $parts));
-        $out['brand'] = $brand === '' ? null : $brand;
+        // Whatever is left is the maker or a grade. Drop repeats and any stray
+        // copy of the unit, or it reads as "R-1 · kq · Daxili · R-1" on the
+        // detail page.
+        $rest = array_values(array_unique(array_filter(
+            $parts,
+            fn ($p) => $p !== '' && ($out['unit'] === null || mb_strtolower($p) !== mb_strtolower($out['unit'])),
+        )));
+        $out['brand'] = $rest === [] ? null : implode(' · ', $rest);
 
         return $out;
     }
