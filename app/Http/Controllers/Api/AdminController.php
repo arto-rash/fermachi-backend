@@ -267,12 +267,18 @@ class AdminController extends Controller
     {
         // ~15 COUNT/GROUP/SUM queries; cache the dashboard for 5 minutes so a
         // refresh-heavy admin page doesn't hammer Postgres on every load.
-        $stats = Cache::remember('admin.stats.v5', now()->addMinutes(5), fn () => [
+        // Bump the version whenever a figure below changes meaning, or the old
+        // value keeps being served for another five minutes and reads as a bug.
+        $stats = Cache::remember('admin.stats.v6', now()->addMinutes(5), fn () => [
             // Live accounts only. Counting suspended and deleted ones alongside
             // them made "İstifadəçilər" a number nobody could act on.
             'users' => [
                 'total' => User::query()->where('is_active', true)->count(),
                 'members' => User::role(UserRole::Member->value)->where('is_active', true)->count(),
+                // From the whole table, not from whichever page the admin is
+                // looking at: counting the rows on screen showed 0 admins the
+                // moment you opened the Inactive tab.
+                'admins' => User::role(UserRole::Admin->value)->where('is_active', true)->count(),
                 'providers' => Listing::query()->native()->distinct('provider_id')->count('provider_id'),
                 'suspended' => User::whereNotNull('suspended_at')->count(),
                 // Suspended or deleted, i.e. what the "Inactive" tab holds.
