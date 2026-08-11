@@ -139,14 +139,16 @@ class TapagroMapper
     {
         $categoryId = (int) data_get($p, 'subcategory.id');
         $typeId = (int) data_get($p, 'productType.id');
+        $name = $this->parseName((string) ($p['name'] ?? ''));
 
-        $category = $this->resolveCategory($categoryId, $typeId);
+        // The parsed title, not the raw name: the maker tail is full of numbers
+        // that would read as an N-P-K grade.
+        $category = $this->resolveCategory($categoryId, $typeId, $name['title']);
         if (! $category) {
             return null;
         }
 
         $id = (string) $p['id'];
-        $name = $this->parseName((string) ($p['name'] ?? ''));
         // The detail record's own unit wins when the name carries none.
         $unit = $name['unit'] ?? $this->trim(data_get($p, 'measurementUnitName'));
         $amount = $name['amount'] ?? (is_numeric(data_get($p, 'measurementValue')) ? (float) data_get($p, 'measurementValue') : null);
@@ -224,9 +226,43 @@ class TapagroMapper
     }
 
     /**
+     * Compound names that name their own nutrient, checked before the numeric
+     * grade because "Potassium Nitrate 13-0-46" is a potassium fertiliser that
+     * happens to carry nitrogen, not a complex.
+     */
+    private const FERTILIZER_NAMES = [
+        'nitroammofoska' => 'fertilizer-nitroammophoska',
+        'nitroammophoska' => 'fertilizer-nitroammophoska',
+        'kalium nitrat' => 'fertilizer-potassium-nitrate',
+        'potasyum nitrat' => 'fertilizer-potassium-nitrate',
+        'potassium nitrate' => 'fertilizer-potassium-nitrate',
+        'kalium sulfat' => 'fertilizer-potassium-sulfate',
+        'potasyum sulfat' => 'fertilizer-potassium-sulfate',
+        'potassium sulphate' => 'fertilizer-potassium-sulfate',
+        'potassium sulfate' => 'fertilizer-potassium-sulfate',
+        'kalium xlorid' => 'fertilizer-potassium-chloride',
+        'potassium chloride' => 'fertilizer-potassium-chloride',
+        'karbamid' => 'fertilizer-urea',
+        'urea' => 'fertilizer-urea',
+        'ammonium nitrat' => 'fertilizer-ammonium-nitrate',
+        'ammonium nitrate' => 'fertilizer-ammonium-nitrate',
+        'ammonium sulfat' => 'fertilizer-ammonium-sulfate',
+        'ammonium sulphate' => 'fertilizer-ammonium-sulfate',
+        'superfosfat' => 'fertilizer-superphosphate',
+        'superphosphate' => 'fertilizer-superphosphate',
+        'ammofos' => 'fertilizer-ammophos',
+        'ammophos' => 'fertilizer-ammophos',
+        'biohumus' => 'fertilizer-biohumus',
+        'vermikompost' => 'fertilizer-biohumus',
+        'humik' => 'fertilizer-organic',
+        'humic' => 'fertilizer-organic',
+        'leonardit' => 'fertilizer-organic',
+    ];
+
+    /**
      * @return array{id: int, type: string}|null
      */
-    private function resolveCategory(int $categoryId, int $productTypeId): ?array
+    private function resolveCategory(int $categoryId, int $productTypeId, ?string $title = null): ?array
     {
         $slug = self::PRODUCT_TYPE_MAP["{$categoryId}:{$productTypeId}"]
             ?? self::CATEGORY_MAP[$categoryId]
@@ -236,7 +272,52 @@ class TapagroMapper
             return null;
         }
 
-        return $this->categories()[$slug] ?? null;
+        // Only ever refine downward inside the branch we already resolved, so a
+        // wrong guess can misplace a product by one level, never file a
+        // fertiliser under pesticides.
+        if ($slug === 'fertilizer' && $title !== null) {
+            $slug = $this->refineFertilizer($title) ?? $slug;
+        }
+
+        return $this->categories()[$slug] ?? $this->categories()['fertilizer'] ?? null;
+    }
+
+    /**
+     * Their productType for most fertilisers is the catch-all "Digər gübrələr",
+     * which leaves 4.5k products sitting on the branch root. The names carry
+     * real information, so use it: a named compound first, then the N-P-K grade.
+     *
+     * Pesticides get no equivalent treatment on purpose. Every one of them is
+     * productType "Bütün pestisidlər" with no attributes and a description that
+     * repeats the name, so nothing distinguishes a herbicide from a fungicide.
+     * Guessing would be worse than leaving them on the parent.
+     */
+    private function refineFertilizer(string $title): ?string
+    {
+        $haystack = mb_strtolower($title);
+
+        foreach (self::FERTILIZER_NAMES as $needle => $slug) {
+            if (str_contains($haystack, $needle)) {
+                return $slug;
+            }
+        }
+
+        // An N-P-K grade: "16-16-16" is a complex, "30-0-0" is straight nitrogen.
+        if (preg_match('/(?<n>\d{1,2})\s?-\s?(?<p>\d{1,2})\s?-\s?(?<k>\d{1,2})/', $title, $m) !== 1) {
+            return null;
+        }
+
+        $nutrients = array_filter([
+            'fertilizer-nitrogen' => (int) $m['n'],
+            'fertilizer-phosphorus' => (int) $m['p'],
+            'fertilizer-potassium' => (int) $m['k'],
+        ]);
+
+        return match (count($nutrients)) {
+            0 => null,
+            1 => array_key_first($nutrients),
+            default => 'fertilizer-npk',
+        };
     }
 
     /** @return array<string, array{id: int, type: string}> */

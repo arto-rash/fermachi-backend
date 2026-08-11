@@ -420,6 +420,62 @@ class ExternalListingTest extends TestCase
         $this->assertSame('kq', $single['unit']);
     }
 
+    /**
+     * Their productType for most fertilisers is the catch-all "Digər gübrələr",
+     * leaving 4.5k products on the branch root. The names carry the nutrient.
+     *
+     * @dataProvider fertilizerNames
+     */
+    public function test_a_fertiliser_is_filed_by_what_its_name_says(string $name, string $slug): void
+    {
+        $this->seed(TaxonomySeeder::class);
+
+        $listing = $this->mapper()->mapProduct([
+            'id' => 1, 'name' => $name,
+            'price' => ['discountedPrice' => 10],
+            'productType' => ['id' => 160], // "Digər gübrələr"
+            'subcategory' => ['id' => 1],   // Gübrələr
+        ]);
+
+        $this->assertSame(Category::where('slug', $slug)->value('id'), $listing['category_id']);
+    }
+
+    /** @return array<string, array{0:string,1:string}> */
+    public static function fertilizerNames(): array
+    {
+        return [
+            // A named compound wins over its grade: potassium nitrate carries
+            // nitrogen but is not a complex fertiliser.
+            'named compound beats the grade' => ['Potassium Nitrate 13-0-46', 'fertilizer-potassium-nitrate'],
+            'urea by name' => ['Karbamid', 'fertilizer-urea'],
+            'humic acid is organic' => ['Tarımix Humik Asit', 'fertilizer-organic'],
+            // Two or more nutrients present: a genuine complex.
+            'a balanced grade is a complex' => ['Asapowersprin 11-42-11', 'fertilizer-npk'],
+            // One nutrient only: NOT a complex, whatever the grade looks like.
+            'straight nitrogen is not a complex' => ['Nitromila 30-0-0', 'fertilizer-nitrogen'],
+            'straight phosphorus' => ['Zerphos 0-35-0', 'fertilizer-phosphorus'],
+            // Nothing to go on: stays on the branch root rather than guessing.
+            'an unreadable name stays put' => ['Korflora', 'fertilizer'],
+        ];
+    }
+
+    public function test_pesticides_are_left_on_the_parent_because_nothing_distinguishes_them(): void
+    {
+        $this->seed(TaxonomySeeder::class);
+
+        // Every pesticide they publish is productType "Bütün pestisidlər" with
+        // no attributes, so herbicide vs fungicide is not knowable. Landing on
+        // the parent is correct; guessing a leaf would be worse.
+        $listing = $this->mapper()->mapProduct([
+            'id' => 2, 'name' => 'Avirmec EC / TÜRKİYƏ / litr / 1 litr',
+            'price' => ['discountedPrice' => 6],
+            'productType' => ['id' => 161],
+            'subcategory' => ['id' => 3],
+        ]);
+
+        $this->assertSame(Category::where('slug', 'plant-protection')->value('id'), $listing['category_id']);
+    }
+
     public function test_requests_go_direct_when_no_proxy_is_configured(): void
     {
         config()->set('marketplace.tapagro.proxy', null);
