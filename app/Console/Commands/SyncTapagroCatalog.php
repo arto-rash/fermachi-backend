@@ -304,6 +304,11 @@ class SyncTapagroCatalog extends Command
         'external_store_id', 'synced_at', 'updated_at',
     ];
 
+    /** Every column a batched row carries: OWNED plus what identifies and dates it. */
+    private const COLUMNS = [
+        'source', 'external_id', ...self::OWNED, 'created_at',
+    ];
+
     /**
      * Queue a row for the next batch.
      *
@@ -324,7 +329,17 @@ class SyncTapagroCatalog extends Command
         $row['created_at'] = $now;
         $row['updated_at'] = $now;
 
-        $this->buffer[] = $row;
+        // A multi-row upsert is one INSERT, so every row must carry the same
+        // columns in the same order. The two feeds don't produce identical
+        // shapes - farmer products have no store - and mixing them in one batch
+        // failed with "VALUES lists must all be the same length". Normalising
+        // here keeps that impossible however the mappers drift.
+        $normalised = [];
+        foreach (self::COLUMNS as $column) {
+            $normalised[$column] = $row[$column] ?? null;
+        }
+
+        $this->buffer[] = $normalised;
 
         if (count($this->buffer) >= self::BATCH) {
             $this->flush();

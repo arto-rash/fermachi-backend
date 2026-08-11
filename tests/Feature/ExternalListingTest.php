@@ -284,6 +284,47 @@ class ExternalListingTest extends TestCase
         $this->getJson('/api/listings')->assertOk()->assertJsonCount(1, 'data');
     }
 
+    public function test_both_feeds_can_share_one_write_batch(): void
+    {
+        $this->seed(TaxonomySeeder::class);
+
+        // The two feeds don't produce identical rows - a farmer product has no
+        // store - and they meet in the products feed's final partial batch. A
+        // multi-row upsert is one INSERT, so mismatched columns there failed
+        // with "VALUES lists must all be the same length" against 17.7k rows
+        // while every smaller run passed.
+        Http::fake(function ($request) {
+            if (str_contains($request->url(), '/farmer-products')) {
+                return Http::response([
+                    'content' => [[
+                        'id' => 5001,
+                        'name' => 'Bal',
+                        'fullName' => 'Arı Baba',
+                        'price' => 30,
+                        'productType' => ['id' => 210],
+                        'subcategory' => ['id' => 19],
+                    ]],
+                    'totalPages' => 1,
+                    'totalElements' => 1,
+                ]);
+            }
+
+            return Http::response([
+                'content' => [$this->fakeProduct(1, 'Karbamid')],
+                'totalPages' => 1,
+                'totalElements' => 1,
+            ]);
+        });
+
+        $this->artisan('tapagro:sync')->assertSuccessful();
+
+        $this->assertSame(2, Listing::query()->external()->count());
+        $this->assertSame(
+            '2100',
+            Listing::query()->where('external_id', '1')->value('external_store_id'),
+        );
+    }
+
     public function test_sync_writes_nothing_on_a_dry_run(): void
     {
         $catalogue = [$this->fakeProduct(1, 'Karbamid')];
@@ -682,6 +723,7 @@ class ExternalListingTest extends TestCase
             'id' => $id,
             'name' => $name,
             'storeName' => 'Test MMC',
+            'storeId' => 2100,
             'price' => ['initialPrice' => 10, 'discount' => 0, 'discountedPrice' => 10],
             'thumbnailPath' => "public/files/products/{$id}/thumbnail",
             'thumbnailName' => 'x.jpg',
