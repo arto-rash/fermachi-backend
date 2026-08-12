@@ -65,15 +65,13 @@ class TapagroMapper
         35 => 'produce-vegetable',
         36 => 'produce',
         37 => 'produce',
-        64 => 'livestock',
         65 => 'produce',
         72 => 'produce-grain',
         79 => 'machinery-for-sale',
         83 => 'feed',
-        // Damazlıq heyvanlar
-        54 => 'livestock-cattle',
-        55 => 'livestock-sheep',
-        73 => 'livestock',
+        // Live animals (64 Heyvanlar, 54/55/73 Damazlıq heyvanlar) are deliberately
+        // absent: Fermachi does not carry livestock, so those rows must never map.
+        // Animal *products* and feed are fine and stay above.
     ];
 
     /**

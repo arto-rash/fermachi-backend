@@ -252,6 +252,49 @@ class ExternalListingTest extends TestCase
         $this->assertNull($listing);
     }
 
+    /**
+     * Fermachi does not carry live animals. The categories are simply absent from
+     * the map, so the existing skip-the-unmapped rule keeps them out.
+     *
+     * @return list<array{int, string}>
+     */
+    public static function livestockCategories(): array
+    {
+        return [
+            'heyvanlar' => [64, 'Damazlıq düyələr'],
+            'qaramal' => [54, 'Simmental buzov'],
+            'qoyun' => [55, 'Damazlıq qoyun'],
+            'digər heyvan' => [73, 'Damazlıq keçi'],
+        ];
+    }
+
+    /** @dataProvider livestockCategories */
+    public function test_live_animals_are_never_imported(int $categoryId, string $name): void
+    {
+        $this->seed(TaxonomySeeder::class);
+
+        $this->assertNull($this->mapper()->mapProduct([
+            'id' => 4200 + $categoryId,
+            'name' => $name,
+            'productType' => ['id' => 1],
+            'subcategory' => ['id' => $categoryId, 'name' => 'Damazlıq heyvanlar'],
+        ]));
+    }
+
+    public function test_animal_products_and_feed_are_still_imported(): void
+    {
+        $this->seed(TaxonomySeeder::class);
+
+        $listing = $this->mapper()->mapProduct([
+            'id' => 4300,
+            'name' => 'Yem qarışığı, 25 kq',
+            'productType' => ['id' => 1],
+            'subcategory' => ['id' => 83, 'name' => 'Yem'],
+        ]);
+
+        $this->assertNotNull($listing);
+    }
+
     public function test_sync_upserts_idempotently_and_hides_vanished_products(): void
     {
         $this->seed(TaxonomySeeder::class);
