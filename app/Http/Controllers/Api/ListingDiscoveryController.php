@@ -80,6 +80,10 @@ class ListingDiscoveryController extends Controller
         $query->reorder()
             ->orderByRaw("(source = '".ListingSource::Fermachi->value."') desc")
             ->orderByRaw('(premium_until is not null and premium_until > now()) desc')
+            // The curated front row, below our own listings but above the rest
+            // of the imported catalogue. Only set on imported rows, so it never
+            // competes with a member's listing.
+            ->orderByRaw('featured_rank asc nulls last')
             // A fifth of the partner catalogue has no image upstream, and a grid
             // that opens on two placeholders reads as broken. Imported rows with
             // a photo come first; ours are untouched by this and keep their own

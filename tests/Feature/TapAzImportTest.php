@@ -263,7 +263,11 @@ class TapAzImportTest extends TestCase
         );
     }
 
-    public function test_the_ad_photo_is_hotlinked_and_a_missing_one_stays_null(): void
+    /**
+     * Their feed hands out a 175px thumbnail, which is soft in a card twice
+     * that wide, so each size is pointed where it belongs.
+     */
+    public function test_the_ad_photo_is_hotlinked_at_the_size_each_surface_needs(): void
     {
         $with = ['ev-ve-bag-ucun/bag-bostan', 'Otbiçən', '100', 'Bakı', 'machinery',
             'https://tap.az/elanlar/ev-ve-bag-ucun/bag-bostan/1', '994501112233', 'revealed', '',
@@ -273,9 +277,12 @@ class TapAzImportTest extends TestCase
 
         $this->artisan('tapaz:import', ['file' => $this->csv([$with, $without])])->assertSuccessful();
 
-        $photos = Listing::query()->where('source', 'tapaz')->pluck('photo_url', 'external_id');
-        $this->assertSame('https://tap.azstatic.com/uploads/thumbnail/1.jpg', $photos['1']);
+        $rows = Listing::query()->where('source', 'tapaz')->get()->keyBy('external_id');
+        // The card gets ~370px for 30KB; the detail page gets the full image.
+        $this->assertSame('https://tap.azstatic.com/uploads/large/1.jpg', $rows['1']->photo_url);
+        $this->assertSame(['https://tap.azstatic.com/uploads/full/1.jpg'], $rows['1']->photos);
         // No photo rather than a broken one: the clients draw a placeholder.
-        $this->assertNull($photos['2']);
+        $this->assertNull($rows['2']->photo_url);
+        $this->assertSame([], $rows['2']->photos);
     }
 }

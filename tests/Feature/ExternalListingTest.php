@@ -859,4 +859,48 @@ class ExternalListingTest extends TestCase
         // must not be buried.
         $this->assertSame([$newest->id, $older->id], $ids);
     }
+
+    public function test_a_featured_listing_leads_the_imported_catalogue(): void
+    {
+        $plain = Listing::factory()->goods()->external()->create([
+            'photo_url' => 'https://example.test/a.jpg',
+        ]);
+        $second = Listing::factory()->goods()->external()->create([
+            'photo_url' => 'https://example.test/b.jpg', 'featured_rank' => 2,
+        ]);
+        $first = Listing::factory()->goods()->external()->create([
+            'photo_url' => 'https://example.test/c.jpg', 'featured_rank' => 1,
+        ]);
+
+        $ids = $this->getJson('/api/listings')->assertOk()->json('data.*.id');
+
+        $this->assertSame([$first->id, $second->id, $plain->id], $ids);
+    }
+
+    public function test_featuring_never_lifts_an_import_above_our_own_listings(): void
+    {
+        $featured = Listing::factory()->goods()->external()->create(['featured_rank' => 1]);
+        $native = Listing::factory()->goods()->create(['provider_id' => User::factory()]);
+
+        $ids = $this->getJson('/api/listings')->assertOk()->json('data.*.id');
+
+        $this->assertSame([$native->id, $featured->id], $ids);
+    }
+
+    public function test_the_feature_command_ranks_in_the_order_given_and_clears(): void
+    {
+        $a = Listing::factory()->goods()->external()->create();
+        $b = Listing::factory()->goods()->external()->create();
+        $file = tempnam(sys_get_temp_dir(), 'feat').'.json';
+        file_put_contents($file, json_encode([$b->id, $a->id]));
+
+        $this->artisan('listings:feature', ['file' => $file])->assertSuccessful();
+        $this->assertSame(1, $b->fresh()->featured_rank);
+        $this->assertSame(2, $a->fresh()->featured_rank);
+
+        // Re-running replaces the set rather than adding to it.
+        $this->artisan('listings:feature', ['--clear' => true])->assertSuccessful();
+        $this->assertNull($b->fresh()->featured_rank);
+        @unlink($file);
+    }
 }

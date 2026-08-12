@@ -101,11 +101,22 @@ class TapAzMapper
             // with the ad, and nothing of theirs is re-hosted here. Ads whose
             // photo we never captured fall back to the tinted placeholder the
             // clients already draw.
-            'photo_url' => $photo,
-            'photos' => $photo === null ? [] : [$photo],
+            'photo_url' => self::variant($photo, 'large'),
+            'photos' => $photo === null ? [] : [self::variant($photo, 'full')],
             'attributes' => array_filter(['region' => $this->trim($r['region'] ?? null)]),
             'synced_at' => now(),
         ];
+    }
+
+    /**
+     * Their CDN serves the same photo at several sizes, and the one the feed
+     * hands out is a 175px thumbnail that looks soft in a card twice that wide.
+     * `large` is ~370px for 30KB, which suits a grid; `full` is ~1100px and is
+     * worth the weight only on a detail page.
+     */
+    private static function variant(?string $url, string $size): ?string
+    {
+        return $url === null ? null : str_replace('/thumbnail/', "/{$size}/", $url);
     }
 
     /** @return array{id: int, type: string}|null */
