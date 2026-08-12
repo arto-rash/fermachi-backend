@@ -79,7 +79,16 @@ class ListingDiscoveryController extends Controller
         // re-apply it below as the final sort.
         $query->reorder()
             ->orderByRaw("(source = '".ListingSource::Fermachi->value."') desc")
-            ->orderByRaw('(premium_until is not null and premium_until > now()) desc');
+            ->orderByRaw('(premium_until is not null and premium_until > now()) desc')
+            // A fifth of the partner catalogue has no image upstream, and a grid
+            // that opens on two placeholders reads as broken. Imported rows with
+            // a photo come first; ours are untouched by this and keep their own
+            // order, so a member's new listing is never pushed down for want of
+            // a picture.
+            ->orderByRaw(
+                "case when source = ? then 0 when photo_url is not null then 0 else 1 end",
+                [ListingSource::Fermachi->value],
+            );
 
         if ($located) {
             $query->orderBy('distance_km');

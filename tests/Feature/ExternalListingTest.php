@@ -823,4 +823,40 @@ class ExternalListingTest extends TestCase
         $this->assertCount(60, $ids);
         $this->assertCount(60, $ids->unique());
     }
+
+    /**
+     * A fifth of the partner catalogue has no image at the source, and the feed
+     * used to open on two placeholder cards.
+     */
+    public function test_imported_rows_with_a_photo_come_first(): void
+    {
+        $blank = Listing::factory()->goods()->external()->create(['photo_url' => null]);
+        $shown = Listing::factory()->goods()->external()->create([
+            'photo_url' => 'https://tap.azstatic.com/uploads/thumbnail/1.jpg',
+        ]);
+
+        $ids = $this->getJson('/api/listings')->assertOk()->json('data.*.id');
+
+        $this->assertSame([$shown->id, $blank->id], $ids);
+    }
+
+    public function test_our_own_listings_are_not_reordered_for_want_of_a_photo(): void
+    {
+        $provider = User::factory()->create();
+        $older = Listing::factory()->goods()->create([
+            'provider_id' => $provider->id,
+            'photo_url' => 'https://example.test/a.jpg',
+            'created_at' => now()->subDay(),
+        ]);
+        $newest = Listing::factory()->goods()->create([
+            'provider_id' => $provider->id,
+            'photo_url' => null,
+        ]);
+
+        $ids = $this->getJson('/api/listings')->assertOk()->json('data.*.id');
+
+        // Newest first, exactly as before: a member posting without a picture
+        // must not be buried.
+        $this->assertSame([$newest->id, $older->id], $ids);
+    }
 }
