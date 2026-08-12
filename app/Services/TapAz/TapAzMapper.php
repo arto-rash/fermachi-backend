@@ -72,6 +72,10 @@ class TapAzMapper
         }
 
         $price = $r['price'] ?? null;
+        $photo = $this->trim($r['photo'] ?? null);
+        if ($photo !== null && ! str_starts_with($photo, 'https://')) {
+            $photo = null;
+        }
 
         return [
             'source' => ListingSource::TapAz->value,
@@ -93,8 +97,12 @@ class TapAzMapper
             'price_unit' => null,
             'currency' => 'AZN',
             'unit' => null,
-            'photo_url' => null,
-            'photos' => [],
+            // Hotlinked, not mirrored: no storage cost, the image stays current
+            // with the ad, and nothing of theirs is re-hosted here. Ads whose
+            // photo we never captured fall back to the tinted placeholder the
+            // clients already draw.
+            'photo_url' => $photo,
+            'photos' => $photo === null ? [] : [$photo],
             'attributes' => array_filter(['region' => $this->trim($r['region'] ?? null)]),
             'synced_at' => now(),
         ];

@@ -45,7 +45,7 @@ class TapAzImportTest extends TestCase
     private function csv(array $rows): string
     {
         $fh = fopen($this->file, 'w');
-        fputcsv($fh, ['category', 'title', 'price', 'region', 'match', 'url', 'phone', 'reveal_status', 'reveal_error']);
+        fputcsv($fh, ['category', 'title', 'price', 'region', 'match', 'url', 'phone', 'reveal_status', 'reveal_error', 'photo']);
         foreach ($rows as $r) {
             fputcsv($fh, $r);
         }
@@ -57,7 +57,8 @@ class TapAzImportTest extends TestCase
     private function row(string $title, string $id, string $phone = '994501112233', string $status = 'revealed'): array
     {
         return ['ev-ve-bag-ucun/bag-bostan', $title, '120.5', 'Bakı', 'crops',
-            "https://tap.az/elanlar/ev-ve-bag-ucun/bag-bostan/{$id}", $phone, $status, ''];
+            "https://tap.az/elanlar/ev-ve-bag-ucun/bag-bostan/{$id}", $phone, $status, '',
+            "https://tap.azstatic.com/uploads/thumbnail/{$id}.jpg"];
     }
 
     public function test_an_ad_becomes_a_listing_with_no_link_back(): void
@@ -260,5 +261,21 @@ class TapAzImportTest extends TestCase
             ListingStatus::Inactive,
             Listing::query()->where('source', 'tapaz')->value('status'),
         );
+    }
+
+    public function test_the_ad_photo_is_hotlinked_and_a_missing_one_stays_null(): void
+    {
+        $with = ['ev-ve-bag-ucun/bag-bostan', 'Otbiçən', '100', 'Bakı', 'machinery',
+            'https://tap.az/elanlar/ev-ve-bag-ucun/bag-bostan/1', '994501112233', 'revealed', '',
+            'https://tap.azstatic.com/uploads/thumbnail/1.jpg'];
+        $without = ['ev-ve-bag-ucun/bag-bostan', 'Kotan', '100', 'Bakı', 'machinery',
+            'https://tap.az/elanlar/ev-ve-bag-ucun/bag-bostan/2', '994501112233', 'revealed', '', ''];
+
+        $this->artisan('tapaz:import', ['file' => $this->csv([$with, $without])])->assertSuccessful();
+
+        $photos = Listing::query()->where('source', 'tapaz')->pluck('photo_url', 'external_id');
+        $this->assertSame('https://tap.azstatic.com/uploads/thumbnail/1.jpg', $photos['1']);
+        // No photo rather than a broken one: the clients draw a placeholder.
+        $this->assertNull($photos['2']);
     }
 }
