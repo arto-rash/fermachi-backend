@@ -14,6 +14,7 @@ enum ListingSource: string
 {
     case Fermachi = 'fermachi';
     case Tapagro = 'tapagro';
+    case TapAz = 'tapaz';
 
     /** Imported from a partner catalogue: referral only, never transactable. */
     public function isExternal(): bool
@@ -27,6 +28,7 @@ enum ListingSource: string
         return match ($this) {
             self::Fermachi => 'Fermachi',
             self::Tapagro => 'Tapagro',
+            self::TapAz => 'tap.az',
         };
     }
 

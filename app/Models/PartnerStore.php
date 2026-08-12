@@ -27,6 +27,9 @@ class PartnerStore extends Model
         'delivery_cities',
         'logo_url',
         'synced_at',
+        'consent_basis',
+        'consent_recorded_at',
+        'contact_expires_at',
     ];
 
     protected function casts(): array
@@ -36,6 +39,8 @@ class PartnerStore extends Model
             'phones' => 'array',
             'delivery_cities' => 'array',
             'synced_at' => 'datetime',
+            'consent_recorded_at' => 'datetime',
+            'contact_expires_at' => 'datetime',
         ];
     }
 
