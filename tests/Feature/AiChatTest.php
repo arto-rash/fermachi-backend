@@ -255,4 +255,26 @@ class AiChatTest extends TestCase
         $this->postJson("/api/ai/conversations/{$conv->id}/messages", ['content' => 'now allowed'])
             ->assertStatus(202);
     }
+
+    /**
+     * Imported listings have no provider, and `provider_id != $id` is null for
+     * them in SQL rather than true. That comparison silently hid the entire
+     * partner catalogue from the assistant, leaving it able to suggest only our
+     * own handful of listings.
+     */
+    public function test_the_assistant_can_suggest_imported_listings(): void
+    {
+        $this->seed(\Database\Seeders\CatalogSeeder::class);
+        $mine = \App\Models\Listing::factory()->goods()->create(['provider_id' => $this->user->id]);
+        $partner = \App\Models\Listing::factory()->goods()->external()->create(['title' => 'Otbiçən Wokin']);
+
+        $svc = app(\App\Services\Ai\AiService::class);
+        $m = new \ReflectionMethod($svc, 'navigationContext');
+        $m->setAccessible(true);
+        $context = $m->invoke($svc, $this->user, 'otbiçən');
+
+        $this->assertStringContainsString("fermachi:listing/{$partner->id}", $context);
+        // Still never suggests the user their own listing.
+        $this->assertStringNotContainsString("fermachi:listing/{$mine->id}", $context);
+    }
 }

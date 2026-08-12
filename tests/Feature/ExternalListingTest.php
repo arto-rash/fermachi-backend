@@ -780,4 +780,47 @@ class ExternalListingTest extends TestCase
     {
         return new TapagroMapper(app(TapagroClient::class));
     }
+
+    /**
+     * A bulk import stamps every row with the time the import ran, so ordering
+     * the catalogue by created_at stacked whichever partner synced last
+     * entirely above the other. The partners must interleave.
+     */
+    public function test_the_partner_catalogues_are_mixed_rather_than_stacked(): void
+    {
+        // Tapagro imported first, tap.az later, exactly as a real sync would.
+        Listing::factory()->count(15)->goods()->external()->create([
+            'source' => ListingSource::Tapagro->value,
+            'created_at' => now()->subDays(3),
+        ]);
+        Listing::factory()->count(15)->goods()->external()->create([
+            'source' => ListingSource::TapAz->value,
+            'created_at' => now(),
+        ]);
+
+        $sources = collect($this->getJson('/api/listings?per_page=20')->json('data'))
+            ->pluck('source');
+
+        // Neither partner may own the whole first page.
+        $this->assertGreaterThan(0, $sources->filter(fn ($s) => $s === 'tapagro')->count());
+        $this->assertGreaterThan(0, $sources->filter(fn ($s) => $s === 'tapaz')->count());
+    }
+
+    public function test_paging_the_mixed_feed_never_repeats_or_skips(): void
+    {
+        Listing::factory()->count(30)->goods()->external()->create([
+            'source' => ListingSource::Tapagro->value,
+            'created_at' => now()->subDays(3),
+        ]);
+        Listing::factory()->count(30)->goods()->external()->create([
+            'source' => ListingSource::TapAz->value,
+        ]);
+
+        $ids = collect([1, 2, 3])->flatMap(
+            fn ($p) => collect($this->getJson("/api/listings?per_page=20&page={$p}")->json('data'))->pluck('id')
+        );
+
+        $this->assertCount(60, $ids);
+        $this->assertCount(60, $ids->unique());
+    }
 }

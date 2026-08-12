@@ -6,6 +6,7 @@ use App\Models\AiConversation;
 use App\Models\Category;
 use App\Models\Listing;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -132,7 +133,7 @@ class AiService
         $out .= $this->taxonomyContext();
 
         $nearby = Listing::query()->available()->approved()
-            ->where('provider_id', '!=', $user->id)
+            ->where(fn ($q) => $this->notOwnedBy($q, $user))
             ->with(['provider:id,name', 'category.parent.parent']);
 
         if ($user->home_lat !== null && $user->home_lng !== null) {
@@ -147,7 +148,7 @@ class AiService
         // and a matching fertilizer 200 km away beats no link at all.
         foreach ($this->topicTerms($topic) as $term) {
             $matches = Listing::query()->available()->approved()
-                ->where('provider_id', '!=', $user->id)
+                ->where(fn ($q) => $this->notOwnedBy($q, $user))
                 ->whereNotIn('id', $listings->pluck('id'))
                 ->where(fn ($q) => $q
                     ->where('title', 'ilike', "%{$term}%")
@@ -184,6 +185,19 @@ class AiService
         })->implode("\n");
 
         return $out."\n\nCURRENT LISTINGS on Fermachi you may link to by id (do not invent others):\n".$lines;
+    }
+
+    /**
+     * Everything except the user's own listings.
+     *
+     * Not simply `provider_id != id`: imported listings have no provider, and
+     * in SQL `null != 5` is null rather than true, so that comparison silently
+     * drops the entire partner catalogue and leaves the assistant with only our
+     * own handful of rows to suggest.
+     */
+    private function notOwnedBy(Builder $query, User $user): Builder
+    {
+        return $query->whereNull('provider_id')->orWhere('provider_id', '!=', $user->id);
     }
 
     /**

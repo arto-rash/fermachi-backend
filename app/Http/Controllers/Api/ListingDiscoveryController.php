@@ -84,8 +84,20 @@ class ListingDiscoveryController extends Controller
         if ($located) {
             $query->orderBy('distance_km');
         } else {
-            $query->latest();
+            // Recency is meaningful for our own listings and meaningless for
+            // imported ones: a bulk import stamps every row with the time the
+            // import ran, so ordering the whole catalogue by created_at stacks
+            // one partner entirely above the other. Our rows keep recency;
+            // imported rows fall through to the hash below.
+            $query->orderByRaw('case when source = ? then created_at end desc nulls last', [
+                ListingSource::Fermachi->value,
+            ]);
         }
+
+        // Interleaves the partner catalogues. Hashing the id rather than
+        // shuffling keeps the order stable, so page 2 does not repeat or skip
+        // what page 1 already showed.
+        $query->orderByRaw('md5(listings.id::text)');
 
         return ListingResource::collection(
             $query->paginate($request->integer('per_page', 20))
