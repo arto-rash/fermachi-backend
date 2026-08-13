@@ -362,4 +362,35 @@ class AdminStatsTest extends TestCase
         Sanctum::actingAs(User::factory()->create());
         $this->getJson('/api/admin/stats/listings')->assertForbidden();
     }
+
+    /**
+     * The report filtered to our own listings. Once the catalogue became mostly
+     * imported, and every native demo listing was purged, it showed nothing at
+     * all - which read as "views stopped working".
+     */
+    public function test_imported_listings_appear_in_the_views_report(): void
+    {
+        $admin = User::factory()->create(['phone_verified_at' => now()]);
+        $admin->assignRole('admin');
+        $imported = Listing::factory()->goods()->external()->create(['title' => 'Traktor']);
+
+        foreach (['a', 'a', 'b'] as $visitor) {
+            MetricEvent::create([
+                'type' => MetricEvent::TYPE_LISTING_VIEW,
+                'listing_id' => $imported->id,
+                'visitor_id' => $visitor,
+                'created_at' => now(),
+            ]);
+        }
+
+        $row = collect($this->actingAs($admin)->getJson('/api/admin/stats/listings')->assertOk()->json('data'))
+            ->firstWhere('id', $imported->id);
+
+        $this->assertNotNull($row, 'an imported listing must show up in the views report');
+        // Three opens, two people: the pair together is what makes views readable.
+        $this->assertSame(3, $row['views']);
+        $this->assertSame(2, $row['viewers']);
+        // No seller and no order path, so no conversion to claim.
+        $this->assertNull($row['conversion'] ?? null);
+    }
 }

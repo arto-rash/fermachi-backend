@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Enums\BookingStatus;
+use App\Enums\ListingSource;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\Listing;
@@ -274,7 +275,10 @@ class AdminStatsController extends Controller
         $since = isset($data['days']) ? now()->subDays((int) $data['days']) : null;
 
         $views = MetricEvent::query()
-            ->selectRaw('listing_id, COUNT(*) AS views_count')
+            // Distinct visitors alongside raw opens: a refresh counts as another
+            // open, so the two together say whether ten views are ten people or
+            // one person reloading.
+            ->selectRaw('listing_id, COUNT(*) AS views_count, COUNT(DISTINCT visitor_id) AS viewers_count')
             ->where('type', MetricEvent::TYPE_LISTING_VIEW)
             ->when($since, fn ($q) => $q->where('created_at', '>=', $since))
             ->groupBy('listing_id');
@@ -288,20 +292,27 @@ class AdminStatsController extends Controller
             ->groupBy('listing_id');
 
         $page = Listing::query()
-            // Partner rows have no seller and can't be ordered, so they have no
-            // conversion to report on.
-            ->native()
+            // Imported rows are included: they cannot be ordered, so they have
+            // no conversion, but what people open is exactly what this report
+            // is for and excluding them emptied it once the catalogue became
+            // mostly imported.
             ->leftJoinSub($views, 'v', 'v.listing_id', '=', 'listings.id')
             ->leftJoinSub($orders, 'o', 'o.listing_id', '=', 'listings.id')
             ->with('provider:id,name')
             ->select('listings.*')
             ->selectRaw('COALESCE(v.views_count, 0) AS views_count')
+            ->selectRaw('COALESCE(v.viewers_count, 0) AS viewers_count')
             ->selectRaw('COALESCE(o.orders_count, 0) AS orders_count')
             ->selectRaw('COALESCE(o.completed_count, 0) AS completed_count')
+            // Null, not zero, when there is nothing to convert: an imported
+            // listing cannot be ordered at all, and "0%" would read as demand
+            // that failed rather than a path that does not exist.
             ->selectRaw(
-                'CASE WHEN COALESCE(v.views_count, 0) > 0
+                "CASE WHEN source <> ? THEN NULL
+                      WHEN COALESCE(v.views_count, 0) > 0
                       THEN ROUND(COALESCE(o.orders_count, 0)::numeric / v.views_count, 4)
-                      ELSE NULL END AS conversion',
+                      ELSE NULL END AS conversion",
+                [ListingSource::Fermachi->value],
             )
             ->when(isset($data['q']), fn ($q) => $q->where('listings.title', 'ilike', '%'.$data['q'].'%'))
             ->orderByRaw(match ($sort) {
@@ -324,6 +335,8 @@ class AdminStatsController extends Controller
             'photo_url' => $l->photo_url,
             'provider' => $l->provider ? ['id' => $l->provider->id, 'name' => $l->provider->name] : null,
             'views' => (int) $l->views_count,
+            'viewers' => (int) $l->viewers_count,
+            'source' => $l->source,
             'orders' => (int) $l->orders_count,
             'completed' => (int) $l->completed_count,
             'conversion' => $l->conversion !== null ? (float) $l->conversion : null,
