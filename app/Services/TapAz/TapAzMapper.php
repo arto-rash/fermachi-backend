@@ -101,18 +101,23 @@ class TapAzMapper
             // with the ad, and nothing of theirs is re-hosted here. Ads whose
             // photo we never captured fall back to the tinted placeholder the
             // clients already draw.
-            'photo_url' => self::variant($photo, 'large'),
-            'photos' => $photo === null ? [] : [self::variant($photo, 'full')],
+            'photo_url' => self::variant($photo, 'medium'),
+            'photos' => $photo === null ? [] : [self::variant($photo, 'medium')],
             'attributes' => array_filter(['region' => $this->trim($r['region'] ?? null)]),
             'synced_at' => now(),
         ];
     }
 
     /**
-     * Their CDN serves the same photo at several sizes, and the one the feed
-     * hands out is a 175px thumbnail that looks soft in a card twice that wide.
-     * `large` is ~370px for 30KB, which suits a grid; `full` is ~1100px and is
-     * worth the weight only on a detail page.
+     * Their CDN serves the same photo at four sizes, and they are not
+     * equivalent: `large` and `full` are stamped with a tap.az watermark in the
+     * corner, while `thumbnail` and `medium` are not. So `medium` it is, at
+     * ~220px. It is softer than we would like on a dense screen, but it is the
+     * biggest copy they publish clean, and a rival's logo on our own cards
+     * costs more than the sharpness does.
+     *
+     * Nothing is stripped or edited here: this only picks between the sizes
+     * they already serve.
      */
     private static function variant(?string $url, string $size): ?string
     {

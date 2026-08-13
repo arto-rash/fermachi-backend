@@ -264,8 +264,9 @@ class TapAzImportTest extends TestCase
     }
 
     /**
-     * Their feed hands out a 175px thumbnail, which is soft in a card twice
-     * that wide, so each size is pointed where it belongs.
+     * Their feed hands out a 175px thumbnail. The bigger `large` and `full`
+     * copies carry a tap.az watermark, so `medium` is the largest they publish
+     * clean and is what we point at.
      */
     public function test_the_ad_photo_is_hotlinked_at_the_size_each_surface_needs(): void
     {
@@ -278,9 +279,9 @@ class TapAzImportTest extends TestCase
         $this->artisan('tapaz:import', ['file' => $this->csv([$with, $without])])->assertSuccessful();
 
         $rows = Listing::query()->where('source', 'tapaz')->get()->keyBy('external_id');
-        // The card gets ~370px for 30KB; the detail page gets the full image.
-        $this->assertSame('https://tap.azstatic.com/uploads/large/1.jpg', $rows['1']->photo_url);
-        $this->assertSame(['https://tap.azstatic.com/uploads/full/1.jpg'], $rows['1']->photos);
+        // Never `large` or `full`: those are the watermarked copies.
+        $this->assertSame('https://tap.azstatic.com/uploads/medium/1.jpg', $rows['1']->photo_url);
+        $this->assertSame(['https://tap.azstatic.com/uploads/medium/1.jpg'], $rows['1']->photos);
         // No photo rather than a broken one: the clients draw a placeholder.
         $this->assertNull($rows['2']->photo_url);
         $this->assertSame([], $rows['2']->photos);
