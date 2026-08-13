@@ -26,6 +26,7 @@ class ListingDiscoveryController extends Controller
     {
         $request->validate([
             'type' => ['nullable', Rule::in(ListingType::values())],
+            'segment' => ['nullable', Rule::in(['machinery', 'services', 'supplies'])],
             'category_id' => ['nullable', 'integer', 'exists:categories,id'],
             'q' => ['nullable', 'string', 'max:120'],
             'lat' => ['nullable', 'numeric', 'between:-90,90', 'required_with:lng'],
@@ -41,6 +42,12 @@ class ListingDiscoveryController extends Controller
             // Only admin-approved listings are publicly discoverable.
             ->where('approval_status', ApprovalStatus::Approved->value);
 
+        if ($request->filled('segment')) {
+            $query->inSegment($request->string('segment')->toString());
+        }
+
+        // Kept for callers that really do mean the transaction shape, and for
+        // links already out in the wild.
         if ($request->filled('type')) {
             $query->ofType($request->string('type')->toString());
         }

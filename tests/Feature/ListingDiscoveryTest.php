@@ -107,4 +107,48 @@ class ListingDiscoveryTest extends TestCase
         $types = collect($data)->pluck('type')->sort()->values()->all();
         $this->assertEquals(['goods', 'rental'], $types);
     }
+
+    /**
+     * `type` says how a listing is transacted; nobody shops that way. A tractor
+     * to rent is `rental` and the same tractor for sale is `goods`, which put it
+     * on the fertiliser shelf and left the Texnika tab empty.
+     */
+    public function test_the_machinery_shelf_holds_both_hire_and_sale(): void
+    {
+        $this->seed(\Database\Seeders\TaxonomySeeder::class);
+        $forSale = \App\Models\Category::where('slug', 'machinery-for-sale')->firstOrFail();
+        $fertiliser = \App\Models\Category::where('slug', 'fertilizer')->firstOrFail();
+        $toRent = \App\Models\Category::where('type', 'rental')->firstOrFail();
+
+        $rented = Listing::factory()->create([
+            'type' => 'rental', 'category_id' => $toRent->id, 'provider_id' => User::factory(),
+        ]);
+        $sold = Listing::factory()->goods()->external()->create(['category_id' => $forSale->id]);
+        $bagOfUrea = Listing::factory()->goods()->external()->create(['category_id' => $fertiliser->id]);
+
+        $machinery = $this->getJson('/api/listings?segment=machinery')->assertOk()->json('data.*.id');
+        sort($machinery);
+        $expected = [$rented->id, $sold->id];
+        sort($expected);
+        $this->assertSame($expected, $machinery);
+
+        // And the supplies shelf is what is left, without the machinery.
+        $this->assertSame(
+            [$bagOfUrea->id],
+            $this->getJson('/api/listings?segment=supplies')->assertOk()->json('data.*.id'),
+        );
+    }
+
+    public function test_the_three_shelves_partition_the_catalogue(): void
+    {
+        $this->seed(\Database\Seeders\TaxonomySeeder::class);
+        Listing::factory()->count(3)->goods()->external()->create();
+        Listing::factory()->create(['type' => 'service', 'provider_id' => User::factory()]);
+
+        $total = $this->getJson('/api/listings')->json('meta.total');
+        $sum = collect(['machinery', 'services', 'supplies'])
+            ->sum(fn ($s) => $this->getJson("/api/listings?segment={$s}")->json('meta.total'));
+
+        $this->assertSame($total, $sum);
+    }
 }

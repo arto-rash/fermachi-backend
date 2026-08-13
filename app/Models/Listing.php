@@ -142,6 +142,31 @@ class Listing extends Model
         return $q->where('type', $type instanceof ListingType ? $type->value : $type);
     }
 
+    /**
+     * The three shelves a shopper actually browses.
+     *
+     * `type` answers "how do I get it" (rent, hire, buy), which is not how
+     * anyone shops: a tractor to rent is `rental` and the same tractor for sale
+     * is `goods`, filed beside the fertiliser. So "Texnika" means machinery
+     * whichever way it is offered, and "Ləvazimat" means the consumables that
+     * are left once machinery is taken out of `goods`.
+     */
+    public function scopeInSegment(Builder $q, string $segment): Builder
+    {
+        $machinery = Category::query()->where('slug', 'machinery-sale')->value('id');
+        $forSale = $machinery ? Category::subtreeIds($machinery) : [];
+
+        return match ($segment) {
+            'machinery' => $q->where(fn (Builder $w) => $w
+                ->where('type', ListingType::Rental->value)
+                ->orWhereIn('category_id', $forSale)),
+            'services' => $q->where('type', ListingType::Service->value),
+            'supplies' => $q->where('type', ListingType::Goods->value)
+                ->whereNotIn('category_id', $forSale ?: [0]),
+            default => $q,
+        };
+    }
+
     public function scopeOfCategory(Builder $q, int $categoryId): Builder
     {
         // Subtree-aware: filtering by "Gübrə" includes listings filed under
