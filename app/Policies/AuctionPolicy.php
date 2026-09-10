@@ -30,6 +30,11 @@ class AuctionPolicy
             || ($user !== null && ($user->id === $auction->seller_id || $user->isAdmin()));
     }
 
+    /**
+     * Who may bid at all. Whether a particular bid is acceptable right now
+     * (live, before the close, above the minimum) is the engine's call, so
+     * that those refusals carry a machine-readable code instead of a bare 403.
+     */
     public function bid(User $user, Auction $auction): Response
     {
         if ($user->isAdmin()) {
@@ -42,10 +47,6 @@ class AuctionPolicy
 
         if (! $user->is_active || $user->suspended_at !== null) {
             return Response::deny('This account cannot bid.');
-        }
-
-        if (! $auction->isLive()) {
-            return Response::deny(__('messages.auction_not_live'));
         }
 
         return Response::allow();

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\AuctionStatus;
 use App\Enums\UserRole;
 use App\Events\BidPlaced;
 use App\Models\Auction;
@@ -228,7 +229,20 @@ class AuctionBiddingTest extends TestCase
     {
         $this->auction->update(['ends_at' => now()->subSecond()]);
 
-        $this->bid($this->a, 1000)->assertForbidden();
+        // 422 with a code, not a bare 403: the client re-reads the lot and
+        // shows the outcome rather than an unexplained refusal.
+        $this->bid($this->a, 1000)
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'auction_ended');
+    }
+
+    public function test_bidding_on_a_lot_that_is_not_live_is_rejected(): void
+    {
+        $this->auction->update(['status' => AuctionStatus::Unsold->value]);
+
+        $this->bid($this->a, 1000)
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'auction_not_live');
     }
 
     public function test_late_bid_extends_the_close(): void
