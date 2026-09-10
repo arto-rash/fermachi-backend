@@ -6,6 +6,7 @@ use App\Enums\ApprovalStatus;
 use App\Enums\ListingStatus;
 use App\Enums\ListingType;
 use App\Enums\PriceUnit;
+use App\Enums\SaleMode;
 use App\Models\Category;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -135,6 +136,19 @@ class ListingFactory extends Factory
                 'variety' => fake()->word(),
                 'grade' => fake()->randomElement(['A', 'B']),
             ],
+        ]);
+    }
+
+    /** A lot sold by auction: goods, no fixed price, approved and ready for a run. */
+    public function auction(): static
+    {
+        return $this->goods()->state(fn () => [
+            'sale_mode' => SaleMode::Auction->value,
+            'title' => fake()->randomElement(['MTZ Belarus 80, 2012', 'Fındıq, 2 ton', 'Buğda, 5 ton']),
+            'price' => null,
+            'price_unit' => null,
+            'quantity_available' => 1,
+            'unit' => 'ədəd',
         ]);
     }
 }

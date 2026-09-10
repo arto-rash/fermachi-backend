@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\AdminController;
 use App\Http\Controllers\Api\AdminConversationController;
 use App\Http\Controllers\Api\AiConversationController;
 use App\Http\Controllers\Api\AiSubscriptionController;
+use App\Http\Controllers\Api\AuctionController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BannerController;
 use App\Http\Controllers\Api\BillingController;
@@ -60,6 +61,12 @@ Route::get('listings/{listing}', [ListingDiscoveryController::class, 'show']);
 // numbers; the throttle is what stops anyone walking 17k listings for them.
 Route::get('listings/{listing}/contact', [ListingContactController::class, 'show'])
     ->middleware('throttle:20,1');
+
+// Auctions (Hərrac). Browsing a lot and its bid history is public: a guest can
+// watch a lot close live; bidding needs an account (below).
+Route::get('auctions', [AuctionController::class, 'index']);
+Route::get('auctions/{auction}', [AuctionController::class, 'show']);
+Route::get('auctions/{auction}/bids', [AuctionController::class, 'bids']);
 
 // Public promo banners for the dashboard carousel (empty list = render nothing)
 Route::get('banners', [BannerController::class, 'index']);
@@ -119,6 +126,18 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::patch('bookings/{booking}/confirm-done', [BookingController::class, 'confirmDone']);
     Route::post('bookings/{booking}/review', [BookingController::class, 'review']);
     Route::post('bookings/{booking}/payments', [PaymentController::class, 'storeForBooking'])->middleware('verified');
+
+    // Auctions: bidding and the seller's decisions are transactions (verified
+    // phone); watching is not. Creation rides on POST provider/listings with
+    // sale_mode=auction.
+    Route::get('me/auctions', [AuctionController::class, 'mine']);
+    Route::post('auctions/{auction}/bids', [AuctionController::class, 'bid'])->middleware(['verified', 'throttle:30,1']);
+    Route::post('auctions/{auction}/watch', [AuctionController::class, 'watch']);
+    Route::delete('auctions/{auction}/watch', [AuctionController::class, 'unwatch']);
+    Route::patch('auctions/{auction}/cancel', [AuctionController::class, 'cancel']);
+    Route::patch('auctions/{auction}/accept-reserve', [AuctionController::class, 'acceptReserve'])->middleware('verified');
+    Route::patch('auctions/{auction}/decline-reserve', [AuctionController::class, 'declineReserve']);
+    Route::patch('auctions/{auction}/relist', [AuctionController::class, 'relist'])->middleware('verified');
 
     // Payments
     Route::get('payments/{payment}', [PaymentController::class, 'show']);
@@ -200,6 +219,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('stats/traffic', [AdminStatsController::class, 'traffic']);
         Route::get('stats/listings', [AdminStatsController::class, 'listings']);
         Route::get('stats/visitors', [AdminStatsController::class, 'visitors']);
+        Route::get('auctions', [AuctionController::class, 'adminIndex']);
         Route::get('listings', [AdminController::class, 'listings']);
         // withTrashed: the "listing awaiting approval" notification outlives the
         // listing it points at — a seller can withdraw a submission before an

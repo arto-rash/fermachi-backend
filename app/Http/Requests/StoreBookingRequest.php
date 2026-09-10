@@ -104,6 +104,13 @@ class StoreBookingRequest extends FormRequest
                     return;
                 }
 
+                // A lot is sold to the highest bidder, never ordered outright.
+                if ($listing->isAuction()) {
+                    $validator->errors()->add('listing_id', __('messages.auction_direct_order'));
+
+                    return;
+                }
+
                 // Unified accounts: you cannot transact against your own listing.
                 if ($listing->provider_id === $this->user()->id) {
                     $validator->errors()->add('listing_id', 'You cannot book or buy your own listing.');

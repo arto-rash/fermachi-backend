@@ -132,7 +132,7 @@ class AiService
 
         $out .= $this->taxonomyContext();
 
-        $nearby = Listing::query()->available()->approved()
+        $nearby = Listing::query()->available()->approved()->fixedPrice()
             ->where(fn ($q) => $this->notOwnedBy($q, $user))
             ->with(['provider:id,name', 'category.parent.parent']);
 
@@ -147,7 +147,7 @@ class AiService
         // Topic search across the WHOLE marketplace, not just nearby: goods ship,
         // and a matching fertilizer 200 km away beats no link at all.
         foreach ($this->topicTerms($topic) as $term) {
-            $matches = Listing::query()->available()->approved()
+            $matches = Listing::query()->available()->approved()->fixedPrice()
                 ->where(fn ($q) => $this->notOwnedBy($q, $user))
                 ->whereNotIn('id', $listings->pluck('id'))
                 ->where(fn ($q) => $q

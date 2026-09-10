@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\EnsurePhoneIsVerified;
 use App\Http\Middleware\SetLocale;
+use App\Services\Auction\AuctionRejected;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -35,5 +36,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        //
+        // A refused bid/seller action: 422 with a machine-readable `code` (and
+        // e.g. `min_next_bid`) so the clients re-render instead of alerting.
+        $exceptions->render(fn (AuctionRejected $e) => response()->json($e->toPayload(), 422));
     })->create();

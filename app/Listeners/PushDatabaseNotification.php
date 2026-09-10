@@ -49,6 +49,7 @@ class PushDatabaseNotification
             [
                 'type' => $data['type'] ?? null,
                 'booking_id' => $data['booking_id'] ?? null,
+                'auction_id' => $data['auction_id'] ?? null,
             ],
         );
     }

@@ -5,6 +5,8 @@ namespace App\Http\Requests;
 use App\Enums\ListingStatus;
 use App\Enums\ListingType;
 use App\Enums\PriceUnit;
+use App\Enums\SaleMode;
+use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -44,6 +46,37 @@ class StoreListingRequest extends FormRequest
             'video_url' => ['nullable', 'string', 'max:2048'],
 
             'attributes' => ['nullable', 'array'],
+
+            // Sold to the highest bidder instead of at the listed price. The
+            // auction block is required in that mode; see FLOWS.md → Hərrac.
+            'sale_mode' => ['nullable', Rule::in(SaleMode::values())],
+            'auction' => ['nullable', 'array', 'required_if:sale_mode,'.SaleMode::Auction->value],
+            'auction.starting_price' => [
+                'required_with:auction', 'integer',
+                'min:'.(int) config('marketplace.auction.min_starting_price', 5),
+                'max:'.(int) config('marketplace.auction.max_amount', 9_999_999),
+            ],
+            'auction.reserve_price' => ['nullable', 'integer', 'gte:auction.starting_price'],
+            'auction.duration_days' => [
+                'required_with:auction', 'integer',
+                Rule::in((array) config('marketplace.auction.durations', [3, 5, 7, 10, 14])),
+            ],
+            'auction.scheduled_start_at' => [
+                'nullable', 'date', 'after:now',
+                'before:+'.(int) config('marketplace.auction.max_schedule_days', 30).' days',
+            ],
         ];
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator) {
+            // Only goods can be auctioned: a lot changes hands, a rental or a
+            // service does not.
+            if ($this->input('sale_mode') === SaleMode::Auction->value
+                && $this->input('type') !== ListingType::Goods->value) {
+                $validator->errors()->add('sale_mode', 'Only goods can be sold by auction.');
+            }
+        });
     }
 }

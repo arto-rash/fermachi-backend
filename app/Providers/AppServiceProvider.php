@@ -3,10 +3,12 @@
 namespace App\Providers;
 
 use App\Listeners\PushDatabaseNotification;
+use App\Models\Auction;
 use App\Models\Booking;
 use App\Models\Conversation;
 use App\Models\Farm;
 use App\Models\Listing;
+use App\Policies\AuctionPolicy;
 use App\Policies\BookingPolicy;
 use App\Policies\ConversationPolicy;
 use App\Policies\FarmPolicy;
@@ -79,6 +81,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Listing::class, ListingPolicy::class);
         Gate::policy(Booking::class, BookingPolicy::class);
         Gate::policy(Conversation::class, ConversationPolicy::class);
+        Gate::policy(Auction::class, AuctionPolicy::class);
 
         // Broadcast + Expo-push every database notification in real time.
         Event::listen(NotificationSent::class, PushDatabaseNotification::class);

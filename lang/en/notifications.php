@@ -77,4 +77,51 @@ return [
         'title' => 'Support session closed',
         'body' => 'Please rate it, and leave feedback if you like.',
     ],
+    'auction_live' => [
+        'title' => 'Your auction is live',
+        'body' => 'The auction for ":title" has started. Ends: :ends_at.',
+    ],
+    'auction_outbid' => [
+        'title' => 'You have been outbid',
+        'body' => 'New bid on ":title": :price :currency. Raise your maximum.',
+    ],
+    'auction_ending_soon' => [
+        'title' => 'Auction ending soon',
+        'body' => '":title" ends in under an hour. Current bid: :price :currency.',
+    ],
+    'auction_won' => [
+        'title' => 'You won the auction',
+        'body' => '":title" is yours for :price :currency. Pay within :days days.',
+    ],
+    'auction_lost' => [
+        'title' => 'Auction ended',
+        'body' => '":title" sold to another bidder.',
+    ],
+    'auction_sold' => [
+        'title' => 'Auction sold',
+        'body' => '":title" sold for :price :currency. We will tell you when the buyer pays.',
+    ],
+    'auction_reserve_not_met' => [
+        'title' => 'Reserve not met',
+        'body' => '":title": the top bid is :price :currency. You can accept it within :hours hours.',
+        'body_bidder' => '":title" did not reach its reserve. The seller may accept your bid within :hours hours.',
+    ],
+    'auction_unsold' => [
+        'title' => 'Auction unsold',
+        'body' => '":title" did not sell. You can relist it.',
+        'body_bidder' => '":title" did not sell. The seller did not accept your bid.',
+    ],
+    'auction_payment_reminder' => [
+        'title' => 'Payment reminder',
+        'body' => ':hours hours left to pay for ":title".',
+    ],
+    'auction_unpaid' => [
+        'title' => 'Order cancelled',
+        'body' => '":title" was not paid in time, so the order was cancelled.',
+        'body_seller' => 'The buyer did not pay for ":title". You can relist it.',
+    ],
+    'auction_cancelled' => [
+        'title' => 'Auction cancelled',
+        'body' => 'The auction for ":title" was cancelled.',
+    ],
 ];

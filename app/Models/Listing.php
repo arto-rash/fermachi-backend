@@ -7,12 +7,14 @@ use App\Enums\ListingSource;
 use App\Enums\ListingStatus;
 use App\Enums\ListingType;
 use App\Enums\PriceUnit;
+use App\Enums\SaleMode;
 use Database\Factories\ListingFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Listing extends Model
@@ -24,6 +26,7 @@ class Listing extends Model
         'provider_id',
         'category_id',
         'type',
+        'sale_mode',
         'title',
         'description',
         'status',
@@ -55,6 +58,7 @@ class Listing extends Model
     {
         return [
             'type' => ListingType::class,
+            'sale_mode' => SaleMode::class,
             'status' => ListingStatus::class,
             'price_unit' => PriceUnit::class,
             'approval_status' => ApprovalStatus::class,
@@ -96,6 +100,30 @@ class Listing extends Model
     public function approvedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'approved_by')->withTrashed();
+    }
+
+    /** Every auction run of this lot (a relisted lot has several). */
+    public function auctions(): HasMany
+    {
+        return $this->hasMany(Auction::class);
+    }
+
+    /** The current (or most recent) auction run. */
+    public function latestAuction(): HasOne
+    {
+        return $this->hasOne(Auction::class)->latestOfMany();
+    }
+
+    /** Sold to the highest bidder rather than at the listed price. */
+    public function isAuction(): bool
+    {
+        return ($this->sale_mode ?? SaleMode::Fixed) === SaleMode::Auction;
+    }
+
+    /** Ordinary priced listings, i.e. what the marketplace feed shows. */
+    public function scopeFixedPrice(Builder $q): Builder
+    {
+        return $q->where('sale_mode', SaleMode::Fixed->value);
     }
 
     /** A paid promotion that hasn't lapsed yet. */

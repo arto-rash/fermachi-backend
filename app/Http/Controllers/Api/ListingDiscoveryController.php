@@ -40,7 +40,9 @@ class ListingDiscoveryController extends Controller
             ->with(['provider', 'category.parent.parent'])
             ->where('status', ListingStatus::Available->value)
             // Only admin-approved listings are publicly discoverable.
-            ->where('approval_status', ApprovalStatus::Approved->value);
+            ->where('approval_status', ApprovalStatus::Approved->value)
+            // Auction lots live under /auctions, not in the priced feed.
+            ->fixedPrice();
 
         if ($request->filled('segment')) {
             $query->inSegment($request->string('segment')->toString());
@@ -135,7 +137,7 @@ class ListingDiscoveryController extends Controller
         $this->recordView($request, $listing);
 
         return ListingResource::make(
-            $listing->load(['provider', 'category.parent.parent'])
+            $listing->load(['provider', 'category.parent.parent', 'latestAuction'])
         );
     }
 

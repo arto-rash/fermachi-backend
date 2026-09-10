@@ -34,6 +34,32 @@ return [
     'ai_monthly_price' => (float) env('MARKET_AI_MONTHLY_PRICE', 5),
     'ai_period_days' => (int) env('MARKET_AI_PERIOD_DAYS', 30),
 
+    // Timed auctions (Hərrac). See FLOWS.md → "Hərrac (auctions)".
+    'auction' => [
+        // Seller-side commission on the hammer price (the buyer pays the hammer only).
+        'commission_rate' => (float) env('MARKET_AUCTION_COMMISSION_RATE', 0.05),
+        // Durations a seller can pick, in days. The clock starts at approval.
+        'durations' => [3, 5, 7, 10, 14],
+        'min_starting_price' => (int) env('MARKET_AUCTION_MIN_START', 5),
+        'max_amount' => 9_999_999,
+        // A bid inside the last N minutes pushes the close out to now + N minutes.
+        'anti_snipe_minutes' => (int) env('MARKET_AUCTION_ANTI_SNIPE_MINUTES', 2),
+        // How long the seller has to accept the top bid when the reserve is not met.
+        'reserve_decision_hours' => (int) env('MARKET_AUCTION_RESERVE_DECISION_HOURS', 48),
+        // How long the winner has to fund escrow; then the order lapses.
+        'payment_due_days' => (int) env('MARKET_AUCTION_PAYMENT_DUE_DAYS', 3),
+        'payment_reminder_hours' => (int) env('MARKET_AUCTION_PAYMENT_REMINDER_HOURS', 24),
+        // Watchers and trailing bidders hear about a lot this long before it closes.
+        'ending_soon_minutes' => (int) env('MARKET_AUCTION_ENDING_SOON_MINUTES', 60),
+        // How far ahead a seller may schedule the start.
+        'max_schedule_days' => 30,
+        // Bid increment by current price: [lower bound inclusive, increment]. Whole manat.
+        'increments' => [
+            [0, 5], [100, 10], [500, 25], [1000, 50], [5000, 100],
+            [10000, 250], [25000, 500], [50000, 1000],
+        ],
+    ],
+
     // Admin traffic stats are bucketed in this timezone (hour/day boundaries).
     'stats_timezone' => env('MARKET_STATS_TIMEZONE', 'Asia/Baku'),
 

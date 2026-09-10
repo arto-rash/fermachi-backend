@@ -75,4 +75,51 @@ return [
         'title' => 'Dəstək sessiyası bağlandı',
         'body' => 'Sessiyanı qiymətləndirin, istəsəniz rəy yazın.',
     ],
+    'auction_live' => [
+        'title' => 'Hərracınız başladı',
+        'body' => '":title" hərracı başladı. Bitir: :ends_at.',
+    ],
+    'auction_outbid' => [
+        'title' => 'Təklifiniz keçildi',
+        'body' => '":title" üçün yeni təklif: :price :currency. Maksimumu artırın.',
+    ],
+    'auction_ending_soon' => [
+        'title' => 'Hərrac tezliklə bitir',
+        'body' => '":title" bir saatdan az müddətdə bitir. Cari təklif: :price :currency.',
+    ],
+    'auction_won' => [
+        'title' => 'Hərracı qazandınız',
+        'body' => '":title" sizindir: :price :currency. :days gün ərzində ödəyin.',
+    ],
+    'auction_lost' => [
+        'title' => 'Hərrac bitdi',
+        'body' => '":title" başqa təklifçiyə satıldı.',
+    ],
+    'auction_sold' => [
+        'title' => 'Hərrac satıldı',
+        'body' => '":title" :price :currency-ə satıldı. Alıcı ödəyəndə xəbər verəcəyik.',
+    ],
+    'auction_reserve_not_met' => [
+        'title' => 'Rezerv qiymətə çatılmadı',
+        'body' => '":title": ən yüksək təklif :price :currency. :hours saat ərzində qəbul edə bilərsiniz.',
+        'body_bidder' => '":title" rezervə çatmadı. Satıcı :hours saat ərzində təklifinizi qəbul edə bilər.',
+    ],
+    'auction_unsold' => [
+        'title' => 'Hərrac satılmadı',
+        'body' => '":title" satılmadı. Yenidən hərraca çıxara bilərsiniz.',
+        'body_bidder' => '":title" satılmadı. Satıcı təklifinizi qəbul etmədi.',
+    ],
+    'auction_payment_reminder' => [
+        'title' => 'Ödəniş xatırlatması',
+        'body' => '":title" üçün ödənişə :hours saat qalıb.',
+    ],
+    'auction_unpaid' => [
+        'title' => 'Sifariş ləğv edildi',
+        'body' => '":title" vaxtında ödənilmədi, sifariş ləğv edildi.',
+        'body_seller' => '":title" alıcı tərəfindən ödənilmədi. Yenidən hərraca çıxara bilərsiniz.',
+    ],
+    'auction_cancelled' => [
+        'title' => 'Hərrac ləğv edildi',
+        'body' => '":title" hərracı ləğv edildi.',
+    ],
 ];

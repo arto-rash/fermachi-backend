@@ -24,6 +24,7 @@ class Booking extends Model
         'customer_id',
         'provider_id',
         'listing_id',
+        'auction_id',
         'category_id',
         'farm_id',
         'status',
@@ -195,9 +196,22 @@ class Booking extends Model
         return round((float) $base + $delivery, 2);
     }
 
-    /** Commission deducted from the provider's payout (0.20 = 20%). */
+    /** Settled from a won auction (the hammer price is the agreed price). */
+    public function isAuctionOrder(): bool
+    {
+        return $this->auction_id !== null;
+    }
+
+    /**
+     * Commission deducted from the provider's payout (0.20 = 20%). Orders that
+     * come out of an auction carry the auction rate instead.
+     */
     public function commissionRate(): float
     {
+        if ($this->isAuctionOrder()) {
+            return (float) config('marketplace.auction.commission_rate', 0.05);
+        }
+
         return (float) config('marketplace.commission_rate', 0.20);
     }
 
@@ -279,6 +293,12 @@ class Booking extends Model
     public function listing(): BelongsTo
     {
         return $this->belongsTo(Listing::class);
+    }
+
+    /** The auction this order settles, when it came from one. */
+    public function auction(): BelongsTo
+    {
+        return $this->belongsTo(Auction::class);
     }
 
     public function payments(): HasMany

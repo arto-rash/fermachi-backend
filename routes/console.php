@@ -36,6 +36,12 @@ Artisan::command('bookings:expire-pending', function () {
 
 Schedule::command('bookings:expire-pending')->hourly();
 
+// Auctions (Hərrac): the minute tick is what actually closes a lot (a delayed
+// job closes on the second when the queue is healthy); the hourly sweep handles
+// lapsed reserve decisions, payment reminders and unpaid winners.
+Schedule::command('auctions:close-due')->everyMinute()->withoutOverlapping();
+Schedule::command('auctions:sweep')->hourly()->withoutOverlapping();
+
 // Refresh the imported partner catalogue overnight, then trickle detail
 // enrichment through the day so we never fire 17k detail requests at once.
 Schedule::command('tapagro:sync')->dailyAt('03:00')->withoutOverlapping();

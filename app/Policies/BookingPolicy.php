@@ -40,6 +40,11 @@ class BookingPolicy
             return Response::deny('Only the customer can cancel a booking.');
         }
 
+        // A won lot is a commitment: an unpaid order lapses on its own deadline.
+        if ($booking->isAuctionOrder()) {
+            return Response::deny('An auction order cannot be cancelled.');
+        }
+
         if (! in_array($booking->status, self::NEGOTIABLE, true)) {
             return Response::deny('This booking can no longer be cancelled.');
         }
@@ -94,6 +99,10 @@ class BookingPolicy
     {
         if ($booking->provider_id !== $user->id) {
             return Response::deny('Only the provider can withdraw.');
+        }
+
+        if ($booking->isAuctionOrder()) {
+            return Response::deny('A seller cannot withdraw from a sold lot.');
         }
 
         $allowed = $booking->isOrder()

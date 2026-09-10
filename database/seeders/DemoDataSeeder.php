@@ -335,5 +335,8 @@ class DemoDataSeeder extends Seeder
                 ]);
             }
         });
+
+        // Three auction lots in different states (see AuctionDemoSeeder).
+        $this->call(AuctionDemoSeeder::class);
     }
 }

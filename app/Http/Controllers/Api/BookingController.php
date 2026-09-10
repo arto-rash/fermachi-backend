@@ -18,7 +18,6 @@ use App\Http\Resources\BookingResource;
 use App\Http\Resources\ReviewResource;
 use App\Models\Booking;
 use App\Models\Category;
-use App\Models\Conversation;
 use App\Models\Farm;
 use App\Models\Listing;
 use App\Models\User;
@@ -35,6 +34,7 @@ use App\Services\Payment\PaymentGateway;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use App\Support\BookingConversation;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 
@@ -52,7 +52,7 @@ class BookingController extends Controller
 
     // `*.roles` eager-loads each user's roles so UserResource::getRoleNames()
     // doesn't fire a query per serialized user (N+1 on the bookings list).
-    protected const RELATIONS = ['customer.roles', 'provider.roles', 'farm', 'category', 'listing', 'payments', 'reviews'];
+    protected const RELATIONS = ['customer.roles', 'provider.roles', 'farm', 'category', 'listing', 'auction', 'payments', 'reviews'];
 
     public function index(Request $request): AnonymousResourceCollection
     {
@@ -656,29 +656,7 @@ class BookingController extends Controller
 
     protected function ensureConversation(Booking $booking): void
     {
-        // Already attached to a thread (e.g. an earlier booking between these users).
-        if ($booking->conversation_id) {
-            return;
-        }
-
-        // Chat is between the two principals (customer + provider) and the thread is
-        // reused across bookings, so the whole history stays in one place and the
-        // list shows the person's name, not a booking reference.
-        $pair = array_values(array_unique(array_filter([$booking->customer_id, $booking->provider_id])));
-        if (count($pair) < 2) {
-            return;
-        }
-
-        $conversation = Conversation::query()
-            ->whereHas('participants', fn ($q) => $q->where('user_id', $pair[0]))
-            ->whereHas('participants', fn ($q) => $q->where('user_id', $pair[1]))
-            ->whereDoesntHave('participants', fn ($q) => $q->whereNotIn('user_id', $pair))
-            ->orderBy('id')
-            ->first()
-            ?? Conversation::create(['last_message_at' => now()]);
-
-        $conversation->participants()->syncWithoutDetaching($pair);
-        $booking->forceFill(['conversation_id' => $conversation->id])->save();
+        BookingConversation::ensure($booking);
     }
 
     /**

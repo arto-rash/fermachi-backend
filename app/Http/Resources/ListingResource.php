@@ -12,6 +12,27 @@ class ListingResource extends JsonResource
         return [
             'id' => $this->id,
             'type' => $this->type?->value,
+            // fixed | auction. An auction lot carries a summary of its current
+            // run (when eager-loaded) so cards can show the bid + countdown.
+            'sale_mode' => $this->sale_mode?->value ?? 'fixed',
+            'auction' => $this->whenLoaded('latestAuction', fn () => $this->latestAuction ? [
+                'id' => $this->latestAuction->id,
+                'status' => $this->latestAuction->status?->value,
+                'starting_price' => (float) $this->latestAuction->starting_price,
+                'current_price' => $this->latestAuction->current_price !== null ? (float) $this->latestAuction->current_price : null,
+                'min_next_bid' => $this->latestAuction->minNextBid(),
+                'bid_count' => $this->latestAuction->bid_count,
+                'ends_at' => $this->latestAuction->ends_at?->toIso8601String(),
+                'reserve_met' => $this->latestAuction->hasReserve() ? $this->latestAuction->reserveMet() : null,
+                'has_reserve' => $this->latestAuction->hasReserve(),
+                'duration_days' => $this->latestAuction->duration_days,
+                'scheduled_start_at' => $this->latestAuction->scheduled_start_at?->toIso8601String(),
+                // The reserve itself is only ever shown to the seller or an admin.
+                'reserve_price' => $this->when(
+                    ($u = $request->user('sanctum')) !== null && ($u->id === $this->provider_id || $u->isAdmin()),
+                    fn () => $this->latestAuction->reserve_price !== null ? (float) $this->latestAuction->reserve_price : null,
+                ),
+            ] : null),
             'category_id' => $this->category_id,
             'category' => CategoryResource::make($this->whenLoaded('category')),
             // Root-to-leaf chain ("Gübrə › Kaliumlu gübrələr › Kalium sulfat")

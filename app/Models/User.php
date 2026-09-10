@@ -138,6 +138,12 @@ class User extends Authenticatable
         return $this->hasMany(DeviceToken::class);
     }
 
+    /** Lots this member has bid on (their hidden ceilings live on the pivot rows). */
+    public function auctionBids(): HasMany
+    {
+        return $this->hasMany(AuctionBidder::class);
+    }
+
     public function aiConversations(): HasMany
     {
         return $this->hasMany(AiConversation::class);

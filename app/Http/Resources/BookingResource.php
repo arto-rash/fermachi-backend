@@ -15,6 +15,9 @@ class BookingResource extends JsonResource
             'conversation_id' => $this->conversation_id,
             'kind' => $this->kind?->value,
             'status' => $this->status?->value,
+            // Set when the order settles a won auction (5% commission, pay-by deadline).
+            'auction_id' => $this->auction_id,
+            'auction_payment_due_at' => $this->whenLoaded('auction', fn () => $this->auction?->payment_due_at?->toIso8601String()),
             'is_open' => $this->listing_id === null && $this->provider_id === null
                 && $this->status?->value === 'pending',
             'distance_km' => isset($this->distance_km) ? round((float) $this->distance_km, 2) : null,

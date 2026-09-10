@@ -5,4 +5,13 @@ return [
     'voen_required' => 'Məhsul satmaq üçün əvvəlcə profilinizdə VÖEN qeyd edin.',
     'voen_invalid' => 'VÖEN 10 rəqəmdən ibarət olmalıdır.',
     'payment_unavailable' => 'Ödəniş sistemi hazırda əlçatan deyil. Bir azdan yenidən cəhd edin.',
+    'auction_not_live' => 'Bu hərrac hazırda aktiv deyil.',
+    'auction_ended' => 'Hərrac bitib, təklif qəbul edilmir.',
+    'seller_cannot_bid' => 'Öz lotunuza təklif verə bilməzsiniz.',
+    'bid_too_low' => 'Minimum təklif :min ₼.',
+    'max_not_higher' => 'Yeni maksimum hazırkı maksimumdan (:max ₼) yüksək olmalıdır.',
+    'auction_wrong_state' => 'Bu əməliyyat hərracın hazırkı vəziyyətində mümkün deyil.',
+    'auction_locked' => 'Hərrac gedərkən elan dəyişdirilə bilməz.',
+    'auction_direct_order' => 'Bu lot hərracla satılır. Təklif verin.',
+    'auction_has_bids' => 'Təklif olan hərrac silinə və ya ləğv edilə bilməz.',
 ];

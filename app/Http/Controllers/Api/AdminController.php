@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Enums\ApprovalStatus;
+use App\Enums\AuctionStatus;
 use App\Enums\BookingStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\UserRole;
@@ -20,6 +21,7 @@ use App\Models\User;
 use App\Notifications\ListingApprovedNotification;
 use App\Notifications\ListingPhotosRemovedNotification;
 use App\Notifications\ListingRejectedNotification;
+use App\Services\Auction\AuctionEngine;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -174,7 +176,7 @@ class AdminController extends Controller
 
         // Imported partner listings are not ours to moderate and outnumber our
         // own many times over; leaving them in would drown every admin screen.
-        $query = Listing::query()->native()->with(['provider.roles', 'category']);
+        $query = Listing::query()->native()->with(['provider.roles', 'category', 'latestAuction']);
         if ($status !== 'all') {
             $query->where('approval_status', $status);
         }
@@ -185,7 +187,7 @@ class AdminController extends Controller
     /** Full submission for the admin review page (any approval status). */
     public function showListing(Listing $listing): ListingResource
     {
-        return ListingResource::make($listing->load(['provider', 'category']));
+        return ListingResource::make($listing->load(['provider', 'category', 'latestAuction']));
     }
 
     public function approveListing(Request $request, Listing $listing): ListingResource
@@ -225,14 +227,24 @@ class AdminController extends Controller
 
         $listing->update($update);
 
-        $listing->provider?->notify(new ListingApprovedNotification($listing, $data['note'] ?? null));
+        // Approving a lot starts its clock. When it goes live at once the seller
+        // gets the "your auction is live" note instead of the plain approval.
+        $auction = $listing->isAuction() ? $listing->latestAuction : null;
+        $startedLive = false;
+        if ($auction && $auction->status === AuctionStatus::Draft) {
+            $started = app(AuctionEngine::class)->start($auction);
+            $startedLive = $started->status === AuctionStatus::Live;
+        }
+        if (! $startedLive) {
+            $listing->provider?->notify(new ListingApprovedNotification($listing, $data['note'] ?? null));
+        }
         if ($removedCount > 0) {
             $listing->provider?->notify(
                 new ListingPhotosRemovedNotification($listing, $removedCount, trim((string) $data['photos_reason'])),
             );
         }
 
-        return ListingResource::make($listing->load(['provider', 'category']));
+        return ListingResource::make($listing->load(['provider', 'category', 'latestAuction']));
     }
 
     public function rejectListing(Request $request, Listing $listing): ListingResource
