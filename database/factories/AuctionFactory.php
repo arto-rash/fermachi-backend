@@ -72,6 +72,25 @@ class AuctionFactory extends Factory
         ]);
     }
 
+    /** With a take-it-now price, offered until somebody bids. */
+    public function withBuyNow(int $price): static
+    {
+        return $this->state(['buy_now_price' => $price]);
+    }
+
+    /** Filed into a sale: it closes in its numbered turn on the sale date. */
+    public function inEvent(\App\Models\AuctionEvent $event, int $lotNumber = 1): static
+    {
+        return $this->state(fn () => [
+            'event_id' => $event->id,
+            'lot_number' => $lotNumber,
+            'duration_days' => null,
+            'starts_at' => now()->subDay(),
+            'ends_at' => $event->closeTimeForLot($lotNumber),
+            'original_ends_at' => $event->closeTimeForLot($lotNumber),
+        ]);
+    }
+
     /** Live, but its time has already passed (the sweeper has not run yet). */
     public function ended(): static
     {

@@ -49,7 +49,19 @@ class AuctionPolicy
             return Response::deny('This account cannot bid.');
         }
 
+        // A bid commits real money on a machine, so the auction section wants
+        // a legally recognised identity behind it, not just a confirmed phone.
+        if (! $user->hasSimaIdentity()) {
+            return Response::deny(__('messages.sima_required'));
+        }
+
         return Response::allow();
+    }
+
+    /** Taking a lot outright is a purchase, so it asks exactly what a bid does. */
+    public function buyNow(User $user, Auction $auction): Response
+    {
+        return $this->bid($user, $auction);
     }
 
     public function watch(User $user, Auction $auction): bool

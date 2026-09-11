@@ -26,9 +26,12 @@ class Auction extends Model
     protected $fillable = [
         'listing_id',
         'seller_id',
+        'event_id',
+        'lot_number',
         'status',
         'starting_price',
         'reserve_price',
+        'buy_now_price',
         'current_price',
         'bid_count',
         'bidder_count',
@@ -42,6 +45,7 @@ class Auction extends Model
         'original_ends_at',
         'extension_count',
         'closed_at',
+        'bought_now_at',
         'reserve_decision_due_at',
         'payment_due_at',
         'ending_soon_notified_at',
@@ -56,6 +60,7 @@ class Auction extends Model
             'status' => AuctionStatus::class,
             'starting_price' => 'decimal:2',
             'reserve_price' => 'decimal:2',
+            'buy_now_price' => 'decimal:2',
             'current_price' => 'decimal:2',
             'hammer_price' => 'decimal:2',
             'scheduled_start_at' => 'datetime',
@@ -63,6 +68,7 @@ class Auction extends Model
             'ends_at' => 'datetime',
             'original_ends_at' => 'datetime',
             'closed_at' => 'datetime',
+            'bought_now_at' => 'datetime',
             'reserve_decision_due_at' => 'datetime',
             'payment_due_at' => 'datetime',
             'ending_soon_notified_at' => 'datetime',
@@ -76,6 +82,12 @@ class Auction extends Model
     public function listing(): BelongsTo
     {
         return $this->belongsTo(Listing::class)->withTrashed();
+    }
+
+    /** The sale this lot belongs to, when it is part of one. */
+    public function event(): BelongsTo
+    {
+        return $this->belongsTo(AuctionEvent::class, 'event_id');
     }
 
     public function seller(): BelongsTo
@@ -148,6 +160,20 @@ class Auction extends Model
         }
 
         return (int) $this->current_price + $this->bidIncrement();
+    }
+
+    /**
+     * Whether the lot can still be taken outright. Buy Now is the way past a
+     * two-month wait, so it stands only while the lot is untouched: once
+     * somebody bids, the price belongs to the room.
+     */
+    public function canBuyNow(): bool
+    {
+        return $this->buy_now_price !== null
+            && $this->bid_count === 0
+            && $this->status === AuctionStatus::Live
+            && $this->ends_at !== null
+            && $this->ends_at->isFuture();
     }
 
     public function hasReserve(): bool

@@ -6,6 +6,7 @@ use App\Enums\ApprovalStatus;
 use App\Enums\ListingSource;
 use App\Enums\ListingStatus;
 use App\Enums\ListingType;
+use App\Enums\LotGrade;
 use App\Enums\PriceUnit;
 use App\Enums\SaleMode;
 use Database\Factories\ListingFactory;
@@ -27,6 +28,7 @@ class Listing extends Model
         'category_id',
         'type',
         'sale_mode',
+        'lot_grade',
         'title',
         'description',
         'status',
@@ -59,6 +61,7 @@ class Listing extends Model
         return [
             'type' => ListingType::class,
             'sale_mode' => SaleMode::class,
+            'lot_grade' => LotGrade::class,
             'status' => ListingStatus::class,
             'price_unit' => PriceUnit::class,
             'approval_status' => ApprovalStatus::class,

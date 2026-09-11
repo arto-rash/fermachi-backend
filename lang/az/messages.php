@@ -14,4 +14,9 @@ return [
     'auction_locked' => 'Hərrac gedərkən elan dəyişdirilə bilməz.',
     'auction_direct_order' => 'Bu lot hərracla satılır. Təklif verin.',
     'auction_has_bids' => 'Təklif olan hərrac silinə və ya ləğv edilə bilməz.',
+    'auction_no_buy_now' => 'Bu lotda "dərhal al" qiyməti yoxdur.',
+    'auction_buy_now_gone' => 'Təklif verildiyi üçün "dərhal al" artıq mümkün deyil.',
+    'sima_required' => 'Hərracda təklif vermək üçün SIMA ilə şəxsiyyətinizi təsdiqləyin.',
+    'sima_failed' => 'SIMA təsdiqi alınmadı. Yenidən cəhd edin.',
+    'sima_already' => 'Şəxsiyyətiniz artıq SIMA ilə təsdiqlənib.',
 ];

@@ -35,7 +35,7 @@ class ProviderListingController extends Controller
 
     /** Content fields whose change requires re-moderation (availability alone does not). */
     private const CONTENT_KEYS = [
-        'title', 'description', 'price', 'price_unit', 'currency', 'category_id', 'type', 'sale_mode',
+        'title', 'description', 'price', 'price_unit', 'currency', 'category_id', 'type', 'sale_mode', 'lot_grade',
         'photo_url', 'photos', 'video_url', 'attributes', 'quantity_available', 'unit',
         'current_lat', 'current_lng', 'service_radius_km',
     ];
@@ -80,9 +80,13 @@ class ProviderListingController extends Controller
                 $listing->auctions()->create([
                     'seller_id' => $request->user()->id,
                     'status' => AuctionStatus::Draft->value,
+                    'event_id' => $auctionParams['event_id'] ?? null,
                     'starting_price' => (int) $auctionParams['starting_price'],
                     'reserve_price' => $auctionParams['reserve_price'] ?? null,
-                    'duration_days' => (int) $auctionParams['duration_days'],
+                    'buy_now_price' => $auctionParams['buy_now_price'] ?? null,
+                    // A lot in a sale closes with the sale, so it carries no
+                    // run length of its own.
+                    'duration_days' => isset($auctionParams['event_id']) ? null : (int) $auctionParams['duration_days'],
                     'scheduled_start_at' => $auctionParams['scheduled_start_at'] ?? null,
                 ]);
             }
@@ -138,9 +142,11 @@ class ProviderListingController extends Controller
             if ($listing->sale_mode === SaleMode::Auction && $request->filled('auction')) {
                 $params = $request->validated('auction');
                 $auction->update([
+                    'event_id' => $params['event_id'] ?? null,
                     'starting_price' => (int) $params['starting_price'],
                     'reserve_price' => $params['reserve_price'] ?? null,
-                    'duration_days' => (int) $params['duration_days'],
+                    'buy_now_price' => $params['buy_now_price'] ?? null,
+                    'duration_days' => isset($params['event_id']) ? null : (int) $params['duration_days'],
                     'scheduled_start_at' => $params['scheduled_start_at'] ?? null,
                 ]);
             } elseif ($listing->sale_mode !== SaleMode::Auction) {

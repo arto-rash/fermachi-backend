@@ -29,7 +29,7 @@ class AuctionController extends Controller
 {
     use Paginates;
 
-    protected const RELATIONS = ['listing.category.parent.parent', 'listing.provider.roles', 'bidders'];
+    protected const RELATIONS = ['listing.category.parent.parent', 'listing.provider.roles', 'bidders', 'event'];
 
     public function __construct(protected AuctionEngine $engine) {}
 
@@ -39,6 +39,9 @@ class AuctionController extends Controller
             'status' => ['nullable', Rule::in(['live', 'scheduled', 'ended', 'all'])],
             'segment' => ['nullable', Rule::in(['machinery', 'services', 'supplies'])],
             'category_id' => ['nullable', 'integer', 'exists:categories,id'],
+            'event_id' => ['nullable', 'integer', 'exists:auction_events,id'],
+            'grade' => ['nullable', Rule::in(\App\Enums\LotGrade::values())],
+            'buy_now' => ['nullable', 'boolean'],
             'q' => ['nullable', 'string', 'max:120'],
             'sort' => ['nullable', Rule::in(['ending_soon', 'newest', 'price_asc', 'price_desc'])],
             'per_page' => ['nullable', 'integer', 'between:1,100'],
@@ -53,13 +56,25 @@ class AuctionController extends Controller
             default => $query->where('status', AuctionStatus::Live->value),
         };
 
-        if ($request->filled('segment') || $request->filled('category_id') || $request->filled('q')) {
+        if ($request->filled('event_id')) {
+            $query->where('event_id', $request->integer('event_id'));
+        }
+
+        // Lots a buyer can take home today rather than in two months.
+        if ($request->boolean('buy_now')) {
+            $query->whereNotNull('buy_now_price')->where('bid_count', 0);
+        }
+
+        if ($request->filled('segment') || $request->filled('category_id') || $request->filled('q') || $request->filled('grade')) {
             $query->whereHas('listing', function ($l) use ($request) {
                 if ($request->filled('segment')) {
                     $l->inSegment($request->string('segment')->toString());
                 }
                 if ($request->filled('category_id')) {
                     $l->ofCategory($request->integer('category_id'));
+                }
+                if ($request->filled('grade')) {
+                    $l->where('lot_grade', $request->string('grade')->toString());
                 }
                 if ($request->filled('q')) {
                     $l->where('title', 'ilike', '%'.$request->string('q').'%');
@@ -143,6 +158,19 @@ class AuctionController extends Controller
                 'extended' => $outcome->extended,
             ]])
             ->response();
+    }
+
+    /**
+     * Take the lot outright at the seller's price rather than waiting for the
+     * sale. Same gate as a bid: it is a purchase either way.
+     */
+    public function buyNow(Request $request, Auction $auction): JsonResponse
+    {
+        $this->authorize('buyNow', $auction);
+
+        $bought = $this->engine->buyNow($auction, $request->user());
+
+        return AuctionResource::make($this->loadForViewer($bought, $request))->response();
     }
 
     public function watch(Request $request, Auction $auction): AuctionResource

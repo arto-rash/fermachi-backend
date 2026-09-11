@@ -3,6 +3,7 @@
 namespace App\Services\Auction;
 
 use App\Enums\ApprovalStatus;
+use App\Enums\AuctionEventStatus;
 use App\Enums\AuctionStatus;
 use App\Enums\BidKind;
 use App\Enums\BookingKind;
@@ -13,9 +14,11 @@ use App\Events\BidPlaced;
 use App\Jobs\CloseAuction;
 use App\Models\Auction;
 use App\Models\AuctionBidder;
+use App\Models\AuctionEvent;
 use App\Models\Bid;
 use App\Models\Booking;
 use App\Models\User;
+use App\Notifications\AuctionBoughtNowNotification;
 use App\Notifications\AuctionCancelledNotification;
 use App\Notifications\AuctionEndingSoonNotification;
 use App\Notifications\AuctionLiveNotification;
@@ -60,14 +63,26 @@ class AuctionEngine
                 return $a; // already started: idempotent
             }
 
-            if ($a->scheduled_start_at !== null && $a->scheduled_start_at->isFuture()) {
+            $event = $a->event;
+
+            // A lot filed into a sale keeps the sale's calendar: bidding opens
+            // now (advance bids are collected from the day it is approved) and
+            // it falls on the sale date, in its numbered turn.
+            if ($event !== null && $event->ends_at !== null) {
+                $a->lot_number ??= $event->nextLotNumber();
+                $a->status = AuctionStatus::Live;
+                $a->starts_at = now();
+                $a->ends_at = $event->closeTimeForLot($a->lot_number);
+            } elseif ($a->scheduled_start_at !== null && $a->scheduled_start_at->isFuture()) {
                 $a->status = AuctionStatus::Scheduled;
                 $a->starts_at = $a->scheduled_start_at;
+                $a->ends_at = $a->starts_at->copy()->addDays((int) $a->duration_days);
             } else {
                 $a->status = AuctionStatus::Live;
                 $a->starts_at = now();
+                $a->ends_at = $a->starts_at->copy()->addDays((int) $a->duration_days);
             }
-            $a->ends_at = $a->starts_at->copy()->addDays($a->duration_days);
+
             $a->original_ends_at = $a->ends_at;
             $a->extension_count = 0;
             $a->save();
@@ -116,6 +131,122 @@ class AuctionEngine
             return;
         }
         $this->quietly(fn () => CloseAuction::dispatch($a->id)->delay($a->ends_at));
+    }
+
+    // ---- Sales (auction events) ---------------------------------------------
+
+    /**
+     * Publish a sale: the countdown starts, its page goes public and every
+     * approved lot in it opens for advance bids with the sale's close time.
+     */
+    public function publishEvent(AuctionEvent $event): AuctionEvent
+    {
+        $fresh = DB::transaction(function () use ($event) {
+            $e = AuctionEvent::whereKey($event->id)->lockForUpdate()->firstOrFail();
+            if ($e->status !== AuctionEventStatus::Draft) {
+                return $e; // already published: idempotent
+            }
+            $e->status = AuctionEventStatus::Scheduled;
+            $e->save();
+
+            return $e;
+        });
+
+        // Each lot gets its turn in the closing order and its own clock.
+        $fresh->auctions()
+            ->where('status', AuctionStatus::Draft->value)
+            ->orderBy('id')
+            ->get()
+            ->each(fn (Auction $a) => $this->start($a));
+
+        return $fresh->refresh();
+    }
+
+    /** The sale day has arrived: the room is open. */
+    public function openEvent(AuctionEvent $event): ?AuctionEvent
+    {
+        return DB::transaction(function () use ($event) {
+            $e = AuctionEvent::whereKey($event->id)->lockForUpdate()->first();
+            if (! $e || $e->status !== AuctionEventStatus::Scheduled || $e->starts_at === null || $e->starts_at->isFuture()) {
+                return null;
+            }
+            $e->status = AuctionEventStatus::Live;
+            $e->save();
+
+            return $e;
+        });
+    }
+
+    /** Every lot has fallen, so the sale is over. */
+    public function closeEventIfDone(AuctionEvent $event): ?AuctionEvent
+    {
+        return DB::transaction(function () use ($event) {
+            $e = AuctionEvent::whereKey($event->id)->lockForUpdate()->first();
+            if (! $e || ! $e->status->isOpen()) {
+                return null;
+            }
+            $stillRunning = $e->auctions()
+                ->whereIn('status', [AuctionStatus::Draft->value, AuctionStatus::Scheduled->value, AuctionStatus::Live->value])
+                ->exists();
+            if ($stillRunning) {
+                return null;
+            }
+            $e->status = AuctionEventStatus::Closed;
+            $e->save();
+
+            return $e;
+        });
+    }
+
+    // ---- Buy Now --------------------------------------------------------------
+
+    /**
+     * Take the lot outright at the seller's price, without waiting for the
+     * sale. Only while nobody has bid: once the room has spoken the price is
+     * the room's, so Buy Now steps aside (the eBay rule).
+     *
+     * @throws AuctionRejected
+     */
+    public function buyNow(Auction $auction, User $buyer): Auction
+    {
+        $a = DB::transaction(function () use ($auction, $buyer) {
+            $a = Auction::whereKey($auction->id)->lockForUpdate()->firstOrFail();
+
+            if ($a->status !== AuctionStatus::Live) {
+                throw AuctionRejected::notLive();
+            }
+            if ($a->ends_at === null || $a->ends_at->lte(now())) {
+                throw AuctionRejected::ended();
+            }
+            if ($a->seller_id === $buyer->id) {
+                throw AuctionRejected::sellerCannotBid();
+            }
+            if ($a->buy_now_price === null) {
+                throw AuctionRejected::noBuyNow();
+            }
+            // Re-read under the lock: a bid may have landed a moment ago.
+            if ($a->bid_count > 0) {
+                throw AuctionRejected::buyNowGone();
+            }
+
+            $a->current_price = $a->buy_now_price;
+            $a->leading_bidder_id = $buyer->id;
+            $a->bought_now_at = now();
+            $a->closed_at = now();
+            $this->markSold($a);
+            $a->save();
+
+            return $a;
+        });
+
+        $this->quietly(fn () => AuctionClosed::dispatch($a));
+        $a->loadMissing(['listing', 'order', 'winner', 'seller']);
+        $this->quietly(function () use ($a) {
+            $a->winner?->notify(new AuctionBoughtNowNotification($a));
+            $a->seller?->notify(new AuctionSoldNotification($a));
+        });
+
+        return $a;
     }
 
     // ---- Bidding ------------------------------------------------------------

@@ -14,4 +14,9 @@ return [
     'auction_locked' => 'A listing cannot be edited while its auction is running.',
     'auction_direct_order' => 'This lot is sold by auction. Place a bid instead.',
     'auction_has_bids' => 'An auction with bids cannot be deleted or cancelled.',
+    'auction_no_buy_now' => 'This lot has no buy-now price.',
+    'auction_buy_now_gone' => 'Buy now is no longer available: the lot has been bid on.',
+    'sima_required' => 'Verify your identity with SIMA before bidding at auction.',
+    'sima_failed' => 'The SIMA confirmation did not go through. Try again.',
+    'sima_already' => 'Your identity is already verified with SIMA.',
 ];

@@ -29,6 +29,9 @@ class User extends Authenticatable
         'email',
         'phone',
         'phone_verified_at',
+        'sima_verified_at',
+        'sima_ref',
+        'sima_name',
         'password',
         'avatar_url',
         'locale',
@@ -53,6 +56,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'phone_verified_at' => 'datetime',
+            'sima_verified_at' => 'datetime',
             'terms_accepted_at' => 'datetime',
             'password' => 'hashed',
             'home_lat' => 'decimal:7',
@@ -85,6 +89,16 @@ class User extends Authenticatable
     public function aiFreeRemaining(): int
     {
         return max(0, (int) config('marketplace.ai_free_monthly', 10) - $this->aiMessagesThisMonth());
+    }
+
+    /**
+     * Identity proven with SIMA, Azerbaijan's mobile e-signature. Required to
+     * bid: a bid is a binding commitment, so the auction section wants a
+     * legally recognised person behind it, not just a confirmed phone.
+     */
+    public function hasSimaIdentity(): bool
+    {
+        return $this->sima_verified_at !== null;
     }
 
     public function farms(): HasMany

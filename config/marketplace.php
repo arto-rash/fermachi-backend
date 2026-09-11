@@ -53,6 +53,13 @@ return [
         'ending_soon_minutes' => (int) env('MARKET_AUCTION_ENDING_SOON_MINUTES', 60),
         // How far ahead a seller may schedule the start.
         'max_schedule_days' => 30,
+        // The key components a lot's condition report rates, and the ratings
+        // it may give them. A buyer who cannot inspect in person is buying
+        // this table, so it is fixed rather than free text.
+        'condition_components' => ['engine', 'transmission', 'hydraulics', 'undercarriage', 'cab_electrics', 'tyres'],
+        'condition_ratings' => ['works', 'repair', 'broken', 'unknown'],
+        // How far ahead a new sale is scheduled by default.
+        'event_lead_days' => (int) env('MARKET_AUCTION_EVENT_LEAD_DAYS', 60),
         // Bid increment by current price: [lower bound inclusive, increment]. Whole manat.
         'increments' => [
             [0, 5], [100, 10], [500, 25], [1000, 50], [5000, 100],

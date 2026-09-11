@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\AdminConversationController;
 use App\Http\Controllers\Api\AiConversationController;
 use App\Http\Controllers\Api\AiSubscriptionController;
 use App\Http\Controllers\Api\AuctionController;
+use App\Http\Controllers\Api\AuctionEventController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BannerController;
 use App\Http\Controllers\Api\BillingController;
@@ -26,6 +27,7 @@ use App\Http\Controllers\Api\PasswordResetController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\ProviderListingController;
 use App\Http\Controllers\Api\SectorController;
+use App\Http\Controllers\Api\SimaController;
 use App\Http\Controllers\Api\SellerProfileController;
 use App\Http\Controllers\Api\UnitedPaymentWebhookController;
 use App\Http\Controllers\Api\UnitedTokenPaymentController;
@@ -64,6 +66,12 @@ Route::get('listings/{listing}/contact', [ListingContactController::class, 'show
 
 // Auctions (Hərrac). Browsing a lot and its bid history is public: a guest can
 // watch a lot close live; bidding needs an account (below).
+// Sales: the dated catalogues lots belong to, and the countdown buyers plan
+// around. Browsing a sale and its lots is public.
+Route::get('auction-events', [AuctionEventController::class, 'index']);
+Route::get('auction-events/{event}', [AuctionEventController::class, 'show']);
+Route::get('auction-events/{event}/lots', [AuctionEventController::class, 'lots']);
+
 Route::get('auctions', [AuctionController::class, 'index']);
 Route::get('auctions/{auction}', [AuctionController::class, 'show']);
 Route::get('auctions/{auction}/bids', [AuctionController::class, 'bids']);
@@ -93,6 +101,11 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::patch('profile', [AuthController::class, 'updateProfile']);
         Route::post('logout', [AuthController::class, 'logout']);
         Route::delete('account', [AuthController::class, 'deleteAccount']);
+
+        // SIMA identity check. Required to bid; everything else runs on the
+        // phone number alone.
+        Route::post('sima/start', [SimaController::class, 'start'])->middleware('throttle:10,1');
+        Route::post('sima/confirm', [SimaController::class, 'confirm'])->middleware('throttle:20,1');
     });
 
     // Farms (farmer-owned)
@@ -132,6 +145,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // sale_mode=auction.
     Route::get('me/auctions', [AuctionController::class, 'mine']);
     Route::post('auctions/{auction}/bids', [AuctionController::class, 'bid'])->middleware(['verified', 'throttle:30,1']);
+    Route::post('auctions/{auction}/buy-now', [AuctionController::class, 'buyNow'])->middleware(['verified', 'throttle:10,1']);
     Route::post('auctions/{auction}/watch', [AuctionController::class, 'watch']);
     Route::delete('auctions/{auction}/watch', [AuctionController::class, 'unwatch']);
     Route::patch('auctions/{auction}/cancel', [AuctionController::class, 'cancel']);
@@ -220,6 +234,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('stats/listings', [AdminStatsController::class, 'listings']);
         Route::get('stats/visitors', [AdminStatsController::class, 'visitors']);
         Route::get('auctions', [AuctionController::class, 'adminIndex']);
+        Route::get('auction-events', [AuctionEventController::class, 'adminIndex']);
+        Route::post('auction-events', [AuctionEventController::class, 'store']);
+        Route::patch('auction-events/{event}', [AuctionEventController::class, 'update']);
+        Route::patch('auction-events/{event}/publish', [AuctionEventController::class, 'publish']);
         Route::get('listings', [AdminController::class, 'listings']);
         // withTrashed: the "listing awaiting approval" notification outlives the
         // listing it points at — a seller can withdraw a submission before an

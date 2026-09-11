@@ -17,6 +17,8 @@ use App\Services\Payment\PaymentGateway;
 use App\Services\Payment\StubPaymentGateway;
 use App\Services\Payment\United\UnitedPaymentClient;
 use App\Services\Payment\UnitedPaymentGateway;
+use App\Services\Sima\SimaVerifier;
+use App\Services\Sima\StubSimaVerifier;
 use App\Services\Sms\ArraySmsDriver;
 use App\Services\Sms\AtlSmsDriver;
 use App\Services\Sms\LogSmsDriver;
@@ -56,6 +58,14 @@ class AppServiceProvider extends ServiceProvider
                 userAgent: (string) config('marketplace.tapagro.user_agent'),
                 proxy: config('marketplace.tapagro.proxy'),
             );
+        });
+
+        // Identity check behind bidding. Only the stub exists today; the live
+        // provider slots in here once the SIMA agreement is signed.
+        $this->app->bind(SimaVerifier::class, function () {
+            return match (config('sima.driver', 'stub')) {
+                default => new StubSimaVerifier,
+            };
         });
 
         // Singletons: ArraySmsDriver is only useful to tests if they inspect the

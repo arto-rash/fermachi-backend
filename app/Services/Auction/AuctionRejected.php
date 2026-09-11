@@ -45,6 +45,21 @@ class AuctionRejected extends RuntimeException
         return new self('max_not_higher', __('messages.max_not_higher', ['max' => $currentMax]), ['current_max' => $currentMax]);
     }
 
+    public static function noBuyNow(): self
+    {
+        return new self('no_buy_now', __('messages.auction_no_buy_now'));
+    }
+
+    public static function buyNowGone(): self
+    {
+        return new self('buy_now_gone', __('messages.auction_buy_now_gone'));
+    }
+
+    public static function simaRequired(): self
+    {
+        return new self('sima_required', __('messages.sima_required'));
+    }
+
     public static function wrongState(): self
     {
         return new self('auction_wrong_state', __('messages.auction_wrong_state'));

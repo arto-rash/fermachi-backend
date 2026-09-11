@@ -124,4 +124,8 @@ return [
         'title' => 'Auction cancelled',
         'body' => 'The auction for ":title" was cancelled.',
     ],
+    'auction_bought_now' => [
+        'title' => 'You bought the lot outright',
+        'body' => '":title" is yours for :price :currency. Pay within :days days.',
+    ],
 ];

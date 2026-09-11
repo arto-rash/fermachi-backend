@@ -122,4 +122,8 @@ return [
         'title' => 'Аукцион отменён',
         'body' => 'Аукцион ":title" отменён.',
     ],
+    'auction_bought_now' => [
+        'title' => 'Вы купили лот сразу',
+        'body' => '":title" ваш за :price :currency. Оплатите в течение :days дней.',
+    ],
 ];

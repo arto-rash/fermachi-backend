@@ -37,6 +37,10 @@ class UserFactory extends Factory
             'phone' => '+99450'.fake()->unique()->numerify('#######'),
             'email_verified_at' => now(),
             'phone_verified_at' => now(),
+            // Identity proven with SIMA, as a fully onboarded member would be.
+            // Use simaUnverified() to exercise the auction's identity gate.
+            'sima_verified_at' => now(),
+            'sima_ref' => 'sima_'.Str::random(16),
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
             'locale' => 'az',
@@ -57,6 +61,12 @@ class UserFactory extends Factory
     public function phoneUnverified(): static
     {
         return $this->state(fn () => ['phone_verified_at' => null]);
+    }
+
+    /** A member who has not proven their identity with SIMA, so cannot bid. */
+    public function simaUnverified(): static
+    {
+        return $this->state(fn () => ['sima_verified_at' => null, 'sima_ref' => null, 'sima_name' => null]);
     }
 
     /** A legacy row from before phones were collected: email only, no number. */

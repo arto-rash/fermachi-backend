@@ -58,10 +58,19 @@ class AuctionCreationTest extends TestCase
             'category_id' => $this->goodsCategory->id,
             'type' => 'goods',
             'sale_mode' => 'auction',
+            'lot_grade' => 'reparable',
             'title' => 'MTZ Belarus 80, 2012',
             'description' => 'Yaxşı vəziyyətdə.',
             'quantity_available' => 1,
             'unit' => 'ədəd',
+            'attributes' => [
+                'make' => 'MTZ Belarus',
+                'model' => '80',
+                'year' => 2012,
+                'hours' => 4800,
+                'maintenance_history' => 'Mühərrik 2024-də təmir olunub.',
+                'condition' => ['engine' => 'works', 'hydraulics' => 'repair'],
+            ],
             'auction' => ['starting_price' => 300, 'duration_days' => 5],
         ], $overrides);
     }
@@ -120,6 +129,36 @@ class AuctionCreationTest extends TestCase
         $this->postJson('/api/provider/listings', $this->payload(['auction' => null]))
             ->assertStatus(422)
             ->assertJsonValidationErrors('auction');
+
+        // Three markets buy three different things, so a lot must say which.
+        $payload = $this->payload();
+        unset($payload['lot_grade']);
+        $this->postJson('/api/provider/listings', $payload)
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('lot_grade');
+
+        // The condition report only rates components buyers are told about.
+        $this->postJson('/api/provider/listings', $this->payload([
+            'attributes' => ['condition' => ['flux_capacitor' => 'works']],
+        ]))->assertStatus(422)->assertJsonValidationErrors('attributes.condition.flux_capacitor');
+    }
+
+    public function test_a_lot_carries_the_machine_data_a_distant_buyer_needs(): void
+    {
+        $listing = $this->createLot();
+
+        Sanctum::actingAs($this->admin);
+        $this->patchJson("/api/admin/listings/{$listing->id}/approve")->assertOk();
+
+        $this->asGuest();
+        $this->getJson("/api/listings/{$listing->id}")
+            ->assertOk()
+            ->assertJsonPath('data.lot_grade', 'reparable')
+            ->assertJsonPath('data.attributes.make', 'MTZ Belarus')
+            ->assertJsonPath('data.attributes.year', 2012)
+            ->assertJsonPath('data.attributes.hours', 4800)
+            ->assertJsonPath('data.attributes.condition.engine', 'works')
+            ->assertJsonPath('data.attributes.condition.hydraulics', 'repair');
     }
 
     public function test_a_draft_is_hidden_from_everyone_but_the_seller(): void

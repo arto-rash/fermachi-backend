@@ -122,4 +122,8 @@ return [
         'title' => 'Hərrac ləğv edildi',
         'body' => '":title" hərracı ləğv edildi.',
     ],
+    'auction_bought_now' => [
+        'title' => 'Lotu dərhal aldınız',
+        'body' => '":title" :price :currency-ə sizindir. :days gün ərzində ödəyin.',
+    ],
 ];

@@ -15,12 +15,16 @@ class ListingResource extends JsonResource
             // fixed | auction. An auction lot carries a summary of its current
             // run (when eager-loaded) so cards can show the bid + countdown.
             'sale_mode' => $this->sale_mode?->value ?? 'fixed',
+            // reparable | parts | scrap: three different markets, said up front.
+            'lot_grade' => $this->lot_grade?->value,
             'auction' => $this->whenLoaded('latestAuction', fn () => $this->latestAuction ? [
                 'id' => $this->latestAuction->id,
                 'status' => $this->latestAuction->status?->value,
                 'starting_price' => (float) $this->latestAuction->starting_price,
                 'current_price' => $this->latestAuction->current_price !== null ? (float) $this->latestAuction->current_price : null,
                 'min_next_bid' => $this->latestAuction->minNextBid(),
+                'buy_now_price' => $this->latestAuction->buy_now_price !== null ? (float) $this->latestAuction->buy_now_price : null,
+                'can_buy_now' => $this->latestAuction->canBuyNow(),
                 'bid_count' => $this->latestAuction->bid_count,
                 'ends_at' => $this->latestAuction->ends_at?->toIso8601String(),
                 'reserve_met' => $this->latestAuction->hasReserve() ? $this->latestAuction->reserveMet() : null,

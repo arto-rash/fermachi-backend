@@ -27,6 +27,9 @@ class AuctionResource extends JsonResource
 
         $canBid = $viewer !== null && ! $isAdmin && ! $isSeller
             && $viewer->is_active && $viewer->suspended_at === null && $a->isLive();
+        // Bidding is gated on a SIMA identity, so clients can prompt for it
+        // rather than letting someone type a bid they cannot place.
+        $needsSima = $viewer !== null && ! $isAdmin && ! $isSeller && ! $viewer->hasSimaIdentity();
         $canCancel = ($isSeller && $a->bid_count === 0 && $a->status->isOpen())
             || ($isAdmin && in_array($a->status, [AuctionStatus::Draft, AuctionStatus::Scheduled, AuctionStatus::Live, AuctionStatus::ReserveNotMet], true));
         $canDecide = $isSeller && $a->status === AuctionStatus::ReserveNotMet
@@ -40,12 +43,22 @@ class AuctionResource extends JsonResource
             'listing_id' => $a->listing_id,
             'listing' => ListingResource::make($this->whenLoaded('listing')),
             'seller_id' => $a->seller_id,
+            // The sale this lot belongs to, and its turn in the closing order.
+            'event_id' => $a->event_id,
+            'event' => AuctionEventResource::make($this->whenLoaded('event')),
+            'lot_number' => $a->lot_number,
             'starting_price' => (float) $a->starting_price,
             'current_price' => $a->current_price !== null ? (float) $a->current_price : null,
             'min_next_bid' => $a->minNextBid(),
             'increment' => $a->bidIncrement(),
             'bid_count' => $a->bid_count,
             'bidder_count' => $a->bidder_count,
+            // Take it outright instead of waiting for the sale, while nobody
+            // has bid. The price is public; whether it is still on offer is
+            // `can_buy_now`.
+            'buy_now_price' => $a->buy_now_price !== null ? (float) $a->buy_now_price : null,
+            'can_buy_now' => $a->canBuyNow(),
+            'bought_now_at' => $a->bought_now_at?->toIso8601String(),
             'has_reserve' => $a->hasReserve(),
             // Null when there is no reserve, so clients can hide the badge.
             'reserve_met' => $a->hasReserve() ? $a->reserveMet() : null,
@@ -74,7 +87,9 @@ class AuctionResource extends JsonResource
             // Set by withExists('watchers as viewer_watching') on the query; null when not asked.
             'is_watching' => $this->when($viewer !== null, fn () => isset($a->viewer_watching) ? (bool) $a->viewer_watching : null),
             'is_seller' => $this->when($viewer !== null, fn () => $isSeller),
-            'can_bid' => $this->when($viewer !== null, fn () => $canBid),
+            'can_bid' => $this->when($viewer !== null, fn () => $canBid && ! $needsSima),
+            'needs_sima' => $this->when($viewer !== null, fn () => $needsSima),
+            'can_buy_now_now' => $this->when($viewer !== null, fn () => $canBid && ! $needsSima && $a->canBuyNow()),
             'can_cancel' => $this->when($viewer !== null, fn () => $canCancel),
             'can_accept_reserve' => $this->when($viewer !== null, fn () => $canDecide),
             'can_relist' => $this->when($viewer !== null, fn () => $canRelist),

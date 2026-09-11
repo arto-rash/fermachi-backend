@@ -22,6 +22,9 @@ class UserResource extends JsonResource
             'home_lat' => $this->home_lat,
             'home_lng' => $this->home_lng,
             'phone_verified' => $this->hasVerifiedPhone(),
+            // Identity proven with SIMA; the auction section requires it.
+            'sima_verified' => $this->hasSimaIdentity(),
+            'sima_name' => $this->when($request->user()?->id === $this->id, fn () => $this->sima_name),
             'rating_avg' => (float) $this->rating_avg,
             'rating_count' => $this->rating_count,
             'is_active' => $this->is_active,
