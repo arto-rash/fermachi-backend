@@ -27,6 +27,7 @@ use App\Services\Tapagro\TapagroClient;
 use Illuminate\Notifications\Events\NotificationSent;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -87,6 +88,17 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Every model below is bound by its numeric primary key. Without a
+        // pattern, a client that builds a URL from an undefined id ("NaN",
+        // "undefined") reaches Postgres and 500s on the bigint cast; with one
+        // the route simply does not match and the caller gets a clean 404.
+        // Left out on purpose: `event` (a sale resolves by slug or id), `id`
+        // (notification UUIDs), `orderId` (a United Payment reference), `slug`.
+        foreach (['auction', 'banner', 'booking', 'category', 'conversation',
+            'listing', 'payment', 'thread', 'user'] as $numeric) {
+            Route::pattern($numeric, '[0-9]+');
+        }
+
         Gate::policy(Farm::class, FarmPolicy::class);
         Gate::policy(Listing::class, ListingPolicy::class);
         Gate::policy(Booking::class, BookingPolicy::class);
