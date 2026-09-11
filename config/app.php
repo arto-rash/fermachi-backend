@@ -59,9 +59,10 @@ return [
     | Front-end (web dashboard) URL
     |--------------------------------------------------------------------------
     |
-    | Root of the web app (app.fermachi.com). Used to bounce the email
-    | confirmation link to a friendly /verify-email result page after the API
-    | validates it.
+    | Root of the web app (fermachi.az). Where the API sends a browser back to
+    | after it has finished with it: a buyer returning from a hosted card page,
+    | or an email confirmation landing on a friendly result page. A stale value
+    | here strands people on a host that no longer answers.
     |
     */
 
