@@ -32,9 +32,14 @@ class AuctionResource extends JsonResource
         $needsSima = $viewer !== null && ! $isAdmin && ! $isSeller && ! $viewer->hasSimaIdentity();
         $canCancel = ($isSeller && $a->bid_count === 0 && $a->status->isOpen())
             || ($isAdmin && in_array($a->status, [AuctionStatus::Draft, AuctionStatus::Scheduled, AuctionStatus::Live, AuctionStatus::ReserveNotMet], true));
-        $canDecide = $isSeller && $a->status === AuctionStatus::ReserveNotMet
+        // Admins act for the house account (and for a seller who cannot), so
+        // they get the same two buttons. Without this a Fermachi lot sitting at
+        // reserve-not-met runs its 48h clock out with nobody able to accept.
+        $canDecide = ($isSeller || $isAdmin) && $a->status === AuctionStatus::ReserveNotMet
             && ($a->reserve_decision_due_at === null || $a->reserve_decision_due_at->isFuture());
-        $canRelist = $isSeller && $a->status->isRelistable();
+        $listing = $a->relationLoaded('listing') ? $a->listing : null;
+        $runsExhausted = $listing !== null && $listing->auctionRunsExhausted();
+        $canRelist = ($isSeller || $isAdmin) && $a->status->isRelistable() && ! $runsExhausted;
 
         return [
             'id' => $a->id,
@@ -96,6 +101,13 @@ class AuctionResource extends JsonResource
 
             // ---- seller / admin only ----
             'reserve_price' => $this->when($isSeller || $isAdmin, fn () => $a->reserve_price !== null ? (float) $a->reserve_price : null),
+            // Which attempt this is, and how many the lot has. Kept off the
+            // public payload: a twice-unsold lot is usually a price story, not
+            // a machine story, and publishing it would only push sellers to
+            // abandon the listing and re-post it to reset the count.
+            'run_no' => $this->when($isSeller || $isAdmin, fn () => $a->run_no),
+            'runs_used' => $this->when($isSeller || $isAdmin, fn () => $listing !== null ? (int) $listing->auction_runs_used : null),
+            'runs_allowed' => $this->when($isSeller || $isAdmin, fn () => $listing?->auctionRunsAllowed()),
 
             // ---- seller / winner / admin only ----
             'order' => $this->when(

@@ -38,6 +38,19 @@ class AuctionFactory extends Factory
             if ($auction->seller_id === null) {
                 $auction->seller_id = $auction->listing?->provider_id;
             }
+        })->afterCreating(function (Auction $auction) {
+            // A factory row bypasses AuctionEngine::start(), so it has to claim
+            // its attempt here or the listing's counter would disagree with the
+            // runs that exist and every cap test would be built on a lie.
+            if ($auction->starts_at === null) {
+                return;
+            }
+            $listing = $auction->listing;
+            if ($listing === null) {
+                return;
+            }
+            $listing->increment('auction_runs_used');
+            $auction->forceFill(['run_no' => (int) $listing->refresh()->auction_runs_used])->save();
         });
     }
 

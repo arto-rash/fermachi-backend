@@ -54,6 +54,10 @@ return [
         'body' => '":title" теперь опубликовано.',
         'body_with_note' => '":title" теперь опубликовано. :note',
     ],
+    'listing_created_for_member' => [
+        'title' => 'Объявление размещено от вашего имени',
+        'body' => 'Fermachi опубликовал ":title" от вашего имени.',
+    ],
     'listing_rejected' => [
         'title' => 'Объявление отклонено',
         'body' => '":title" отклонено. Измените и отправьте снова.',

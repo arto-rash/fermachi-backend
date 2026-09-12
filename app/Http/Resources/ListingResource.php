@@ -36,7 +36,21 @@ class ListingResource extends JsonResource
                     ($u = $request->user('sanctum')) !== null && ($u->id === $this->provider_id || $u->isAdmin()),
                     fn () => $this->latestAuction->reserve_price !== null ? (float) $this->latestAuction->reserve_price : null,
                 ),
+                'run_no' => $this->when(
+                    ($u2 = $request->user('sanctum')) !== null && ($u2->id === $this->provider_id || $u2->isAdmin()),
+                    fn () => $this->latestAuction->run_no,
+                ),
             ] : null),
+            // How many times this lot has been to auction, and how many it may
+            // be. Seller and admin only, like the reserve above.
+            'auction_runs_used' => $this->when(
+                ($u3 = $request->user('sanctum')) !== null && ($u3->id === $this->provider_id || $u3->isAdmin()),
+                fn () => (int) $this->auction_runs_used,
+            ),
+            'auction_runs_allowed' => $this->when(
+                ($u4 = $request->user('sanctum')) !== null && ($u4->id === $this->provider_id || $u4->isAdmin()),
+                fn () => $this->auctionRunsAllowed(),
+            ),
             'category_id' => $this->category_id,
             'category' => CategoryResource::make($this->whenLoaded('category')),
             // Root-to-leaf chain ("Gübrə › Kaliumlu gübrələr › Kalium sulfat")

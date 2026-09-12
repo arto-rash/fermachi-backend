@@ -54,6 +54,10 @@ return [
         'body' => '":title" artıq yayımdadır.',
         'body_with_note' => '":title" artıq yayımdadır. :note',
     ],
+    'listing_created_for_member' => [
+        'title' => 'Sizin adınıza elan yerləşdirildi',
+        'body' => 'Fermachi ":title" elanını sizin adınıza yayımladı.',
+    ],
     'listing_rejected' => [
         'title' => 'Elan rədd edildi',
         'body' => '":title" rədd edildi. Düzəliş edib yenidən göndərin.',

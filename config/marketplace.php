@@ -40,6 +40,9 @@ return [
         'commission_rate' => (float) env('MARKET_AUCTION_COMMISSION_RATE', 0.05),
         // Durations a seller can pick, in days. The clock starts at approval.
         'durations' => [3, 5, 7, 10, 14],
+        // How many times one lot may go to auction: the first run plus each
+        // relist. An admin can raise it per listing when there is a reason.
+        'max_runs' => (int) env('MARKET_AUCTION_MAX_RUNS', 3),
         'min_starting_price' => (int) env('MARKET_AUCTION_MIN_START', 5),
         'max_amount' => 9_999_999,
         // A bid inside the last N minutes pushes the close out to now + N minutes.

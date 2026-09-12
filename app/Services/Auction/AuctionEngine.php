@@ -17,6 +17,7 @@ use App\Models\AuctionBidder;
 use App\Models\AuctionEvent;
 use App\Models\Bid;
 use App\Models\Booking;
+use App\Models\Listing;
 use App\Models\User;
 use App\Notifications\AuctionBoughtNowNotification;
 use App\Notifications\AuctionCancelledNotification;
@@ -83,6 +84,7 @@ class AuctionEngine
                 $a->ends_at = $a->starts_at->copy()->addDays((int) $a->duration_days);
             }
 
+            $a->run_no = $this->claimRun($a->listing_id);
             $a->original_ends_at = $a->ends_at;
             $a->extension_count = 0;
             $a->save();
@@ -95,6 +97,33 @@ class AuctionEngine
         }
 
         return $fresh;
+    }
+
+    /**
+     * Take one of the lot's auction attempts and return which one it is.
+     *
+     * A read-then-increment would race two starts into the same attempt, so the
+     * check and the claim are a single conditional UPDATE: nothing was updated
+     * means the lot is out of attempts. Only start() calls this, and start()
+     * runs under the auction row's lock, so a run is counted exactly once.
+     */
+    protected function claimRun(int $listingId): int
+    {
+        $claimed = Listing::whereKey($listingId)
+            ->whereRaw('auction_runs_used < coalesce(auction_runs_allowed, ?)', [
+                (int) config('marketplace.auction.max_runs', 3),
+            ])
+            ->increment('auction_runs_used');
+
+        if ($claimed === 0) {
+            $listing = Listing::whereKey($listingId)->firstOrFail();
+            throw AuctionRejected::runLimitReached(
+                (int) $listing->auction_runs_used,
+                $listing->auctionRunsAllowed(),
+            );
+        }
+
+        return (int) Listing::whereKey($listingId)->value('auction_runs_used');
     }
 
     /** Promote a scheduled run whose start time has arrived. */
@@ -523,6 +552,29 @@ class AuctionEngine
         $new = DB::transaction(function () use ($old, $params) {
             $a = Auction::whereKey($old->id)->lockForUpdate()->firstOrFail();
             if (! $a->status->isRelistable()) {
+                throw AuctionRejected::wrongState();
+            }
+
+            // This transaction commits before start() runs, so the cap has to
+            // be checked here too: otherwise a refused start would strand a
+            // draft in the one-active-run index slot and wedge the listing.
+            $listing = Listing::whereKey($a->listing_id)->lockForUpdate()->firstOrFail();
+            if ($listing->auctionRunsExhausted()) {
+                throw AuctionRejected::runLimitReached(
+                    (int) $listing->auction_runs_used,
+                    $listing->auctionRunsAllowed(),
+                );
+            }
+
+            // Two relists of the same lot at once both pass the check above;
+            // without this the loser hits the unique index and 500s.
+            $active = Auction::where('listing_id', $a->listing_id)
+                ->whereIn('status', array_map(
+                    fn (AuctionStatus $st) => $st->value,
+                    array_filter(AuctionStatus::cases(), fn (AuctionStatus $st) => $st->isActive()),
+                ))
+                ->exists();
+            if ($active) {
                 throw AuctionRejected::wrongState();
             }
 

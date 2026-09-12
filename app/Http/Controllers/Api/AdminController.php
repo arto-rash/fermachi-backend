@@ -22,6 +22,7 @@ use App\Notifications\ListingApprovedNotification;
 use App\Notifications\ListingPhotosRemovedNotification;
 use App\Notifications\ListingRejectedNotification;
 use App\Services\Auction\AuctionEngine;
+use App\Services\Auction\AuctionRejected;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -200,6 +201,16 @@ class AdminController extends Controller
             'photos_reason' => ['nullable', 'string', 'max:500'],
         ]);
 
+        // Approving a lot starts a run, so refuse before the listing flips
+        // rather than approving it and then failing to start the auction.
+        if ($listing->isAuction() && $listing->auctionRunsExhausted()
+            && $listing->latestAuction?->status === AuctionStatus::Draft) {
+            throw AuctionRejected::runLimitReached(
+                (int) $listing->auction_runs_used,
+                $listing->auctionRunsAllowed(),
+            );
+        }
+
         $update = [
             'approval_status' => ApprovalStatus::Approved->value,
             'approved_at' => now(),
@@ -243,6 +254,26 @@ class AdminController extends Controller
                 new ListingPhotosRemovedNotification($listing, $removedCount, trim((string) $data['photos_reason'])),
             );
         }
+
+        return ListingResource::make($listing->load(['provider', 'category', 'latestAuction']));
+    }
+
+    /**
+     * Give a lot more (or fewer) auction attempts. The seller is blocked at the
+     * house limit; this is the deliberate, recorded way past it.
+     */
+    public function setAuctionRuns(Request $request, Listing $listing): ListingResource
+    {
+        $data = $request->validate([
+            // Null puts the listing back on the house limit.
+            'allowed' => ['present', 'nullable', 'integer', 'min:1', 'max:20'],
+        ]);
+
+        $listing->update([
+            'auction_runs_allowed' => $data['allowed'],
+            'auction_runs_granted_by' => $data['allowed'] === null ? null : $request->user()->id,
+            'auction_runs_granted_at' => $data['allowed'] === null ? null : now(),
+        ]);
 
         return ListingResource::make($listing->load(['provider', 'category', 'latestAuction']));
     }

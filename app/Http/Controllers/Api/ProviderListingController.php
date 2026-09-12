@@ -4,9 +4,9 @@ namespace App\Http\Controllers\Api;
 
 use App\Enums\ApprovalStatus;
 use App\Enums\AuctionStatus;
-use App\Enums\ListingType;
 use App\Enums\SaleMode;
 use App\Enums\UserRole;
+use App\Actions\Listings\CreateListing;
 use App\Http\Controllers\Concerns\Paginates;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreListingRequest;
@@ -50,51 +50,13 @@ class ProviderListingController extends Controller
         );
     }
 
-    public function store(StoreListingRequest $request): JsonResponse
+    public function store(StoreListingRequest $request, CreateListing $create): JsonResponse
     {
-        $data = $this->withPhotos(Arr::except($request->validated(), ['auction']));
-        $auctionParams = $request->validated('auction');
-        $isAuction = ($data['sale_mode'] ?? SaleMode::Fixed->value) === SaleMode::Auction->value;
-
-        // Selling goods pays a real, taxable business through escrow, so the
-        // first Goods listing needs a VÖEN on the member's seller profile.
-        // Rentals and services (the farmer-provider path) are unaffected, and
-        // so is an auction lot: a farmer selling a used tractor or a grain lot
-        // rarely has a VÖEN, and admin approval is the safeguard there.
-        if (($data['type'] ?? null) === ListingType::Goods->value && ! $isAuction && ! $request->user()->canSellGoods()) {
-            throw ValidationException::withMessages([
-                'voen' => [__('messages.voen_required')],
-            ]);
-        }
-
-        $data['approval_status'] = ApprovalStatus::Pending->value;
-        if ($isAuction) {
-            // A lot has no fixed price: the auction row carries the numbers.
-            $data['price'] = null;
-            $data['price_unit'] = null;
-        }
-
-        $listing = DB::transaction(function () use ($request, $data, $isAuction, $auctionParams) {
-            $listing = $request->user()->listings()->create($data);
-            if ($isAuction) {
-                $listing->auctions()->create([
-                    'seller_id' => $request->user()->id,
-                    'status' => AuctionStatus::Draft->value,
-                    'event_id' => $auctionParams['event_id'] ?? null,
-                    'starting_price' => (int) $auctionParams['starting_price'],
-                    'reserve_price' => $auctionParams['reserve_price'] ?? null,
-                    'buy_now_price' => $auctionParams['buy_now_price'] ?? null,
-                    // A lot in a sale closes with the sale, so it carries no
-                    // run length of its own.
-                    'duration_days' => isset($auctionParams['event_id']) ? null : (int) $auctionParams['duration_days'],
-                    'scheduled_start_at' => $auctionParams['scheduled_start_at'] ?? null,
-                ]);
-            }
-
-            return $listing;
-        });
-
-        $this->notifyAdmins($listing);
+        $listing = $create(
+            seller: $request->user(),
+            data: $this->withPhotos(Arr::except($request->validated(), ['auction'])),
+            auctionParams: $request->validated('auction'),
+        );
 
         return ListingResource::make($listing->load(['category.parent.parent', 'latestAuction']))
             ->response()

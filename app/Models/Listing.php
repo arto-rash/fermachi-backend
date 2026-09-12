@@ -47,6 +47,10 @@ class Listing extends Model
         'approval_status',
         'approved_at',
         'approved_by',
+        'created_by_admin_id',
+        'auction_runs_allowed',
+        'auction_runs_granted_by',
+        'auction_runs_granted_at',
         'rejection_reason',
         'premium_until',
         'source',
@@ -67,6 +71,7 @@ class Listing extends Model
             'approval_status' => ApprovalStatus::class,
             'source' => ListingSource::class,
             'approved_at' => 'datetime',
+            'auction_runs_granted_at' => 'datetime',
             'premium_until' => 'datetime',
             'synced_at' => 'datetime',
             'photos' => 'array',
@@ -121,6 +126,27 @@ class Listing extends Model
     public function isAuction(): bool
     {
         return ($this->sale_mode ?? SaleMode::Fixed) === SaleMode::Auction;
+    }
+
+    /**
+     * How many times this lot may go to auction in total. An admin's grant
+     * wins; otherwise the house limit applies.
+     */
+    public function auctionRunsAllowed(): int
+    {
+        return (int) ($this->auction_runs_allowed ?? config('marketplace.auction.max_runs', 3));
+    }
+
+    /** Attempts still on the clock. Never negative, even after a grant is cut. */
+    public function auctionRunsLeft(): int
+    {
+        return max(0, $this->auctionRunsAllowed() - (int) $this->auction_runs_used);
+    }
+
+    /** No attempts left: this lot cannot be put up again without a grant. */
+    public function auctionRunsExhausted(): bool
+    {
+        return $this->auctionRunsLeft() === 0;
     }
 
     /** Ordinary priced listings, i.e. what the marketplace feed shows. */

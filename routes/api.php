@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AdminBannerController;
 use App\Http\Controllers\Api\AdminController;
+use App\Http\Controllers\Api\AdminListingController;
 use App\Http\Controllers\Api\AdminConversationController;
 use App\Http\Controllers\Api\AiConversationController;
 use App\Http\Controllers\Api\AiSubscriptionController;
@@ -238,6 +239,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('auction-events', [AuctionEventController::class, 'store']);
         Route::patch('auction-events/{event}', [AuctionEventController::class, 'update']);
         Route::patch('auction-events/{event}/publish', [AuctionEventController::class, 'publish']);
+        // Staff posting stock: Fermachi's own, or a member's taken by phone.
+        // Live at once, since an admin is the approver.
+        Route::post('listings', [AdminListingController::class, 'store']);
         Route::get('listings', [AdminController::class, 'listings']);
         // withTrashed: the "listing awaiting approval" notification outlives the
         // listing it points at — a seller can withdraw a submission before an
@@ -247,6 +251,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('listings/{listing}', [AdminController::class, 'showListing'])->withTrashed();
         Route::patch('listings/{listing}/approve', [AdminController::class, 'approveListing']);
         Route::patch('listings/{listing}/reject', [AdminController::class, 'rejectListing']);
+        // How many times this lot may go to auction. The seller is capped at
+        // the house limit; raising it is an admin decision and is recorded.
+        Route::patch('listings/{listing}/auction-runs', [AdminController::class, 'setAuctionRuns']);
         Route::get('support', [SupportController::class, 'adminIndex']);
         Route::get('support/{thread}', [SupportController::class, 'adminShow']);
         Route::post('support/{thread}/messages', [SupportController::class, 'adminReply']);
@@ -256,6 +263,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('conversations', [AdminConversationController::class, 'index']);
         Route::get('conversations/{conversation}', [AdminConversationController::class, 'show']);
         Route::get('conversations/{conversation}/messages', [AdminConversationController::class, 'messages']);
+        // Fermachi's own lots get an order thread with the house account, which
+        // nobody can log in as; an admin answers for it.
+        Route::post('conversations/{conversation}/messages', [AdminConversationController::class, 'reply']);
 
         // Legal documents (Privacy Policy + Terms of Service)
         Route::get('legal', [LegalController::class, 'adminIndex']);

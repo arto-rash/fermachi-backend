@@ -56,6 +56,10 @@ return [
         'body' => ':title is now live.',
         'body_with_note' => ':title is now live. :note',
     ],
+    'listing_created_for_member' => [
+        'title' => 'A listing was posted for you',
+        'body' => 'Fermachi published ":title" under your name.',
+    ],
     'listing_rejected' => [
         'title' => 'Listing rejected',
         'body' => ':title was rejected. Edit it and resubmit.',

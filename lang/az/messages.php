@@ -11,6 +11,8 @@ return [
     'bid_too_low' => 'Minimum təklif :min ₼.',
     'max_not_higher' => 'Yeni maksimum hazırkı maksimumdan (:max ₼) yüksək olmalıdır.',
     'auction_wrong_state' => 'Bu əməliyyat hərracın hazırkı vəziyyətində mümkün deyil.',
+    'auction_run_limit' => 'Bu lot :max dəfə hərraca çıxıb. Yenidən çıxarmaq üçün admin icazəsi lazımdır.',
+    'house_seller_missing' => 'Fermachi satıcı hesabı tapılmadı. Satıcını seçin.',
     'auction_locked' => 'Hərrac gedərkən elan dəyişdirilə bilməz.',
     'auction_direct_order' => 'Bu lot hərracla satılır. Təklif verin.',
     'auction_has_bids' => 'Təklif olan hərrac silinə və ya ləğv edilə bilməz.',

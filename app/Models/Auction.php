@@ -28,6 +28,7 @@ class Auction extends Model
         'seller_id',
         'event_id',
         'lot_number',
+        'run_no',
         'status',
         'starting_price',
         'reserve_price',

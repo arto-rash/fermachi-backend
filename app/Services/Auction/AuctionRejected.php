@@ -60,6 +60,16 @@ class AuctionRejected extends RuntimeException
         return new self('sima_required', __('messages.sima_required'));
     }
 
+    /** The lot has used up the times it may go to auction. */
+    public static function runLimitReached(int $used, int $allowed): self
+    {
+        return new self(
+            'auction_run_limit',
+            __('messages.auction_run_limit', ['max' => $allowed]),
+            ['runs_used' => $used, 'runs_allowed' => $allowed],
+        );
+    }
+
     public static function wrongState(): self
     {
         return new self('auction_wrong_state', __('messages.auction_wrong_state'));
