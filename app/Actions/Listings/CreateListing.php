@@ -88,6 +88,9 @@ class CreateListing
             // now rather than waiting for a moderator.
             if ($isAuction) {
                 $this->engine->start($listing->latestAuction);
+                // start() claimed an attempt straight on the row, so the model
+                // in hand is one behind what the caller is about to render.
+                $listing->refresh();
             }
         } else {
             $this->notifyAdmins($listing);

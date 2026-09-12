@@ -109,7 +109,11 @@ class AdminListingCreationTest extends TestCase
         Sanctum::actingAs($this->admin);
 
         $res = $this->postJson('/api/admin/listings', $this->lot(['provider_id' => $this->member->id]))
-            ->assertCreated();
+            ->assertCreated()
+            // The attempt is claimed as the run starts, so the response must
+            // already say 1 rather than the value the row had a moment before.
+            ->assertJsonPath('data.auction_runs_used', 1)
+            ->assertJsonPath('data.auction.run_no', 1);
 
         $listing = Listing::findOrFail($res->json('data.id'));
         $auction = $listing->auctions()->latest('id')->firstOrFail();

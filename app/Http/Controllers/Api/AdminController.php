@@ -245,6 +245,8 @@ class AdminController extends Controller
         if ($auction && $auction->status === AuctionStatus::Draft) {
             $started = app(AuctionEngine::class)->start($auction);
             $startedLive = $started->status === AuctionStatus::Live;
+            // The attempt was claimed on the row, not on this instance.
+            $listing->refresh();
         }
         if (! $startedLive) {
             $listing->provider?->notify(new ListingApprovedNotification($listing, $data['note'] ?? null));

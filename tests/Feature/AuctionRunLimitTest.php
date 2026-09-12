@@ -68,7 +68,10 @@ class AuctionRunLimitTest extends TestCase
         $id = $this->postJson('/api/provider/listings', $this->payload())->assertCreated()->json('data.id');
 
         Sanctum::actingAs($this->admin);
-        $this->patchJson("/api/admin/listings/{$id}/approve")->assertOk();
+        // The approve response must already count the run it just started.
+        $this->patchJson("/api/admin/listings/{$id}/approve")
+            ->assertOk()
+            ->assertJsonPath('data.auction_runs_used', 1);
 
         return Listing::findOrFail($id);
     }
