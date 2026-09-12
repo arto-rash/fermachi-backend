@@ -33,6 +33,10 @@ class ListingDiscoveryController extends Controller
             'lng' => ['nullable', 'numeric', 'between:-180,180', 'required_with:lat'],
             'radius_km' => ['nullable', 'numeric', 'between:1,500'],
             'min_hp' => ['nullable', 'integer', 'min:1'],
+            // Where the row came from. The sitemap asks for `fermachi` only:
+            // an imported row's page is a stub that links out to the partner,
+            // so it is the partner's page that belongs in a search result.
+            'source' => ['nullable', Rule::in(ListingSource::values())],
             'per_page' => ['nullable', 'integer', 'between:1,100'],
         ]);
 
@@ -56,6 +60,10 @@ class ListingDiscoveryController extends Controller
 
         if ($request->filled('category_id')) {
             $query->ofCategory($request->integer('category_id'));
+        }
+
+        if ($request->filled('source')) {
+            $query->where('source', $request->string('source')->toString());
         }
 
         if ($request->filled('q')) {

@@ -903,4 +903,24 @@ class ExternalListingTest extends TestCase
         $this->assertNull($b->fresh()->featured_rank);
         @unlink($file);
     }
+
+    public function test_discovery_can_be_narrowed_to_our_own_listings(): void
+    {
+        $category = Category::factory()->goods()->create();
+        Listing::factory()->goods()->create(['category_id' => $category->id, 'title' => 'Bizim buğda']);
+        Listing::factory()->goods()->external()->create(['category_id' => $category->id, 'title' => 'Partnyor buğda']);
+
+        // The sitemap asks for ours only: an imported row's page is a stub that
+        // links out, so it is the partner's page that belongs in search.
+        $res = $this->getJson('/api/listings?source=fermachi')->assertOk();
+        $titles = array_column($res->json('data'), 'title');
+        $this->assertContains('Bizim buğda', $titles);
+        $this->assertNotContains('Partnyor buğda', $titles);
+
+        // Unfiltered, the feed still shows both.
+        $all = array_column($this->getJson('/api/listings')->assertOk()->json('data'), 'title');
+        $this->assertContains('Partnyor buğda', $all);
+
+        $this->getJson('/api/listings?source=nonsense')->assertStatus(422);
+    }
 }
