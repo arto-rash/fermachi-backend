@@ -31,6 +31,10 @@
         <env name="SESSION_DRIVER" value="array"/>
         <!-- Records sends in memory. Nothing must ever reach ATL from a test. -->
         <env name="SMS_DRIVER" value="array"/>
+        <!-- No test may reach a weather provider: one that forgets to bind its
+             own would otherwise spend the real key on every run. -->
+        <env name="WEATHER_DRIVER" value="null"/>
+        <env name="WEATHER_API_KEY" value=""/>
         <env name="TELESCOPE_ENABLED" value="false"/>
     </php>
 </phpunit>
