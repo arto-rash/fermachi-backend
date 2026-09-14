@@ -21,4 +21,9 @@ return [
     'sima_required' => 'Hərracda təklif vermək üçün SIMA ilə şəxsiyyətinizi təsdiqləyin.',
     'sima_failed' => 'SIMA təsdiqi alınmadı. Yenidən cəhd edin.',
     'sima_already' => 'Şəxsiyyətiniz artıq SIMA ilə təsdiqlənib.',
+    'weather_frost' => 'Gecə şaxta gözlənilir (:min°). Həssas bitkiləri örtün.',
+    'weather_rain' => 'Sabah yağış ehtimalı :chance%. İşləri ona görə planlaşdırın.',
+    'weather_wind' => 'Külək :wind km/s. Çiləmə üçün əlverişsizdir.',
+    'weather_heat' => 'Gündüz :max° gözlənilir. Suvarmanı planlaşdırın.',
+    'weather_calm' => 'Sahə işləri üçün əlverişli hava.',
 ];

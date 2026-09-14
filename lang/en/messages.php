@@ -21,4 +21,9 @@ return [
     'sima_required' => 'Verify your identity with SIMA before bidding at auction.',
     'sima_failed' => 'The SIMA confirmation did not go through. Try again.',
     'sima_already' => 'Your identity is already verified with SIMA.',
+    'weather_frost' => 'Frost tonight (:min°). Cover anything tender.',
+    'weather_rain' => 'Rain tomorrow, :chance% likely. Plan the work around it.',
+    'weather_wind' => 'Wind :wind km/h. Not a day for spraying.',
+    'weather_heat' => 'Up to :max° today. Worth planning irrigation.',
+    'weather_calm' => 'Good conditions for field work.',
 ];

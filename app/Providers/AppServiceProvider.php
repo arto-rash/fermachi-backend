@@ -23,6 +23,9 @@ use App\Services\Sms\ArraySmsDriver;
 use App\Services\Sms\AtlSmsDriver;
 use App\Services\Sms\LogSmsDriver;
 use App\Services\Sms\SmsDriver;
+use App\Services\Weather\NullWeatherProvider;
+use App\Services\Weather\OpenWeatherProvider;
+use App\Services\Weather\WeatherProvider;
 use App\Services\Tapagro\TapagroClient;
 use Illuminate\Notifications\Events\NotificationSent;
 use Illuminate\Support\Facades\Event;
@@ -66,6 +69,22 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(SimaVerifier::class, function () {
             return match (config('sima.driver', 'stub')) {
                 default => new StubSimaVerifier,
+            };
+        });
+
+        // Where the forecast comes from. `null` when no key is configured, so an
+        // unconfigured environment quietly has no weather card rather than
+        // logging a failure on every page view.
+        $this->app->bind(WeatherProvider::class, function () {
+            $key = (string) config('weather.openweather.api_key');
+
+            return match (true) {
+                config('weather.driver') === 'openweather' && $key !== '' => new OpenWeatherProvider(
+                    apiKey: $key,
+                    baseUrl: rtrim((string) config('weather.openweather.base_url'), '/'),
+                    timeout: (int) config('weather.openweather.timeout', 8),
+                ),
+                default => new NullWeatherProvider,
             };
         });
 

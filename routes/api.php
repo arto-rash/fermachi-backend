@@ -35,6 +35,7 @@ use App\Http\Controllers\Api\UnitedTokenPaymentController;
 use App\Http\Controllers\Api\SiteSettingsController;
 use App\Http\Controllers\Api\SupportController;
 use App\Http\Controllers\Api\UploadController;
+use App\Http\Controllers\Api\WeatherController;
 use Illuminate\Support\Facades\Route;
 
 // Public auth. Identity is a phone number: the register wizard sends a code to
@@ -108,6 +109,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('sima/start', [SimaController::class, 'start'])->middleware('throttle:10,1');
         Route::post('sima/confirm', [SimaController::class, 'confirm'])->middleware('throttle:20,1');
     });
+
+    // The forecast for the member's own land: their first farm, else the
+    // coordinates on their account. Always 200, `data` null when neither.
+    Route::get('weather', [WeatherController::class, 'show']);
 
     // Farms (farmer-owned)
     Route::apiResource('farms', FarmController::class);
