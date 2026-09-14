@@ -16,6 +16,14 @@ class BannerResource extends JsonResource
             // The picture's own proportions; the slot follows them, within limits.
             'image_width' => $this->image_width,
             'image_height' => $this->image_height,
+            // The visible rectangle, as fractions of the original. Null means
+            // show the whole picture.
+            'crop' => $this->crop_w !== null ? [
+                'x' => (float) $this->crop_x,
+                'y' => (float) $this->crop_y,
+                'w' => (float) $this->crop_w,
+                'h' => (float) $this->crop_h,
+            ] : null,
             'link_url' => $this->link_url,
             'is_active' => (bool) $this->is_active,
             'sort_order' => (int) $this->sort_order,

@@ -56,6 +56,11 @@ class AdminBannerController extends Controller
             // Sent by the uploader, which has the natural size in hand.
             'image_width' => ['nullable', 'integer', 'min:1', 'max:20000'],
             'image_height' => ['nullable', 'integer', 'min:1', 'max:20000'],
+            // The visible rectangle, in fractions of the original.
+            'crop_x' => ['nullable', 'numeric', 'between:0,1'],
+            'crop_y' => ['nullable', 'numeric', 'between:0,1'],
+            'crop_w' => ['nullable', 'numeric', 'between:0.01,1'],
+            'crop_h' => ['nullable', 'numeric', 'between:0.01,1'],
             'is_active' => ['sometimes', 'boolean'],
             'sort_order' => ['sometimes', 'integer', 'min:0', 'max:100000'],
         ]);

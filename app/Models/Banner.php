@@ -16,6 +16,10 @@ class Banner extends Model
         'image_url',
         'image_width',
         'image_height',
+        'crop_x',
+        'crop_y',
+        'crop_w',
+        'crop_h',
         'link_url',
         'is_active',
         'sort_order',
@@ -28,6 +32,10 @@ class Banner extends Model
             'sort_order' => 'integer',
             'image_width' => 'integer',
             'image_height' => 'integer',
+            'crop_x' => 'float',
+            'crop_y' => 'float',
+            'crop_w' => 'float',
+            'crop_h' => 'float',
         ];
     }
 

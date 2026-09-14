@@ -127,4 +127,45 @@ class BannerTest extends TestCase
 
         $this->patchJson("/api/admin/banners/{$id}", ['image_width' => 0])->assertStatus(422);
     }
+
+    public function test_a_crop_is_stored_as_numbers_so_it_can_be_reopened(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole(UserRole::Admin->value);
+        Sanctum::actingAs($admin);
+
+        $id = $this->postJson('/api/admin/banners', [
+            'image_url' => 'https://cdn.test/original.jpg',
+            'image_width' => 1600,
+            'image_height' => 900,
+            'crop_x' => 0,
+            'crop_y' => 0.158,
+            'crop_w' => 1,
+            'crop_h' => 0.684,
+        ])->assertCreated()->json('data.id');
+
+        // The original is untouched and the crop travels beside it, so any
+        // client can render the rectangle and the editor can resume from it.
+        $this->app['auth']->forgetGuards();
+        $this->getJson('/api/banners')
+            ->assertOk()
+            ->assertJsonPath('data.0.image_url', 'https://cdn.test/original.jpg')
+            ->assertJsonPath('data.0.crop.y', 0.158)
+            ->assertJsonPath('data.0.crop.h', 0.684);
+
+        // Reframing is new numbers against the same file, never a new upload.
+        Sanctum::actingAs($admin);
+        $this->patchJson("/api/admin/banners/{$id}", ['crop_y' => 0, 'crop_h' => 1])
+            ->assertOk()
+            // JSON does not distinguish 1 from 1.0; both parse as the same number.
+            ->assertJsonPath('data.crop.h', 1)
+            ->assertJsonPath('data.image_url', 'https://cdn.test/original.jpg');
+
+        // A banner with no crop says so rather than inventing one.
+        $plain = $this->postJson('/api/admin/banners', ['image_url' => 'https://cdn.test/b.jpg'])
+            ->assertCreated();
+        $this->assertNull($plain->json('data.crop'));
+
+        $this->patchJson("/api/admin/banners/{$id}", ['crop_w' => 2])->assertStatus(422);
+    }
 }
