@@ -53,6 +53,9 @@ class AdminBannerController extends Controller
             'title' => ['nullable', 'string', 'max:120'],
             'image_url' => [$banner ? 'sometimes' : 'required', 'string', 'max:2048'],
             'link_url' => ['nullable', 'string', 'max:2048'],
+            // Sent by the uploader, which has the natural size in hand.
+            'image_width' => ['nullable', 'integer', 'min:1', 'max:20000'],
+            'image_height' => ['nullable', 'integer', 'min:1', 'max:20000'],
             'is_active' => ['sometimes', 'boolean'],
             'sort_order' => ['sometimes', 'integer', 'min:0', 'max:100000'],
         ]);

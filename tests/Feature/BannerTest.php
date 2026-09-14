@@ -99,4 +99,32 @@ class BannerTest extends TestCase
         Sanctum::actingAs($this->admin);
         $this->getJson('/api/admin/banners')->assertOk()->assertJsonCount(2, 'data');
     }
+
+    public function test_a_banner_carries_its_own_proportions(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole(UserRole::Admin->value);
+        Sanctum::actingAs($admin);
+
+        // The slot follows the picture, so the uploader records its size.
+        $id = $this->postJson('/api/admin/banners', [
+            'image_url' => 'https://cdn.test/banner.jpg',
+            'image_width' => 1600,
+            'image_height' => 900,
+        ])->assertCreated()->json('data.id');
+
+        $this->app['auth']->forgetGuards();
+        $this->getJson('/api/banners')
+            ->assertOk()
+            ->assertJsonPath('data.0.image_width', 1600)
+            ->assertJsonPath('data.0.image_height', 900);
+
+        // Optional: a banner from before this still works, shape unknown.
+        Sanctum::actingAs($admin);
+        $plain = $this->postJson('/api/admin/banners', ['image_url' => 'https://cdn.test/old.jpg'])
+            ->assertCreated();
+        $this->assertNull($plain->json('data.image_width'));
+
+        $this->patchJson("/api/admin/banners/{$id}", ['image_width' => 0])->assertStatus(422);
+    }
 }

@@ -13,6 +13,9 @@ class BannerResource extends JsonResource
             'id' => $this->id,
             'title' => $this->title,
             'image_url' => $this->image_url,
+            // The picture's own proportions; the slot follows them, within limits.
+            'image_width' => $this->image_width,
+            'image_height' => $this->image_height,
             'link_url' => $this->link_url,
             'is_active' => (bool) $this->is_active,
             'sort_order' => (int) $this->sort_order,

@@ -14,6 +14,8 @@ class Banner extends Model
     protected $fillable = [
         'title',
         'image_url',
+        'image_width',
+        'image_height',
         'link_url',
         'is_active',
         'sort_order',
@@ -24,6 +26,8 @@ class Banner extends Model
         return [
             'is_active' => 'boolean',
             'sort_order' => 'integer',
+            'image_width' => 'integer',
+            'image_height' => 'integer',
         ];
     }
 
