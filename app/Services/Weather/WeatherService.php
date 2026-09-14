@@ -41,12 +41,23 @@ class WeatherService
         return [
             // The farm's own name beats the provider's nearest settlement: the
             // member named it, so they recognise it instantly.
-            'place' => $at['label'] ?? $report->place,
+            'place' => $at['label'] ?? $this->placeName($report),
             'source' => $at['source'],
             'lat' => $at['lat'],
             'lng' => $at['lng'],
             'advice' => $this->advice->for($report),
         ] + $report->toArray();
+    }
+
+    /**
+     * The settlement in the reader's own language.
+     *
+     * The provider only names places in English, so an Azerbaijani page read
+     * "Baku City" until this looked at the localised names beside it.
+     */
+    private function placeName(WeatherReport $report): ?string
+    {
+        return $report->placeNames[app()->getLocale()] ?? $report->place;
     }
 
     /**

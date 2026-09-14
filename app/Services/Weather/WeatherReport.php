@@ -15,6 +15,14 @@ readonly class WeatherReport
         /** The provider's name for the nearest settlement, when it gives one. */
         public ?string $place,
         public array $days,
+        /**
+         * That settlement's name per locale, so an Azerbaijani page does not
+         * read "Baku City". Cached with the forecast and picked at render, so
+         * one entry serves every language.
+         *
+         * @var array<string, string>
+         */
+        public array $placeNames = [],
     ) {}
 
     /** Today, when the outlook covers it. The advice reads overnight lows from here. */

@@ -3,6 +3,7 @@
 namespace App\Services\Weather;
 
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -36,7 +37,7 @@ class OpenWeatherProvider implements WeatherProvider
                 return null;
             }
 
-            return $this->toReport($now->json(), $ahead->json());
+            return $this->toReport($now->json(), $ahead->json(), $this->placeNames($lat, $lng));
         } catch (\Throwable $e) {
             // A forecast is decoration. Record it and show the page without one.
             report($e);
@@ -55,10 +56,42 @@ class OpenWeatherProvider implements WeatherProvider
     }
 
     /**
+     * The settlement's name in every language the provider knows it by.
+     *
+     * Their weather endpoint only ever returns English, so an Azerbaijani page
+     * read "Baku City". Reverse geocoding carries `local_names`. Kept separate
+     * and for a month, because a town's name does not change with the weather.
+     *
+     * @return array<string, string>
+     */
+    private function placeNames(float $lat, float $lng): array
+    {
+        $key = sprintf('weather.place.v1:%.2f:%.2f', $lat, $lng);
+
+        return Cache::remember($key, now()->addDays(30), function () use ($lat, $lng) {
+            try {
+                $res = $this->http()->get('https://api.openweathermap.org/geo/1.0/reverse', [
+                    'lat' => $lat, 'lon' => $lng, 'limit' => 1, 'appid' => $this->apiKey,
+                ]);
+                if (! $res->successful()) {
+                    return [];
+                }
+                $names = (array) data_get($res->json(), '0.local_names', []);
+
+                return array_filter($names, 'is_string');
+            } catch (\Throwable) {
+                // A missing local name is a cosmetic loss, never a failed card.
+                return [];
+            }
+        });
+    }
+
+    /**
      * @param  array<string, mixed>  $now
      * @param  array<string, mixed>  $ahead
+     * @param  array<string, string>  $placeNames
      */
-    private function toReport(array $now, array $ahead): WeatherReport
+    private function toReport(array $now, array $ahead, array $placeNames = []): WeatherReport
     {
         return new WeatherReport(
             temperatureC: (float) data_get($now, 'main.temp', 0),
@@ -68,6 +101,7 @@ class OpenWeatherProvider implements WeatherProvider
             humidity: (int) data_get($now, 'main.humidity', 0),
             condition: WeatherCondition::fromOpenWeather((int) data_get($now, 'weather.0.id', 800))->value,
             place: data_get($now, 'name') ?: null,
+            placeNames: $placeNames,
             days: $this->toDays((array) data_get($ahead, 'list', [])),
         );
     }

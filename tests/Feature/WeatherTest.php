@@ -30,6 +30,8 @@ class WeatherTest extends TestCase
         parent::setUp();
         $this->seed(RoleSeeder::class);
         Cache::flush();
+        // An unfaked URL would otherwise go to the real API, on the real key.
+        Http::preventStrayRequests();
 
         config()->set('weather.driver', 'openweather');
         config()->set('weather.openweather.api_key', 'test-key');
@@ -59,6 +61,7 @@ class WeatherTest extends TestCase
         ];
 
         Http::fake([
+            '*/geo/1.0/reverse*' => Http::response([['name' => 'Gəncə', 'local_names' => ['az' => 'Gəncə']]], 200),
             '*/weather*' => Http::response($current, 200),
             '*/forecast*' => Http::response(['list' => $slots], 200),
         ]);
@@ -163,8 +166,10 @@ class WeatherTest extends TestCase
         Sanctum::actingAs($neighbour);
         $this->getJson('/api/weather')->assertOk();
 
-        // Two members, two farms, one call to each endpoint.
-        Http::assertSentCount(2);
+        // Two members, two farms in the same district: one round of calls
+        // (conditions, forecast, and the settlement's name) serves both.
+        Http::assertSentCount(3);
+
     }
 
     public function test_a_provider_failure_shows_no_card_rather_than_a_500(): void
@@ -287,5 +292,39 @@ class WeatherTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.advice.key', 'wind')
             ->assertJsonPath('data.advice.message', 'Külək 29 km/s. Çiləmə üçün əlverişsizdir.');
+    }
+
+    public function test_the_place_is_named_in_the_readers_language(): void
+    {
+        // No fakeWeather() here: Http::fake merges, so its geocode stub would
+        // win over this one.
+        Http::fake([
+            '*/geo/1.0/reverse*' => Http::response([[
+                'name' => 'Baku City',
+                'local_names' => ['az' => 'Bakı', 'ru' => 'Баку', 'en' => 'Baku City'],
+            ]], 200),
+            '*/weather*' => Http::response([
+                'main' => ['temp' => 18.2, 'feels_like' => 17.4, 'humidity' => 55],
+                'wind' => ['speed' => 2.0], 'weather' => [['id' => 800]], 'name' => 'Baku City',
+            ], 200),
+            '*/forecast*' => Http::response(['list' => [
+                ['dt_txt' => '2026-09-14 12:00:00', 'main' => ['temp' => 20], 'wind' => ['speed' => 2.0], 'pop' => 0.1, 'weather' => [['id' => 800]]],
+            ]], 200),
+        ]);
+        $this->member->update(['home_lat' => 40.3777, 'home_lng' => 49.892]);
+        Sanctum::actingAs($this->member);
+
+        // The provider only ever says "Baku City"; an Azerbaijani page must not.
+        $this->getJson('/api/weather', ['X-Locale' => 'az'])->assertOk()->assertJsonPath('data.place', 'Bakı');
+        $this->getJson('/api/weather', ['X-Locale' => 'ru'])->assertOk()->assertJsonPath('data.place', 'Баку');
+    }
+
+    public function test_a_farms_own_name_still_wins_over_any_settlement(): void
+    {
+        $this->fakeWeather();
+        Farm::factory()->for($this->member, 'owner')->create(['name' => 'Qax bağı']);
+        Sanctum::actingAs($this->member);
+
+        $this->getJson('/api/weather', ['X-Locale' => 'az'])->assertOk()->assertJsonPath('data.place', 'Qax bağı');
     }
 }
