@@ -18,6 +18,18 @@ class WeatherController extends Controller
 {
     public function show(Request $request, WeatherService $weather): JsonResponse
     {
-        return response()->json(['data' => $weather->for($request->user())]);
+        // Where the device says it is, offered by a client that asked its user
+        // for permission. Only consulted when the account knows of no land, so
+        // a member with a farm always gets the forecast for the field.
+        $device = $request->validate([
+            'lat' => ['nullable', 'numeric', 'between:-90,90', 'required_with:lng'],
+            'lng' => ['nullable', 'numeric', 'between:-180,180', 'required_with:lat'],
+        ]);
+
+        $at = isset($device['lat'], $device['lng'])
+            ? ['lat' => (float) $device['lat'], 'lng' => (float) $device['lng']]
+            : null;
+
+        return response()->json(['data' => $weather->for($request->user(), $at)]);
     }
 }

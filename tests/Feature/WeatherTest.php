@@ -115,6 +115,40 @@ class WeatherTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_the_device_stands_in_when_the_account_knows_of_no_land(): void
+    {
+        $this->fakeWeather();
+        Sanctum::actingAs($this->member);
+
+        $this->getJson('/api/weather?lat=40.4093&lng=49.8671')
+            ->assertOk()
+            ->assertJsonPath('data.source', 'device')
+            ->assertJsonPath('data.temperature_c', 18);
+    }
+
+    public function test_the_farm_still_wins_over_the_device(): void
+    {
+        $this->fakeWeather();
+        Farm::factory()->for($this->member, 'owner')
+            ->create(['name' => 'Tarla', 'latitude' => 40.6828, 'longitude' => 46.3606]);
+        Sanctum::actingAs($this->member);
+
+        // Standing in town does not move the forecast off the field.
+        $this->getJson('/api/weather?lat=40.4093&lng=49.8671')
+            ->assertOk()
+            ->assertJsonPath('data.source', 'farm')
+            ->assertJsonPath('data.place', 'Tarla');
+    }
+
+    public function test_nonsense_coordinates_are_refused(): void
+    {
+        Sanctum::actingAs($this->member);
+
+        $this->getJson('/api/weather?lat=999&lng=0')->assertStatus(422);
+        // One without the other says nothing about where anybody is.
+        $this->getJson('/api/weather?lat=40.4')->assertStatus(422);
+    }
+
     public function test_a_district_shares_one_upstream_call(): void
     {
         $this->fakeWeather();

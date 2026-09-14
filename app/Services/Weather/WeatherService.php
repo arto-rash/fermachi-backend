@@ -20,10 +20,15 @@ class WeatherService
         private readonly FarmAdvice $advice,
     ) {}
 
-    /** @return array<string, mixed>|null */
-    public function for(User $user): ?array
+    /**
+     * @param  array{lat: float, lng: float}|null  $device  Coordinates the
+     *   member's browser or phone offered, used only when there is nothing on
+     *   the account to go on.
+     * @return array<string, mixed>|null
+     */
+    public function for(User $user, ?array $device = null): ?array
     {
-        $at = $this->locate($user);
+        $at = $this->locate($user, $device);
         if ($at === null) {
             return null;
         }
@@ -45,16 +50,22 @@ class WeatherService
     }
 
     /**
-     * The first farm, else the account's own coordinates, else nothing.
+     * The first farm, else the account's own coordinates, else wherever the
+     * device says it is, else nothing.
      *
      * `oldest()` rather than the `latest()` used for farm lists: the
      * registration wizard creates the first farm, so it is the one the account
      * was set up around, and adding a second must not silently move the
      * forecast somewhere else.
      *
+     * The device comes last on purpose. A farmer standing in town wants the
+     * forecast for their field, not for where they are having lunch; it is only
+     * the answer when the account knows of no land at all.
+     *
+     * @param  array{lat: float, lng: float}|null  $device
      * @return array{lat: float, lng: float, label: ?string, source: string}|null
      */
-    private function locate(User $user): ?array
+    private function locate(User $user, ?array $device = null): ?array
     {
         $farm = $user->farms()->oldest()->first();
         if ($farm !== null) {
@@ -74,6 +85,10 @@ class WeatherService
                 'label' => null,
                 'source' => 'home',
             ];
+        }
+
+        if ($device !== null) {
+            return ['lat' => $device['lat'], 'lng' => $device['lng'], 'label' => null, 'source' => 'device'];
         }
 
         return null;
