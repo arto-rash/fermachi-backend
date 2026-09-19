@@ -28,8 +28,17 @@ final class ImageCropper
      */
     public static function crop(UploadedFile $file, array $rect, int $maxSide = 1024): bool
     {
-        $path = $file->getRealPath();
-        $mime = $file->getMimeType();
+        return self::cropPath($file->getRealPath(), $file->getMimeType(), $rect, $maxSide);
+    }
+
+    /**
+     * The same crop against a plain path, for a picture that is already stored
+     * rather than one arriving on a request.
+     *
+     * @param  array{x:int, y:int, w:int, h:int}  $rect
+     */
+    public static function cropPath(string $path, string $mime, array $rect, int $maxSide = 1024): bool
+    {
 
         $src = match ($mime) {
             'image/jpeg' => @imagecreatefromjpeg($path),

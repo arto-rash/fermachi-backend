@@ -4,8 +4,8 @@ namespace App\Http\Requests;
 
 use App\Enums\ListingStatus;
 use App\Enums\ListingType;
-use App\Enums\PriceUnit;
 use App\Enums\LotGrade;
+use App\Enums\PriceUnit;
 use App\Enums\SaleMode;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -43,6 +43,9 @@ class StoreListingRequest extends FormRequest
             'photo_url' => ['nullable', 'string', 'max:2048'],
             'photo_urls' => ['nullable', 'array', 'max:8'],
             'photo_urls.*' => ['string', 'max:2048'],
+            // The uncropped source behind each photo, so a crop stays undoable.
+            'photo_originals' => ['nullable', 'array', 'max:8'],
+            'photo_originals.*' => ['string', 'max:2048'],
             // Optional single product video (already-uploaded hosted URL).
             'video_url' => ['nullable', 'string', 'max:2048'],
 

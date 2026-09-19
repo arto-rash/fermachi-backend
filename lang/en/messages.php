@@ -13,6 +13,7 @@ return [
     'auction_wrong_state' => 'This action is not possible in the auction\'s current state.',
     'auction_run_limit' => 'This lot has been to auction :max times. An admin has to allow another run.',
     'house_seller_missing' => 'The Fermachi seller account is missing. Pick a seller instead.',
+    'upload_not_ours' => 'That picture was not found.',
     'auction_locked' => 'A listing cannot be edited while its auction is running.',
     'auction_direct_order' => 'This lot is sold by auction. Place a bid instead.',
     'auction_has_bids' => 'An auction with bids cannot be deleted or cancelled.',

@@ -2,11 +2,11 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Actions\Listings\CreateListing;
 use App\Enums\ApprovalStatus;
 use App\Enums\AuctionStatus;
 use App\Enums\SaleMode;
 use App\Enums\UserRole;
-use App\Actions\Listings\CreateListing;
 use App\Http\Controllers\Concerns\Paginates;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreListingRequest;
@@ -80,8 +80,15 @@ class ProviderListingController extends Controller
 
         // A running (or settling) auction freezes the lot: bidders bid on what
         // they saw. Only a draft still awaiting approval may change.
+        //
+        // The exception is a lot nobody has bid on yet, which staff may still
+        // correct: with no bids there is no expectation to betray, and stock
+        // posted from a supplier's sheet routinely needs its photograph or its
+        // name fixed after it goes up. One bid and it is frozen for everyone.
         $auction = $listing->latestAuction;
+        $staffMayStillFix = $request->user()->isAdmin() && $auction && $auction->bid_count === 0;
         if ($auction && $auction->status->isActive() && $auction->status !== AuctionStatus::Draft
+            && ! $staffMayStillFix
             && $listing->isDirty(self::CONTENT_KEYS)) {
             throw ValidationException::withMessages([
                 'listing' => [__('messages.auction_locked')],
@@ -90,7 +97,7 @@ class ProviderListingController extends Controller
 
         // Editing content sends the listing back to moderation; flipping only the
         // availability (status) keeps it as-is so sellers can pause without a re-review.
-        $needsReview = $listing->isDirty(self::CONTENT_KEYS);
+        $needsReview = $listing->isDirty(self::CONTENT_KEYS) && ! $request->user()->isAdmin();
         if ($needsReview) {
             $listing->approval_status = ApprovalStatus::Pending;
             $listing->approved_at = null;
@@ -160,6 +167,11 @@ class ProviderListingController extends Controller
             unset($data['photo_urls']);
             $data['photos'] = $photos;
             $data['photo_url'] = $photos[0] ?? null;
+        }
+
+        if (array_key_exists('photo_originals', $data)) {
+            $data['photos_original'] = array_values(array_filter((array) ($data['photo_originals'] ?? [])));
+            unset($data['photo_originals']);
         }
 
         return $data;

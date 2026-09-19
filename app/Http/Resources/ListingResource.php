@@ -80,6 +80,10 @@ class ListingResource extends JsonResource
             'photos' => ! empty($this->photos)
                 ? array_values($this->photos)
                 : ($this->photo_url ? [$this->photo_url] : []),
+            // The uncropped source behind each photo, parallel to `photos`, so
+            // an editor can reopen a crop and widen it instead of cropping the
+            // crop. Empty when nothing has been re-framed.
+            'photos_original' => array_values((array) ($this->photos_original ?? [])),
             // Optional short product video (hosted URL), one per listing.
             'video_url' => $this->video_url,
             'approval_status' => $this->approval_status?->value,
