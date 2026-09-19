@@ -54,6 +54,12 @@ class AuctionSheetImportTest extends TestCase
         parent::tearDown();
     }
 
+    /** The lot behind an imported code. */
+    private function lotFor(string $code): Auction
+    {
+        return Listing::query()->where('attributes->mkt_code', $code)->firstOrFail()->latestAuction->refresh();
+    }
+
     /** A real PNG on disk: the command checks the file's type, not its name. */
     private function image(string $name, int $w = 4, int $h = 4): string
     {
@@ -419,6 +425,97 @@ class AuctionSheetImportTest extends TestCase
 
         $stored = Storage::disk('public')->files('listings');
         $this->assertSame(file_get_contents($small), Storage::disk('public')->get($stored[0]));
+    }
+
+    // ---- Re-pricing ----------------------------------------------------------
+
+    public function test_open_lots_are_re_priced_and_the_named_ones_are_spared(): void
+    {
+        $this->sheet([
+            'MKT107664,1110008620,2004,MTZ 80X,,ədəd,2100',
+            'MKT107669,1110023467,,T150 Buldozer,metallom,ton,440',
+        ]);
+        $this->import()->assertSuccessful();
+
+        $this->artisan('auctions:start-price', [
+            'price' => 1500, '--all' => true, '--except' => 'MKT107669',
+        ])->assertSuccessful();
+
+        $this->assertSame(1500, (int) $this->lotFor('MKT107664')->starting_price);
+        // The tonne-priced lot keeps its own figure.
+        $this->assertSame(440, (int) $this->lotFor('MKT107669')->starting_price);
+    }
+
+    public function test_a_lot_that_has_been_bid_on_keeps_its_opening_price(): void
+    {
+        $this->sheet(['MKT107664,1110008620,2004,MTZ 80X,,ədəd,2100']);
+        $this->import(['--start-in-days' => 0])->assertSuccessful();
+        $this->lotFor('MKT107664')->update(['bid_count' => 1]);
+
+        $this->artisan('auctions:start-price', ['price' => 1500, '--all' => true])
+            ->expectsOutputToContain('already bid on')
+            ->assertSuccessful();
+
+        $this->assertSame(2100, (int) $this->lotFor('MKT107664')->starting_price);
+    }
+
+    public function test_re_pricing_needs_codes_or_all(): void
+    {
+        $this->artisan('auctions:start-price', ['price' => 1500])->assertFailed();
+    }
+
+    public function test_a_price_below_the_house_minimum_is_refused(): void
+    {
+        $this->artisan('auctions:start-price', ['price' => 1, '--all' => true])->assertFailed();
+    }
+
+    // ---- Moving stock into the auction ---------------------------------------
+
+    public function test_a_fixed_price_listing_becomes_a_live_lot(): void
+    {
+        Storage::fake('public');
+        $manifest = tempnam(sys_get_temp_dir(), 'm').'.json';
+        $this->images[] = $manifest;
+        $photo = $this->image('yard.png');
+        file_put_contents($manifest, json_encode([[
+            'title' => 'Çiləyici qurğular', 'category_id' => $this->categoryId, 'photos' => [$photo],
+        ]]));
+        $this->artisan('listings:add-stock', ['manifest' => $manifest])->assertSuccessful();
+
+        $listing = Listing::query()->where('title', 'Çiləyici qurğular')->firstOrFail();
+        $this->assertNull($listing->latestAuction);
+
+        $this->artisan('listings:to-auction', [
+            'ids' => [$listing->id], '--price' => 100, '--grade' => 'parts',
+        ])->assertSuccessful();
+
+        $listing->refresh();
+        $this->assertSame('auction', $listing->sale_mode->value);
+        $this->assertSame(LotGrade::Parts, $listing->lot_grade);
+        // A lot carries no fixed price; the auction row holds the numbers.
+        $this->assertNull($listing->price);
+        $this->assertSame(AuctionStatus::Live, $listing->latestAuction->status);
+        $this->assertSame(100, (int) $listing->latestAuction->starting_price);
+        $this->assertSame(14, (int) $listing->latestAuction->duration_days);
+    }
+
+    public function test_a_listing_that_is_already_a_lot_is_left_alone(): void
+    {
+        $this->sheet(['MKT107664,1110008620,2004,MTZ 80X,,ədəd,2100']);
+        $this->import()->assertSuccessful();
+        $listing = Listing::query()->where('attributes->mkt_code', 'MKT107664')->firstOrFail();
+
+        $this->artisan('listings:to-auction', ['ids' => [$listing->id], '--price' => 100])
+            ->expectsOutputToContain('already a lot')
+            ->assertSuccessful();
+
+        $this->assertSame(1, $listing->auctions()->count());
+        $this->assertSame(2100, (int) $listing->refresh()->latestAuction->starting_price);
+    }
+
+    public function test_converting_needs_a_price(): void
+    {
+        $this->artisan('listings:to-auction', ['ids' => [1]])->assertFailed();
     }
 
     // ---- Re-grading ----------------------------------------------------------
