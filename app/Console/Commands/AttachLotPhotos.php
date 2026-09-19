@@ -3,10 +3,8 @@
 namespace App\Console\Commands;
 
 use App\Models\Listing;
-use App\Support\ImageShrinker;
+use App\Support\ListingPhoto;
 use Illuminate\Console\Command;
-use Illuminate\Http\File;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * Put photographs on an imported lot.
@@ -26,9 +24,6 @@ class AttachLotPhotos extends Command
 
     protected $description = 'Upload photographs and attach them to an imported lot';
 
-    /** What the upload endpoint accepts, so a lot cannot carry what the apps cannot show. */
-    private const TYPES = ['image/jpeg', 'image/png', 'image/webp'];
-
     public function handle(): int
     {
         $code = $this->argument('code');
@@ -46,9 +41,8 @@ class AttachLotPhotos extends Command
 
                 return self::FAILURE;
             }
-            $type = mime_content_type($path);
-            if (! in_array($type, self::TYPES, true)) {
-                $this->error("{$path} is {$type}, which the apps cannot show.");
+            if (! ListingPhoto::isShowable($path)) {
+                $this->error("{$path} is ".mime_content_type($path).', which the apps cannot show.');
 
                 return self::FAILURE;
             }
@@ -61,24 +55,11 @@ class AttachLotPhotos extends Command
             return self::SUCCESS;
         }
 
-        $disk = config('uploads.disk', 'public');
         $urls = $this->option('append') ? array_values((array) $listing->photos) : [];
 
         foreach ($files as $path) {
-            // Stored the same weight a photo sent from the app would be.
-            $small = ImageShrinker::shrink($path);
-            $stored = Storage::disk($disk)->putFile('listings', new File($small ?? $path));
-            if ($small !== null) {
-                $this->line(sprintf('  %s %s -> %s', basename($path), $this->size($path), $this->size($small)));
-                @unlink($small);
-            }
-            $url = Storage::disk($disk)->url($stored);
-            // The local "public" disk returns a host-relative URL, as uploads do.
-            if (str_starts_with($url, '/')) {
-                $url = rtrim((string) config('app.url'), '/').$url;
-            }
-            $urls[] = $url;
-            $this->line('  '.basename($path).' -> '.$stored);
+            $urls[] = ListingPhoto::store($path);
+            $this->line('  '.basename($path).' '.$this->size($path));
         }
 
         // photo_url is the legacy single image every older client reads, and
