@@ -14,6 +14,7 @@ use Database\Seeders\CatalogSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\PendingCommand;
 use Tests\TestCase;
 
@@ -28,6 +29,9 @@ class AuctionSheetImportTest extends TestCase
     protected int $categoryId;
 
     protected string $file;
+
+    /** @var list<string> */
+    protected array $images = [];
 
     protected function setUp(): void
     {
@@ -44,7 +48,29 @@ class AuctionSheetImportTest extends TestCase
     protected function tearDown(): void
     {
         @unlink($this->file);
+        foreach ($this->images as $image) {
+            @unlink($image);
+        }
         parent::tearDown();
+    }
+
+    /** A real PNG on disk: the command checks the file's type, not its name. */
+    private function image(string $name, int $w = 4, int $h = 4): string
+    {
+        $path = sys_get_temp_dir().'/'.uniqid('lot-', true).'-'.$name;
+        $gd = imagecreatetruecolor($w, $h);
+        // Noise, so a big test image does not compress away to nothing and
+        // stays over the pass-through threshold the way a photograph does.
+        for ($x = 0; $x < $w; $x++) {
+            for ($y = 0; $y < $h; $y++) {
+                imagesetpixel($gd, $x, $y, imagecolorallocate($gd, random_int(0, 255), random_int(0, 255), random_int(0, 255)));
+            }
+        }
+        imagepng($gd, $path);
+        imagedestroy($gd);
+        $this->images[] = $path;
+
+        return $path;
     }
 
     /** @param  list<string>  $rows */
@@ -268,6 +294,131 @@ class AuctionSheetImportTest extends TestCase
             AuctionStatus::Scheduled,
             Auction::query()->firstOrFail()->status,
         );
+    }
+
+    // ---- Photographs ---------------------------------------------------------
+
+    public function test_photos_are_uploaded_and_attached_to_the_lot_by_its_code(): void
+    {
+        Storage::fake('public');
+        $this->sheet(['MKT107819,1110006529,2013,MTZ 1221,,ədəd,2500']);
+        $this->import()->assertSuccessful();
+
+        $this->artisan('auctions:attach-photos', [
+            'code' => 'MKT107819',
+            'files' => [$this->image('front.png'), $this->image('side.png')],
+        ])->assertSuccessful();
+
+        $listing = Listing::query()->where('attributes->mkt_code', 'MKT107819')->firstOrFail();
+        $this->assertCount(2, $listing->photos);
+        // Every card shows photos[0]; the legacy single field has to agree.
+        $this->assertSame($listing->photos[0], $listing->photo_url);
+        $this->assertCount(2, Storage::disk('public')->files('listings'));
+    }
+
+    public function test_attaching_again_replaces_the_set_unless_appending(): void
+    {
+        Storage::fake('public');
+        $this->sheet(['MKT107819,1110006529,2013,MTZ 1221,,ədəd,2500']);
+        $this->import()->assertSuccessful();
+
+        $args = ['code' => 'MKT107819', 'files' => [$this->image('a.png')]];
+        $this->artisan('auctions:attach-photos', $args)->assertSuccessful();
+        $this->artisan('auctions:attach-photos', $args)->assertSuccessful();
+
+        $listing = Listing::query()->where('attributes->mkt_code', 'MKT107819')->firstOrFail();
+        $this->assertCount(1, $listing->photos);
+
+        $this->artisan('auctions:attach-photos', $args + ['--append' => true])->assertSuccessful();
+        $this->assertCount(2, $listing->refresh()->photos);
+    }
+
+    public function test_a_file_the_apps_cannot_show_is_refused(): void
+    {
+        Storage::fake('public');
+        $this->sheet(['MKT107819,1110006529,2013,MTZ 1221,,ədəd,2500']);
+        $this->import()->assertSuccessful();
+
+        $notes = tempnam(sys_get_temp_dir(), 'notes').'.txt';
+        file_put_contents($notes, 'not a photograph');
+
+        $this->artisan('auctions:attach-photos', ['code' => 'MKT107819', 'files' => [$notes]])
+            ->assertFailed();
+
+        $this->assertEmpty(
+            Listing::query()->where('attributes->mkt_code', 'MKT107819')->firstOrFail()->photos ?? [],
+        );
+        @unlink($notes);
+    }
+
+    public function test_photos_for_a_code_that_is_not_there_are_refused(): void
+    {
+        Storage::fake('public');
+
+        $this->artisan('auctions:attach-photos', ['code' => 'MKT999999', 'files' => [$this->image('x.png')]])
+            ->assertFailed();
+    }
+
+    public function test_a_photographed_lot_is_the_one_release_will_open(): void
+    {
+        Storage::fake('public');
+        $this->sheet([
+            'MKT107819,1110006529,2013,MTZ 1221,,ədəd,2500',
+            'MKT107821,1110002455,2012,MTZ 1221,,ədəd,2700',
+        ]);
+        $this->import()->assertSuccessful();
+
+        $this->artisan('auctions:attach-photos', [
+            'code' => 'MKT107819', 'files' => [$this->image('front.png')],
+        ])->assertSuccessful();
+
+        $this->artisan('auctions:release', ['--all' => true])->assertSuccessful();
+
+        $this->assertSame(
+            AuctionStatus::Live,
+            Listing::query()->where('attributes->mkt_code', 'MKT107819')->firstOrFail()->latestAuction->status,
+        );
+        $this->assertSame(
+            AuctionStatus::Scheduled,
+            Listing::query()->where('attributes->mkt_code', 'MKT107821')->firstOrFail()->latestAuction->status,
+        );
+    }
+
+    public function test_a_heavy_photo_is_shrunk_the_way_the_apps_shrink_one(): void
+    {
+        Storage::fake('public');
+        $this->sheet(['MKT107819,1110006529,2013,MTZ 1221,,ədəd,2500']);
+        $this->import()->assertSuccessful();
+
+        $big = $this->image('big.png', 3000, 2000);
+        $this->assertGreaterThan(700 * 1024, filesize($big));
+
+        $this->artisan('auctions:attach-photos', ['code' => 'MKT107819', 'files' => [$big]])
+            ->assertSuccessful();
+
+        $stored = Storage::disk('public')->files('listings');
+        $this->assertCount(1, $stored);
+        $bytes = Storage::disk('public')->get($stored[0]);
+        $this->assertLessThan(filesize($big), strlen($bytes));
+
+        // 2048px longest edge, exactly as web/lib/image-resize.ts does it.
+        $size = getimagesizefromstring($bytes);
+        $this->assertSame(2048, $size[0]);
+        $this->assertSame('image/jpeg', $size['mime']);
+    }
+
+    public function test_a_photo_that_is_already_small_is_stored_untouched(): void
+    {
+        Storage::fake('public');
+        $this->sheet(['MKT107819,1110006529,2013,MTZ 1221,,ədəd,2500']);
+        $this->import()->assertSuccessful();
+
+        $small = $this->image('small.png');
+        $this->artisan('auctions:attach-photos', ['code' => 'MKT107819', 'files' => [$small]])
+            ->assertSuccessful();
+
+        $stored = Storage::disk('public')->files('listings');
+        $this->assertSame(file_get_contents($small), Storage::disk('public')->get($stored[0]));
     }
 
     // ---- Re-grading ----------------------------------------------------------

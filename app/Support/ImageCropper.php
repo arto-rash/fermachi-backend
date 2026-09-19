@@ -85,8 +85,11 @@ final class ImageCropper
     /**
      * Rotate/flip the bitmap per its EXIF orientation tag so pixel coordinates
      * match what every viewer (and the picking client) displays.
+     *
+     * Public because ImageShrinker needs the same correction: a sideways phone
+     * JPEG that is merely scaled stays sideways.
      */
-    private static function applyExifOrientation(\GdImage $img, string $path): \GdImage
+    public static function applyExifOrientation(\GdImage $img, string $path): \GdImage
     {
         $exif = @exif_read_data($path);
         $orientation = (int) ($exif['Orientation'] ?? 1);
