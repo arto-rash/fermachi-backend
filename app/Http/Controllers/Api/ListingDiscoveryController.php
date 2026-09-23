@@ -10,6 +10,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\ListingResource;
 use App\Models\Listing;
 use App\Models\MetricEvent;
+use App\Support\Cities;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Validation\Rule;
@@ -29,6 +30,7 @@ class ListingDiscoveryController extends Controller
             'segment' => ['nullable', Rule::in(['machinery', 'services', 'supplies'])],
             'category_id' => ['nullable', 'integer', 'exists:categories,id'],
             'q' => ['nullable', 'string', 'max:120'],
+            'city' => ['nullable', 'string', Rule::in(Cities::slugs())],
             'lat' => ['nullable', 'numeric', 'between:-90,90', 'required_with:lng'],
             'lng' => ['nullable', 'numeric', 'between:-180,180', 'required_with:lat'],
             'radius_km' => ['nullable', 'numeric', 'between:1,500'],
@@ -64,6 +66,10 @@ class ListingDiscoveryController extends Controller
 
         if ($request->filled('source')) {
             $query->where('source', $request->string('source')->toString());
+        }
+
+        if ($request->filled('city')) {
+            $query->where('city', $request->string('city')->toString());
         }
 
         if ($request->filled('q')) {

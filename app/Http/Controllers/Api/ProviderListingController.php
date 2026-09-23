@@ -37,7 +37,7 @@ class ProviderListingController extends Controller
     private const CONTENT_KEYS = [
         'title', 'description', 'price', 'price_unit', 'currency', 'category_id', 'type', 'sale_mode', 'lot_grade',
         'photo_url', 'photos', 'video_url', 'attributes', 'quantity_available', 'unit',
-        'current_lat', 'current_lng', 'service_radius_km',
+        'city', 'current_lat', 'current_lng', 'service_radius_km',
     ];
 
     public function index(Request $request): AnonymousResourceCollection

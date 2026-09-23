@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Support\Cities;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -67,6 +68,9 @@ class ListingResource extends JsonResource
             'unit' => $this->unit,
             'quantity_available' => $this->quantity_available !== null ? (float) $this->quantity_available : null,
             'location' => [
+                // Slug + name in the caller's locale; null for an unplaced listing.
+                'city' => $this->city,
+                'city_name' => Cities::name($this->city),
                 'lat' => $this->current_lat !== null ? (float) $this->current_lat : null,
                 'lng' => $this->current_lng !== null ? (float) $this->current_lng : null,
                 'service_radius_km' => $this->service_radius_km !== null ? (float) $this->service_radius_km : null,

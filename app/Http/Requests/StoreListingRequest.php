@@ -7,6 +7,7 @@ use App\Enums\ListingType;
 use App\Enums\LotGrade;
 use App\Enums\PriceUnit;
 use App\Enums\SaleMode;
+use App\Support\Cities;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -31,6 +32,10 @@ class StoreListingRequest extends FormRequest
             'price_unit' => ['nullable', Rule::in(PriceUnit::values())],
             'currency' => ['nullable', 'string', 'size:3'],
 
+            // Slug from config/cities.php. Naming the place is enough: a
+            // located listing is pinned at the town centre when no point is
+            // given (see Listing::syncCityAndCoordinates).
+            'city' => ['nullable', 'string', Rule::in(Cities::slugs())],
             'current_lat' => ['nullable', 'numeric', 'between:-90,90'],
             'current_lng' => ['nullable', 'numeric', 'between:-180,180'],
             'service_radius_km' => ['nullable', 'numeric', 'between:1,500'],

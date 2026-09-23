@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\BannerController;
 use App\Http\Controllers\Api\BillingController;
 use App\Http\Controllers\Api\BookingController;
 use App\Http\Controllers\Api\CategoryController;
+use App\Http\Controllers\Api\CityController;
 use App\Http\Controllers\Api\ConversationController;
 use App\Http\Controllers\Api\EquipmentController;
 use App\Http\Controllers\Api\FarmController;
@@ -53,6 +54,7 @@ Route::prefix('auth')->group(function () {
 });
 
 // Public catalog + discovery
+Route::get('cities', [CityController::class, 'index']);
 Route::get('categories', [CategoryController::class, 'index']);
 Route::get('categories/{category}', [CategoryController::class, 'show']);
 

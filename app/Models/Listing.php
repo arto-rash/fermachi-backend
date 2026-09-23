@@ -9,6 +9,7 @@ use App\Enums\ListingType;
 use App\Enums\LotGrade;
 use App\Enums\PriceUnit;
 use App\Enums\SaleMode;
+use App\Support\Cities;
 use Database\Factories\ListingFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -35,6 +36,7 @@ class Listing extends Model
         'price',
         'price_unit',
         'currency',
+        'city',
         'current_lat',
         'current_lng',
         'service_radius_km',
@@ -60,6 +62,41 @@ class Listing extends Model
         'external_store_name',
         'synced_at',
     ];
+
+    protected static function booted(): void
+    {
+        static::saving(function (Listing $listing) {
+            $listing->syncCityAndCoordinates();
+        });
+    }
+
+    /**
+     * Keep `city` and the map point consistent, so a seller only has to give
+     * one of them.
+     *
+     * - Named a place (new, or changed) without placing a pin: a located
+     *   listing (rental/service) goes on the map at the town centre. Goods
+     *   stay unpinned on purpose, so a "nearby" search keeps showing them.
+     * - Moved the pin without naming a place: the nearest place is inferred
+     *   (kept as it was when the pin lands nowhere near one).
+     */
+    public function syncCityAndCoordinates(): void
+    {
+        $cityChanged = $this->isDirty('city');
+        $hasCoords = $this->current_lat !== null && $this->current_lng !== null;
+        // A new row is "dirty" in every attribute it was given, null included.
+        $coordsChanged = $this->exists ? $this->isDirty(['current_lat', 'current_lng']) : $hasCoords;
+
+        if ($this->city && $cityChanged && (! $coordsChanged || ! $hasCoords) && $this->type !== ListingType::Goods) {
+            $city = Cities::find($this->city);
+            if ($city !== null) {
+                $this->current_lat = $city['lat'];
+                $this->current_lng = $city['lng'];
+            }
+        } elseif ($hasCoords && ! $cityChanged && ($coordsChanged || ! $this->city)) {
+            $this->city = Cities::nearest((float) $this->current_lat, (float) $this->current_lng) ?? $this->city;
+        }
+    }
 
     protected function casts(): array
     {
