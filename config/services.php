@@ -28,6 +28,14 @@ return [
         'key' => env('RESEND_KEY'),
     ],
 
+    // Firebase Cloud Messaging (HTTP v1) for the Flutter app's push. The
+    // service-account JSON can be given inline or as a path; without it FCM
+    // sending is simply skipped (Expo push is unaffected).
+    'fcm' => [
+        'credentials' => env('FCM_CREDENTIALS'),
+        'project_id' => env('FCM_PROJECT_ID'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),
