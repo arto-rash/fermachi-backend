@@ -51,6 +51,8 @@ class AdminBannerController extends Controller
     {
         return $request->validate([
             'title' => ['nullable', 'string', 'max:120'],
+            // Off for artwork that carries its own headline.
+            'show_title' => ['sometimes', 'boolean'],
             'image_url' => [$banner ? 'sometimes' : 'required', 'string', 'max:2048'],
             'link_url' => ['nullable', 'string', 'max:2048'],
             // Sent by the uploader, which has the natural size in hand.

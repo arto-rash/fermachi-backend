@@ -168,4 +168,29 @@ class BannerTest extends TestCase
 
         $this->patchJson("/api/admin/banners/{$id}", ['crop_w' => 2])->assertStatus(422);
     }
+
+    public function test_the_title_overlay_can_be_turned_off_for_designed_artwork(): void
+    {
+        Sanctum::actingAs($this->admin);
+
+        // On by default, so banners from before the flag look the same.
+        $id = $this->postJson('/api/admin/banners', [
+            'title' => 'Hərrac başlayır',
+            'image_url' => 'https://cdn.test/designed.jpg',
+        ])->assertCreated()
+            ->assertJsonPath('data.show_title', true)
+            ->json('data.id');
+
+        $this->patchJson("/api/admin/banners/{$id}", ['show_title' => false])
+            ->assertOk()
+            ->assertJsonPath('data.show_title', false);
+
+        // The title stays: the clients still use it as alt text.
+        $this->getJson('/api/banners')
+            ->assertOk()
+            ->assertJsonPath('data.0.show_title', false)
+            ->assertJsonPath('data.0.title', 'Hərrac başlayır');
+
+        $this->patchJson("/api/admin/banners/{$id}", ['show_title' => 'maybe'])->assertStatus(422);
+    }
 }

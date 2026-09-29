@@ -12,6 +12,9 @@ class BannerResource extends JsonResource
         return [
             'id' => $this->id,
             'title' => $this->title,
+            // False when the artwork has its own headline: the clients then use
+            // the title only as alt text.
+            'show_title' => (bool) ($this->show_title ?? true),
             'image_url' => $this->image_url,
             // The picture's own proportions; the slot follows them, within limits.
             'image_width' => $this->image_width,
