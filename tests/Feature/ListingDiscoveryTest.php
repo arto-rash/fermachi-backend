@@ -151,4 +151,101 @@ class ListingDiscoveryTest extends TestCase
 
         $this->assertSame($total, $sum);
     }
+
+    /** Ids of the first page of discovery, in order. */
+    private function discoveryIds(int $page = 1, int $perPage = 50): array
+    {
+        return $this->getJson("/api/listings?per_page={$perPage}&page={$page}")->assertOk()->json('data.*.id');
+    }
+
+    public function test_the_order_is_stable_within_a_day_and_pages_do_not_overlap(): void
+    {
+        $provider = User::factory()->create();
+        Listing::factory()->goods()->count(12)->create([
+            'provider_id' => $provider->id,
+            'created_at' => now()->subDays(10),
+        ]);
+        Listing::factory()->goods()->external()->count(12)->create();
+
+        $this->assertSame($this->discoveryIds(), $this->discoveryIds());
+
+        $first = $this->discoveryIds(1, 10);
+        $second = $this->discoveryIds(2, 10);
+        $this->assertCount(10, $first);
+        $this->assertSame([], array_values(array_intersect($first, $second)));
+    }
+
+    public function test_the_marketplace_rotates_daily(): void
+    {
+        $provider = User::factory()->create();
+        $ownIds = Listing::factory()->goods()->count(10)->create([
+            'provider_id' => $provider->id,
+            'created_at' => now()->subDays(30),
+        ])->pluck('id')->all();
+        Listing::factory()->goods()->external()->count(10)->create(['photo_url' => 'https://example.test/p.jpg']);
+
+        $today = $this->discoveryIds();
+
+        // Over a few days the leading order must change at least once (ten rows
+        // hashed with a new seed each day; a repeat on all five is ~impossible).
+        $changed = false;
+        foreach (range(1, 5) as $n) {
+            $this->travel(1)->days();
+            if ($this->discoveryIds() !== $today) {
+                $changed = true;
+                break;
+            }
+        }
+        $this->assertTrue($changed, 'discovery order never changed across days');
+
+        // Rotation never breaks the layers: our members still lead the imports.
+        $ids = $this->discoveryIds();
+        $this->assertEqualsCanonicalizing($ownIds, array_slice($ids, 0, 10));
+    }
+
+    public function test_a_new_listing_keeps_the_top_while_older_ones_rotate(): void
+    {
+        $provider = User::factory()->create();
+        Listing::factory()->goods()->count(8)->create([
+            'provider_id' => $provider->id,
+            'created_at' => now()->subDays(20),
+        ]);
+        $fresh = Listing::factory()->goods()->create([
+            'provider_id' => $provider->id,
+            'created_at' => now()->subDay(),
+        ]);
+
+        foreach (range(0, 1) as $n) {
+            $this->assertSame($fresh->id, $this->discoveryIds()[0]);
+            $this->travel(1)->days();
+        }
+
+        // Past the boost window it joins the rotation like any other listing.
+        $this->travel((int) config('marketplace.new_listing_boost_days'))->days();
+        $leaders = [];
+        foreach (range(1, 6) as $n) {
+            $leaders[] = $this->discoveryIds()[0];
+            $this->travel(1)->days();
+        }
+        $this->assertNotSame(array_fill(0, 6, $fresh->id), $leaders);
+    }
+
+    public function test_premium_still_leads_after_rotation(): void
+    {
+        $provider = User::factory()->create();
+        Listing::factory()->goods()->count(8)->create([
+            'provider_id' => $provider->id,
+            'created_at' => now()->subDays(20),
+        ]);
+        $premium = Listing::factory()->goods()->create([
+            'provider_id' => $provider->id,
+            'created_at' => now()->subDays(40),
+            'premium_until' => now()->addDays(60),
+        ]);
+
+        foreach (range(1, 4) as $n) {
+            $this->assertSame($premium->id, $this->discoveryIds()[0]);
+            $this->travel(1)->days();
+        }
+    }
 }

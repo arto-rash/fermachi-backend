@@ -117,23 +117,28 @@ class ListingDiscoveryController extends Controller
                 [ListingSource::Fermachi->value],
             );
 
+        // The day this ordering belongs to, in Baku. Everything below that is
+        // not a deliberate decision (paid, curated, nearest) rotates with it,
+        // so a different set of listings leads each day while the order stays
+        // fixed within the day, and page 2 never repeats page 1.
+        $day = now('Asia/Baku')->toDateString();
+
         if ($located) {
             $query->orderBy('distance_km');
         } else {
-            // Recency is meaningful for our own listings and meaningless for
-            // imported ones: a bulk import stamps every row with the time the
-            // import ran, so ordering the whole catalogue by created_at stacks
-            // one partner entirely above the other. Our rows keep recency;
-            // imported rows fall through to the hash below.
-            $query->orderByRaw('case when source = ? then created_at end desc nulls last', [
+            // A member's new listing gets the newest-first spotlight for a few
+            // days; after that it joins the daily rotation. Imported rows never
+            // use recency: a bulk import stamps them all with the same moment.
+            $query->orderByRaw('case when source = ? and created_at >= ? then created_at end desc nulls last', [
                 ListingSource::Fermachi->value,
+                now()->subDays((int) config('marketplace.new_listing_boost_days', 3)),
             ]);
         }
 
-        // Interleaves the partner catalogues. Hashing the id rather than
-        // shuffling keeps the order stable, so page 2 does not repeat or skip
-        // what page 1 already showed.
-        $query->orderByRaw('md5(listings.id::text)');
+        // The daily shuffle. Hashing the id with the day keeps the order stable
+        // for the whole day (pagination stays consistent) and changes it at
+        // midnight. It also interleaves the partner catalogues.
+        $query->orderByRaw("md5(listings.id::text || ?)", [$day]);
 
         return ListingResource::collection(
             $query->paginate($request->integer('per_page', 20))
