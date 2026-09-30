@@ -20,7 +20,9 @@ class SellerProfileController extends Controller
     public function store(StoreSellerProfileRequest $request): UserResource
     {
         $data = $request->validated();
-        $categoryIds = $data['category_ids'] ?? [];
+        // Product types are replaced only when sent: a client that edits just
+        // the name or VÖEN must not wipe them by leaving the field out.
+        $categoryIds = array_key_exists('category_ids', $data) ? ($data['category_ids'] ?? []) : null;
         unset($data['category_ids']);
 
         $user = $request->user();
@@ -29,7 +31,9 @@ class SellerProfileController extends Controller
             'business_name' => $data['business_name'],
             'voen' => $data['voen'] ?? null,
         ]);
-        $profile->categories()->sync($categoryIds);
+        if ($categoryIds !== null) {
+            $profile->categories()->sync($categoryIds);
+        }
 
         // Selecting a seller profile also marks the member as a seller, so the
         // flag and the profile can never drift apart.

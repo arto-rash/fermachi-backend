@@ -58,6 +58,27 @@ class SellerProfileTest extends TestCase
         ]);
     }
 
+    public function test_omitting_category_ids_keeps_product_types(): void
+    {
+        Sanctum::actingAs($this->user);
+
+        $this->putJson('/api/seller-profile', ['business_name' => 'AgroTech', 'category_ids' => [$this->goods->id]])->assertOk();
+        // The mobile app edits only the name and VÖEN.
+        $this->putJson('/api/seller-profile', ['business_name' => 'AgroTech MMC', 'voen' => '1234567891'])->assertOk();
+
+        $this->assertDatabaseHas('category_seller_profile', ['category_id' => $this->goods->id]);
+    }
+
+    public function test_an_explicit_empty_list_clears_product_types(): void
+    {
+        Sanctum::actingAs($this->user);
+
+        $this->putJson('/api/seller-profile', ['business_name' => 'AgroTech', 'category_ids' => [$this->goods->id]])->assertOk();
+        $this->putJson('/api/seller-profile', ['business_name' => 'AgroTech', 'category_ids' => []])->assertOk();
+
+        $this->assertDatabaseMissing('category_seller_profile', ['category_id' => $this->goods->id]);
+    }
+
     public function test_upsert_updates_the_same_row_not_a_second_one(): void
     {
         Sanctum::actingAs($this->user);
