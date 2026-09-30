@@ -6,6 +6,7 @@ use App\Http\Controllers\Concerns\Paginates;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreDeviceTokenRequest;
 use App\Http\Resources\NotificationResource;
+use App\Models\DeviceToken;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -45,6 +46,12 @@ class NotificationController extends Controller
 
     public function storeDeviceToken(StoreDeviceTokenRequest $request): JsonResponse
     {
+        // A phone belongs to whoever signed in last: drop the token from any
+        // other account, or that account's pushes keep reaching this device.
+        DeviceToken::where('token', $request->input('token'))
+            ->where('user_id', '!=', $request->user()->id)
+            ->delete();
+
         $token = $request->user()->deviceTokens()->updateOrCreate(
             ['token' => $request->input('token')],
             [
