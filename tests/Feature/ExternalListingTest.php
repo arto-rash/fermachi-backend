@@ -874,7 +874,32 @@ class ExternalListingTest extends TestCase
 
         $ids = $this->getJson('/api/listings')->assertOk()->json('data.*.id');
 
-        $this->assertSame([$first->id, $second->id, $plain->id], $ids);
+        // The front row leads; within it the order rotates daily.
+        $this->assertEqualsCanonicalizing([$first->id, $second->id], array_slice($ids, 0, 2));
+        $this->assertSame($plain->id, $ids[2]);
+    }
+
+    public function test_the_featured_front_row_rotates_daily(): void
+    {
+        $featured = Listing::factory()->goods()->external()->count(8)->sequence(
+            fn ($s) => ['photo_url' => 'https://example.test/f.jpg', 'featured_rank' => $s->index + 1],
+        )->create()->pluck('id')->all();
+        Listing::factory()->goods()->external()->count(4)->create(['photo_url' => 'https://example.test/p.jpg']);
+
+        $today = array_slice($this->getJson('/api/listings')->json('data.*.id'), 0, 8);
+        $this->assertEqualsCanonicalizing($featured, $today);
+
+        $changed = false;
+        foreach (range(1, 5) as $n) {
+            $this->travel(1)->days();
+            $next = array_slice($this->getJson('/api/listings')->json('data.*.id'), 0, 8);
+            $this->assertEqualsCanonicalizing($featured, $next);
+            if ($next !== $today) {
+                $changed = true;
+                break;
+            }
+        }
+        $this->assertTrue($changed, 'the featured row never rotated');
     }
 
     public function test_featuring_never_lifts_an_import_above_our_own_listings(): void
