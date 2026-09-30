@@ -9,7 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
-/** Push to the Flutter app through FCM HTTP v1, beside the Expo tokens. */
+/** Push to the mobile app through FCM HTTP v1; leftover Expo tokens are skipped. */
 class FcmPushTest extends TestCase
 {
     use RefreshDatabase;

@@ -26,7 +26,7 @@ return [
         explode(',', (string) env('CORS_ALLOWED_ORIGINS', 'http://localhost:3000'))
     ),
 
-    // Any localhost / 127.0.0.1 dev port (Expo web :8081/:19006, Vite, Next dev, …).
+    // Any localhost / 127.0.0.1 dev port (Flutter web, Vite, Next dev, …).
     // Safe here because the API is Bearer-token only (no cookies / credentials).
     'allowed_origins_patterns' => [
         '#^https?://localhost(:\d+)?$#',

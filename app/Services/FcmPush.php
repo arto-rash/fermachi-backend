@@ -12,8 +12,7 @@ use Illuminate\Support\Facades\Log;
  * Background push to the Flutter app through Firebase Cloud Messaging
  * (HTTP v1): FCM on Android, APNs via FCM on iOS.
  *
- * Sends to every stored token that is NOT an Expo token (those go through
- * ExpoPush), so both apps are served while the RN app is still in use.
+ * Skips any leftover Expo token (from the retired React Native app).
  * Authenticates with a service account: a short-lived OAuth token is minted
  * from a self-signed JWT and cached, so no Google SDK is needed.
  */

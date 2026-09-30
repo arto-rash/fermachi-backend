@@ -124,7 +124,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Conversation::class, ConversationPolicy::class);
         Gate::policy(Auction::class, AuctionPolicy::class);
 
-        // Broadcast + Expo-push every database notification in real time.
+        // Broadcast + push every database notification in real time.
         Event::listen(NotificationSent::class, PushDatabaseNotification::class);
     }
 }

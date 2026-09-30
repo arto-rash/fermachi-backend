@@ -3,19 +3,19 @@
 namespace App\Listeners;
 
 use App\Events\NotificationPushed;
-use App\Jobs\SendExpoPush;
+use App\Jobs\SendPush;
 use App\Models\User;
 use Illuminate\Notifications\Events\NotificationSent;
 
 /**
  * One place that turns every stored (`database`) notification into real-time
- * delivery: a broadcast for the live in-app bell, plus an Expo push for when the
+ * delivery: a broadcast for the live in-app bell, plus a push (FCM) for when the
  * app is closed. Keeps the individual Notification classes simple (they only
  * declare `database`) and covers current + future notifications.
  *
  * Both side effects are *dispatched*, not run inline: the notification itself is
  * queued (see BaseNotification), so this runs on a worker, and it hands the
- * broadcast to the `broadcasts` lane and the Expo HTTP call to the `push` lane
+ * broadcast to the `broadcasts` lane and the FCM call to the `push` lane
  * rather than doing either here.
  */
 class PushDatabaseNotification
@@ -42,7 +42,7 @@ class PushDatabaseNotification
         }
 
         // Background push (delivered even when the app is closed), on its own lane.
-        SendExpoPush::dispatch(
+        SendPush::dispatch(
             $user->id,
             (string) ($data['title'] ?? config('app.name', 'Fermachi')),
             (string) ($data['body'] ?? ''),

@@ -11,7 +11,7 @@ use Illuminate\Notifications\Notification;
  * Base class for every Fermachi notification.
  *
  * Implementing ShouldQueue moves the work off the request thread: writing the
- * `database` row, firing NotificationSent, and the broadcast + Expo push that
+ * `database` row, firing NotificationSent, and the broadcast + push that
  * the PushDatabaseNotification listener fans out from it. A bulk
  * `Notification::send($manyUsers, ...)` therefore becomes one queued job per
  * recipient instead of an O(N) in-request stall.
