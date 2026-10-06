@@ -44,6 +44,8 @@ class AuctionResource extends JsonResource
         return [
             'id' => $a->id,
             'status' => $a->status?->value,
+            // Admin lists only: why the work inbox flagged this run.
+            'attention_reason' => $this->when($a->attention_reason !== null, fn () => $a->attention_reason),
             'currency' => $a->relationLoaded('listing') ? ($a->listing?->currency ?? 'AZN') : 'AZN',
             'listing_id' => $a->listing_id,
             'listing' => ListingResource::make($this->whenLoaded('listing')),

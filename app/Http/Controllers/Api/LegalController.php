@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\AdminAction;
 use App\Enums\Locale;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\LegalDocumentResource;
 use App\Models\LegalDocument;
+use App\Support\AdminAudit;
 use App\Support\LegalContent;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -128,6 +130,8 @@ class LegalController extends Controller
                 ],
             );
         }
+
+        AdminAudit::record($request->user(), AdminAction::LegalUpdated, AdminAudit::LEGAL, null, $slug, ['slug' => $slug]);
 
         return LegalDocumentResource::collection(
             LegalDocument::query()->where('slug', $slug)->orderBy('locale')->get()

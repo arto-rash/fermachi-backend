@@ -2,8 +2,10 @@
 
 use App\Http\Controllers\Api\AdminBannerController;
 use App\Http\Controllers\Api\AdminController;
-use App\Http\Controllers\Api\AdminListingController;
 use App\Http\Controllers\Api\AdminConversationController;
+use App\Http\Controllers\Api\AdminInboxController;
+use App\Http\Controllers\Api\AdminListingController;
+use App\Http\Controllers\Api\AdminStatsController;
 use App\Http\Controllers\Api\AiConversationController;
 use App\Http\Controllers\Api\AiSubscriptionController;
 use App\Http\Controllers\Api\AuctionController;
@@ -18,7 +20,6 @@ use App\Http\Controllers\Api\ConversationController;
 use App\Http\Controllers\Api\EquipmentController;
 use App\Http\Controllers\Api\FarmController;
 use App\Http\Controllers\Api\LegalController;
-use App\Http\Controllers\Api\AdminStatsController;
 use App\Http\Controllers\Api\ListingContactController;
 use App\Http\Controllers\Api\ListingDiscoveryController;
 use App\Http\Controllers\Api\ListingPremiumController;
@@ -29,12 +30,12 @@ use App\Http\Controllers\Api\PasswordResetController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\ProviderListingController;
 use App\Http\Controllers\Api\SectorController;
-use App\Http\Controllers\Api\SimaController;
 use App\Http\Controllers\Api\SellerProfileController;
-use App\Http\Controllers\Api\UnitedPaymentWebhookController;
-use App\Http\Controllers\Api\UnitedTokenPaymentController;
+use App\Http\Controllers\Api\SimaController;
 use App\Http\Controllers\Api\SiteSettingsController;
 use App\Http\Controllers\Api\SupportController;
+use App\Http\Controllers\Api\UnitedPaymentWebhookController;
+use App\Http\Controllers\Api\UnitedTokenPaymentController;
 use App\Http\Controllers\Api\UploadController;
 use App\Http\Controllers\Api\WeatherController;
 use Illuminate\Support\Facades\Route;
@@ -231,6 +232,10 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Admin
     Route::middleware('role:admin')->prefix('admin')->group(function () {
+        // The work inbox (nav badges + the admin home) and the action log.
+        Route::get('inbox/counts', [AdminInboxController::class, 'counts']);
+        Route::get('inbox', [AdminInboxController::class, 'index']);
+        Route::get('activity', [AdminInboxController::class, 'activity']);
         Route::get('users', [AdminController::class, 'users']);
         // withTrashed: admins can open, manage and restore soft-deleted accounts.
         Route::get('users/{user}', [AdminController::class, 'showUser'])->withTrashed();
@@ -238,6 +243,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::patch('users/{user}/reactivate', [AdminController::class, 'reactivateUser'])->withTrashed();
         Route::patch('users/{user}/restore', [AdminController::class, 'restoreUser'])->withTrashed();
         Route::get('bookings', [AdminController::class, 'bookings']);
+        Route::get('bookings/{booking}', [AdminController::class, 'showBooking']);
         Route::get('payments', [AdminController::class, 'payments']);
         Route::get('stats', [AdminController::class, 'stats']);
         Route::get('stats/traffic', [AdminStatsController::class, 'traffic']);

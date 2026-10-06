@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\AdminAction;
 use App\Enums\ApprovalStatus;
 use App\Enums\AuctionStatus;
 use App\Enums\BookingStatus;
@@ -23,6 +24,8 @@ use App\Notifications\ListingPhotosRemovedNotification;
 use App\Notifications\ListingRejectedNotification;
 use App\Services\Auction\AuctionEngine;
 use App\Services\Auction\AuctionRejected;
+use App\Support\AdminAudit;
+use App\Support\AdminInbox;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -68,13 +71,11 @@ class AdminController extends Controller
             $query->role($request->string('role')->toString());
         }
         if ($request->filled('q')) {
-            $q = $request->string('q');
-            $query->where(fn ($w) => $w->where('name', 'ilike', "%$q%")
-                ->orWhere('email', 'ilike', "%$q%")
-                ->orWhere('phone', 'ilike', "%$q%"));
+            $this->matchPerson($query, '%'.$request->string('q').'%');
         }
+        $this->sort($query, $request, ['created_at', 'name'], 'created_at');
 
-        return UserResource::collection($query->latest()->paginate($this->perPage($request)));
+        return UserResource::collection($query->paginate($this->perPage($request)));
     }
 
     /**
@@ -129,6 +130,8 @@ class AdminController extends Controller
 
         $user->tokens()->delete();
 
+        AdminAudit::record($request->user(), AdminAction::UserSuspended, AdminAudit::USER, $user->id, $user->name);
+
         return UserResource::make($user);
     }
 
@@ -138,6 +141,8 @@ class AdminController extends Controller
             'is_active' => true,
             'suspended_at' => null,
         ]);
+
+        AdminAudit::record($request->user(), AdminAction::UserReactivated, AdminAudit::USER, $user->id, $user->name);
 
         return UserResource::make($user);
     }
@@ -151,6 +156,8 @@ class AdminController extends Controller
     {
         $user->restore();
 
+        AdminAudit::record($request->user(), AdminAction::UserRestored, AdminAudit::USER, $user->id, $user->name);
+
         return UserResource::make($user->load('roles', 'farms.sectors'));
     }
 
@@ -158,14 +165,41 @@ class AdminController extends Controller
     {
         $query = Booking::query()->with(['customer.roles', 'provider.roles', 'listing', 'category']);
 
+        if ($request->boolean('attention')) {
+            $query = AdminInbox::bookingsNeedingAttention()->with(['customer.roles', 'provider.roles', 'listing', 'category']);
+        }
         if ($request->filled('status')) {
             $query->where('status', $request->string('status'));
         }
         if ($request->filled('kind')) {
             $query->where('kind', $request->string('kind'));
         }
+        if ($request->filled('q')) {
+            $q = '%'.$request->string('q').'%';
+            $query->where(fn ($w) => $w->where('reference', 'ilike', $q)
+                ->orWhereHas('customer', fn ($u) => $this->matchPerson($u, $q))
+                ->orWhereHas('provider', fn ($u) => $this->matchPerson($u, $q))
+                ->orWhereHas('listing', fn ($l) => $l->where('title', 'ilike', $q)));
+        }
+        $this->dateRange($query, $request, 'requested_at');
+        $this->sort($query, $request, ['requested_at', 'scheduled_for', 'final_price', 'agreed_price'], 'requested_at');
 
-        return BookingResource::collection($query->latest()->paginate($this->perPage($request)));
+        $page = $query->paginate($this->perPage($request));
+        $reasons = AdminInbox::bookingReasons($page->getCollection()->pluck('id')->all());
+        $page->getCollection()->each(fn ($b) => $b->setAttribute('attention_reason', $reasons[$b->id] ?? null));
+
+        return BookingResource::collection($page);
+    }
+
+    /** One booking, read-only, with its payments, for the admin detail page. */
+    public function showBooking(Booking $booking): JsonResponse
+    {
+        $booking->load(['customer.roles', 'provider.roles', 'listing', 'category', 'payments', 'farm', 'auction']);
+        $booking->setAttribute('attention_reason', AdminInbox::bookingReasons([$booking->id])[$booking->id] ?? null);
+
+        return BookingResource::make($booking)
+            ->additional(['payments' => PaymentResource::collection($booking->payments->sortByDesc('id')->values())])
+            ->response();
     }
 
     public function listings(Request $request): AnonymousResourceCollection
@@ -181,14 +215,55 @@ class AdminController extends Controller
         if ($status !== 'all') {
             $query->where('approval_status', $status);
         }
+        foreach (['type', 'sale_mode'] as $field) {
+            if ($request->filled($field)) {
+                $query->where($field, $request->string($field)->toString());
+            }
+        }
+        if ($request->filled('category_id')) {
+            $query->ofCategory($request->integer('category_id'));
+        }
+        if ($request->filled('q')) {
+            $raw = trim($request->string('q')->toString());
+            $q = '%'.$raw.'%';
+            $query->where(fn ($w) => $w->where('title', 'ilike', $q)
+                ->when(ctype_digit($raw), fn ($i) => $i->orWhere('id', (int) $raw))
+                ->orWhereHas('provider', fn ($u) => $this->matchPerson($u, $q)));
+        }
 
-        return ListingResource::collection($query->latest()->paginate($this->perPage($request)));
+        // The pending queue serves the longest-waiting submission first.
+        if ($status === ApprovalStatus::Pending->value && ! $request->filled('sort')) {
+            $query->orderByRaw('submitted_at asc nulls last')->orderBy('id');
+        } else {
+            $this->sort($query, $request, ['created_at', 'submitted_at', 'approved_at', 'price', 'title'], 'created_at');
+        }
+
+        return ListingResource::collection($query->paginate($this->perPage($request)));
     }
 
-    /** Full submission for the admin review page (any approval status). */
+    /**
+     * Full submission for the admin review page (any approval status). A
+     * pending listing also carries its place in the queue, so the review page
+     * can step to the next one without going back to the list.
+     */
     public function showListing(Listing $listing): ListingResource
     {
-        return ListingResource::make($listing->load(['provider', 'category', 'latestAuction']));
+        $listing->load(['provider', 'category', 'latestAuction']);
+
+        if ($listing->approval_status === ApprovalStatus::Pending && ! $listing->trashed()) {
+            $ids = AdminInbox::pendingListings()->pluck('id')->all();
+            $at = array_search($listing->id, $ids, true);
+            if ($at !== false) {
+                $listing->setAttribute('moderation_queue', [
+                    'position' => $at + 1,
+                    'total' => count($ids),
+                    'prev_id' => $ids[$at - 1] ?? null,
+                    'next_id' => $ids[$at + 1] ?? null,
+                ]);
+            }
+        }
+
+        return ListingResource::make($listing);
     }
 
     public function approveListing(Request $request, Listing $listing): ListingResource
@@ -257,6 +332,13 @@ class AdminController extends Controller
             );
         }
 
+        AdminAudit::record($request->user(), AdminAction::ListingApproved, AdminAudit::LISTING, $listing->id, $listing->title, array_filter([
+            'note' => $data['note'] ?? null,
+            'photos_removed' => $removedCount ?: null,
+            'photos_reason' => $removedCount ? trim((string) $data['photos_reason']) : null,
+            'started_live' => $startedLive ?: null,
+        ]));
+
         return ListingResource::make($listing->load(['provider', 'category', 'latestAuction']));
     }
 
@@ -271,10 +353,16 @@ class AdminController extends Controller
             'allowed' => ['present', 'nullable', 'integer', 'min:1', 'max:20'],
         ]);
 
+        $from = $listing->auction_runs_allowed;
         $listing->update([
             'auction_runs_allowed' => $data['allowed'],
             'auction_runs_granted_by' => $data['allowed'] === null ? null : $request->user()->id,
             'auction_runs_granted_at' => $data['allowed'] === null ? null : now(),
+        ]);
+
+        AdminAudit::record($request->user(), AdminAction::ListingAuctionRunsSet, AdminAudit::LISTING, $listing->id, $listing->title, [
+            'from' => $from,
+            'to' => $data['allowed'],
         ]);
 
         return ListingResource::make($listing->load(['provider', 'category', 'latestAuction']));
@@ -294,18 +382,78 @@ class AdminController extends Controller
 
         $listing->provider?->notify(new ListingRejectedNotification($listing));
 
+        AdminAudit::record($request->user(), AdminAction::ListingRejected, AdminAudit::LISTING, $listing->id, $listing->title, [
+            'reason' => $data['reason'],
+        ]);
+
         return ListingResource::make($listing->load(['provider', 'category']));
     }
 
     public function payments(Request $request): AnonymousResourceCollection
     {
-        $query = Payment::query();
+        $query = Payment::query()->with(['booking', 'payer', 'payee']);
+
+        foreach (['method', 'booking_id'] as $field) {
+            if ($request->filled($field)) {
+                $query->where($field, $request->string($field)->toString());
+            }
+        }
+        if ($request->filled('q')) {
+            $q = '%'.$request->string('q').'%';
+            $query->where(fn ($w) => $w->where('reference', 'ilike', $q)
+                ->orWhere('provider_reference', 'ilike', $q)
+                ->orWhereHas('booking', fn ($b) => $b->where('reference', 'ilike', $q))
+                ->orWhereHas('payer', fn ($u) => $this->matchPerson($u, $q))
+                ->orWhereHas('payee', fn ($u) => $this->matchPerson($u, $q)));
+        }
+        $this->dateRange($query, $request, 'created_at');
+
+        // Sums by status over the whole filtered set (not just this page), so
+        // the cards above the table mean the same thing on every page.
+        $totals = (clone $query)->reorder()->toBase()
+            ->selectRaw('status, SUM(amount) as amount, SUM(COALESCE(refunded_amount, 0)) as refunded, COUNT(*) as count')
+            ->groupBy('status')->get()
+            ->mapWithKeys(fn ($r) => [$r->status => [
+                'amount' => (float) $r->amount,
+                'refunded' => (float) $r->refunded,
+                'count' => (int) $r->count,
+            ]]);
 
         if ($request->filled('status')) {
             $query->where('status', $request->string('status'));
         }
+        $this->sort($query, $request, ['created_at', 'amount', 'processed_at'], 'created_at');
 
-        return PaymentResource::collection($query->latest()->paginate($this->perPage($request)));
+        return PaymentResource::collection($query->paginate($this->perPage($request)))
+            ->additional(['meta' => ['totals' => $totals]]);
+    }
+
+    // ---- List helpers -----------------------------------------------------------
+
+    /** Name, phone or email contains the term. */
+    private function matchPerson($users, string $like)
+    {
+        return $users->where(fn ($w) => $w->where('name', 'ilike', $like)
+            ->orWhere('phone', 'ilike', $like)
+            ->orWhere('email', 'ilike', $like));
+    }
+
+    private function dateRange($query, Request $request, string $column): void
+    {
+        if ($request->filled('from')) {
+            $query->where($column, '>=', $request->date('from')->startOfDay());
+        }
+        if ($request->filled('to')) {
+            $query->where($column, '<=', $request->date('to')->endOfDay());
+        }
+    }
+
+    /** ?sort=<allowed column>&dir=asc|desc, newest first by default. */
+    private function sort($query, Request $request, array $allowed, string $default): void
+    {
+        $column = in_array($request->input('sort'), $allowed, true) ? $request->input('sort') : $default;
+        $dir = $request->input('dir') === 'asc' ? 'asc' : 'desc';
+        $query->orderByRaw("$column $dir nulls last")->orderBy('id', $dir);
     }
 
     public function stats(): JsonResponse

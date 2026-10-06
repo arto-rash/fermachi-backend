@@ -75,6 +75,23 @@ return [
         ],
     ],
 
+    // The admin work inbox (see FLOWS.md → "Admin inbox and audit"): how long
+    // something may sit before it is flagged for an admin to look at.
+    'admin' => [
+        // Escrow funded, start time this many hours gone, job not started.
+        'overdue_start_hours' => (int) env('MARKET_ADMIN_OVERDUE_START_HOURS', 24),
+        // Provider marked done this long ago and the buyer has not confirmed.
+        'awaiting_confirmation_hours' => (int) env('MARKET_ADMIN_AWAITING_CONFIRMATION_HOURS', 72),
+        // Funded this many days ago and still not done.
+        'stale_days' => (int) env('MARKET_ADMIN_STALE_DAYS', 7),
+        // A failed payment this recent on an order that is still unfunded.
+        'failed_payment_days' => (int) env('MARKET_ADMIN_FAILED_PAYMENT_DAYS', 7),
+        // A won lot whose payment falls due within this many hours.
+        'auction_payment_due_hours' => (int) env('MARKET_ADMIN_AUCTION_PAYMENT_DUE_HOURS', 24),
+        // A draft sale that starts within this many days.
+        'sale_unpublished_days' => (int) env('MARKET_ADMIN_SALE_UNPUBLISHED_DAYS', 7),
+    ],
+
     // Admin traffic stats are bucketed in this timezone (hour/day boundaries).
     'stats_timezone' => env('MARKET_STATS_TIMEZONE', 'Asia/Baku'),
 

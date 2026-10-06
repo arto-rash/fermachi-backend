@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\AdminAction;
 use App\Http\Controllers\Controller;
 use App\Models\Setting;
+use App\Support\AdminAudit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -75,7 +77,15 @@ class SiteSettingsController extends Controller
             )),
         ];
 
+        $before = $this->currentContact();
         Setting::putValue('contact', $contact);
+
+        $changed = array_values(array_filter(array_keys($contact), fn ($k) => ($before[$k] ?? null) != $contact[$k]));
+        if ($changed !== []) {
+            AdminAudit::record($request->user(), AdminAction::SettingsContactUpdated, AdminAudit::SETTINGS, null, 'contact', [
+                'fields' => $changed,
+            ]);
+        }
 
         return response()->json(['data' => $contact]);
     }

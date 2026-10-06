@@ -15,6 +15,8 @@ class BookingResource extends JsonResource
             'conversation_id' => $this->conversation_id,
             'kind' => $this->kind?->value,
             'status' => $this->status?->value,
+            // Admin lists only: why the work inbox flagged this booking.
+            'attention_reason' => $this->when($this->attention_reason !== null, fn () => $this->attention_reason),
             // Set when the order settles a won auction (5% commission, pay-by deadline).
             'auction_id' => $this->auction_id,
             'auction_payment_due_at' => $this->whenLoaded('auction', fn () => $this->auction?->payment_due_at?->toIso8601String()),

@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\AdminAction;
 use App\Enums\UserRole;
+use App\Http\Controllers\Concerns\Paginates;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\SupportMessageResource;
 use App\Http\Resources\SupportThreadResource;
@@ -11,6 +13,8 @@ use App\Models\User;
 use App\Notifications\SupportMessageNotification;
 use App\Notifications\SupportReplyNotification;
 use App\Notifications\SupportResolvedNotification;
+use App\Support\AdminAudit;
+use App\Support\AdminInbox;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Notification;
@@ -23,6 +27,8 @@ use Illuminate\Support\Facades\Notification;
  */
 class SupportController extends Controller
 {
+    use Paginates;
+
     // ----------------------------------------------------------------- Member
 
     public function show(Request $request): SupportThreadResource
@@ -62,6 +68,7 @@ class SupportController extends Controller
 
     public function adminIndex(Request $request): AnonymousResourceCollection
     {
+        // awaiting = open and the member spoke last (the admin owes a reply).
         $status = $request->filled('status') ? $request->string('status')->toString() : 'open';
 
         $query = SupportThread::query()
@@ -73,13 +80,23 @@ class SupportController extends Controller
             ->withCount(['messages as unread_count' => fn ($q) => $q
                 ->whereColumn('support_messages.sender_id', 'support_threads.user_id')
                 ->whereRaw('support_messages.created_at > COALESCE(support_threads.admin_read_at, to_timestamp(0))')])
+            // Threads owed a reply come first, then the most recent.
+            ->orderByRaw('CASE WHEN status = \'open\' AND '.AdminInbox::lastSenderIsMemberSql().' THEN 0 ELSE 1 END')
             ->orderByDesc('last_message_at');
 
-        if ($status !== 'all') {
-            $query->where('status', $status);
+        match ($status) {
+            'all' => null,
+            'awaiting' => $query->where('status', 'open')->whereRaw(AdminInbox::lastSenderIsMemberSql()),
+            default => $query->where('status', $status),
+        };
+        if ($request->filled('q')) {
+            $q = '%'.$request->string('q').'%';
+            $query->whereHas('user', fn ($u) => $u->where(fn ($w) => $w->where('name', 'ilike', $q)
+                ->orWhere('phone', 'ilike', $q)
+                ->orWhere('email', 'ilike', $q)));
         }
 
-        return SupportThreadResource::collection($query->paginate(25));
+        return SupportThreadResource::collection($query->paginate($this->perPage($request, 25)));
     }
 
     public function adminShow(Request $request, SupportThread $thread): SupportThreadResource
@@ -105,6 +122,8 @@ class SupportController extends Controller
 
         $thread->user?->notify(new SupportReplyNotification($thread, $message));
 
+        AdminAudit::record($request->user(), AdminAction::SupportReplied, AdminAudit::SUPPORT_THREAD, $thread->id, $thread->user?->name);
+
         return SupportMessageResource::make($message->load('sender'));
     }
 
@@ -113,6 +132,8 @@ class SupportController extends Controller
         $thread->forceFill(['status' => 'resolved', 'resolved_at' => now()])->save();
 
         $thread->user?->notify(new SupportResolvedNotification($thread));
+
+        AdminAudit::record($request->user(), AdminAction::SupportResolved, AdminAudit::SUPPORT_THREAD, $thread->id, $thread->user?->name);
 
         return SupportThreadResource::make($thread->load(['user', 'latestMessage']));
     }

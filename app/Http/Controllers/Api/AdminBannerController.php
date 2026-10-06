@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\AdminAction;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\BannerResource;
 use App\Models\Banner;
+use App\Support\AdminAudit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -28,6 +30,7 @@ class AdminBannerController extends Controller
         $banner = Banner::create($this->validateData($request));
         // Reflect DB defaults (is_active, sort_order) the payload may have omitted.
         $banner->refresh();
+        AdminAudit::record($request->user(), AdminAction::BannerCreated, AdminAudit::BANNER, $banner->id, $banner->title);
 
         return BannerResource::make($banner)->response()->setStatusCode(201);
     }
@@ -35,13 +38,19 @@ class AdminBannerController extends Controller
     public function update(Request $request, Banner $banner): BannerResource
     {
         $banner->update($this->validateData($request, $banner));
+        if ($banner->wasChanged()) {
+            AdminAudit::record($request->user(), AdminAction::BannerUpdated, AdminAudit::BANNER, $banner->id, $banner->title, [
+                'fields' => array_values(array_diff(array_keys($banner->getChanges()), ['updated_at'])),
+            ]);
+        }
 
         return BannerResource::make($banner);
     }
 
-    public function destroy(Banner $banner): JsonResponse
+    public function destroy(Request $request, Banner $banner): JsonResponse
     {
         $banner->delete();
+        AdminAudit::record($request->user(), AdminAction::BannerDeleted, AdminAudit::BANNER, $banner->id, $banner->title);
 
         return response()->json(null, 204);
     }

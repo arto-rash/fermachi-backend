@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Actions\Listings\CreateListing;
+use App\Enums\AdminAction;
 use App\Enums\ApprovalStatus;
 use App\Enums\AuctionStatus;
 use App\Enums\SaleMode;
@@ -14,6 +15,7 @@ use App\Http\Resources\ListingResource;
 use App\Models\Listing;
 use App\Models\User;
 use App\Notifications\ListingSubmittedNotification;
+use App\Support\AdminAudit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -98,7 +100,12 @@ class ProviderListingController extends Controller
         // Editing content sends the listing back to moderation; flipping only the
         // availability (status) keeps it as-is so sellers can pause without a re-review.
         $needsReview = $listing->isDirty(self::CONTENT_KEYS) && ! $request->user()->isAdmin();
+        // Staff correcting someone else's listing is logged; their own is not.
+        $staffEdit = $request->user()->isAdmin() && $listing->provider_id !== $request->user()->id
+            ? array_keys($listing->getDirty())
+            : [];
         if ($needsReview) {
+            $listing->submitted_at = now();
             $listing->approval_status = ApprovalStatus::Pending;
             $listing->approved_at = null;
             $listing->approved_by = null;
@@ -126,6 +133,12 @@ class ProviderListingController extends Controller
 
         if ($needsReview) {
             $this->notifyAdmins($listing);
+        }
+
+        if ($staffEdit !== []) {
+            AdminAudit::record($request->user(), AdminAction::ListingEdited, AdminAudit::LISTING, $listing->id, $listing->title, [
+                'fields' => $staffEdit,
+            ]);
         }
 
         return ListingResource::make($listing->load(['category.parent.parent', 'latestAuction']));

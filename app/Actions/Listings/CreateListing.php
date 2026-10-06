@@ -55,6 +55,7 @@ class CreateListing
             $data['created_by_admin_id'] = $approvedBy->id;
         } else {
             $data['approval_status'] = ApprovalStatus::Pending->value;
+            $data['submitted_at'] = now();
         }
 
         if ($isAuction) {

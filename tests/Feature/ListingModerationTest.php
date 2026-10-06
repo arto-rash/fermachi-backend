@@ -7,6 +7,7 @@ use App\Enums\ListingStatus;
 use App\Enums\ListingType;
 use App\Enums\PriceUnit;
 use App\Enums\UserRole;
+use App\Models\AdminActionLog;
 use App\Models\Category;
 use App\Models\Listing;
 use App\Models\User;
@@ -286,5 +287,26 @@ class ListingModerationTest extends TestCase
 
         $this->getJson('/api/admin/listings?status=approved')->assertOk()
             ->assertJsonFragment(['id' => $approved]);
+    }
+
+    public function test_resubmitting_requeues_the_listing_and_only_staff_edits_are_logged(): void
+    {
+        Sanctum::actingAs($this->seller);
+        $id = $this->postJson('/api/provider/listings', $this->payload())->assertCreated()->json('data.id');
+        $this->assertNotNull(Listing::find($id)->submitted_at);
+
+        Sanctum::actingAs($this->admin);
+        $this->patchJson("/api/admin/listings/$id/approve")->assertOk();
+
+        $this->travel(2)->hours();
+        Sanctum::actingAs($this->seller);
+        $this->putJson("/api/provider/listings/$id", $this->payload(['title' => 'Renamed tractor']))->assertOk();
+        $this->assertTrue(Listing::find($id)->submitted_at->isAfter(now()->subMinute()));
+        $this->assertSame(['listing.approved'], AdminActionLog::pluck('action')->map->value->all());
+
+        Sanctum::actingAs($this->admin);
+        $this->putJson("/api/provider/listings/$id", $this->payload(['title' => 'Fixed by staff']))->assertOk();
+        $edit = AdminActionLog::where('action', 'listing.edited')->sole();
+        $this->assertContains('title', $edit->meta['fields']);
     }
 }

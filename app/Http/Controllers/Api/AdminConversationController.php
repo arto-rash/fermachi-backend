@@ -2,13 +2,15 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Http\Controllers\Concerns\Paginates;
+use App\Enums\AdminAction;
 use App\Events\MessageSent;
+use App\Http\Controllers\Concerns\Paginates;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreMessageRequest;
 use App\Http\Resources\ConversationResource;
 use App\Http\Resources\MessageResource;
 use App\Models\Conversation;
+use App\Support\AdminAudit;
 use App\Support\HouseSeller;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -29,10 +31,19 @@ class AdminConversationController extends Controller
 
     public function index(Request $request): AnonymousResourceCollection
     {
-        $conversations = Conversation::with('participants.roles')
+        $query = Conversation::with('participants.roles')
             ->has('messages')
-            ->orderByDesc('last_message_at')
-            ->paginate($this->perPage($request));
+            ->orderByDesc('last_message_at');
+
+        // A participant's name or phone, or the booking reference it belongs to.
+        if ($request->filled('q')) {
+            $q = '%'.$request->string('q').'%';
+            $query->where(fn ($w) => $w
+                ->whereHas('participants', fn ($u) => $u->where(fn ($p) => $p->where('name', 'ilike', $q)->orWhere('phone', 'ilike', $q)))
+                ->orWhereHas('booking', fn ($b) => $b->where('reference', 'ilike', $q)));
+        }
+
+        $conversations = $query->paginate($this->perPage($request));
 
         return ConversationResource::collection($conversations);
     }
@@ -70,6 +81,8 @@ class AdminConversationController extends Controller
 
         $conversation->update(['last_message_at' => now()]);
         $conversation->participants()->updateExistingPivot($house->id, ['last_read_at' => now()]);
+
+        AdminAudit::record($request->user(), AdminAction::ConversationReplied, AdminAudit::CONVERSATION, $conversation->id);
 
         // Realtime is a nicety; the thread polls. Never fail a send on it.
         try {

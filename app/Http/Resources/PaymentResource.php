@@ -13,6 +13,14 @@ class PaymentResource extends JsonResource
             'id' => $this->id,
             'reference' => $this->reference,
             'booking_id' => $this->booking_id,
+            // Admin lists eager-load these so a payment links to its order and people.
+            'booking' => $this->whenLoaded('booking', fn () => $this->booking ? [
+                'id' => $this->booking->id,
+                'reference' => $this->booking->reference,
+                'status' => $this->booking->status?->value,
+            ] : null),
+            'payer' => $this->whenLoaded('payer', fn () => $this->payer ? ['id' => $this->payer->id, 'name' => $this->payer->name] : null),
+            'payee' => $this->whenLoaded('payee', fn () => $this->payee ? ['id' => $this->payee->id, 'name' => $this->payee->name] : null),
             'amount' => (float) $this->amount,
             'commission_amount' => $this->commission_amount !== null ? (float) $this->commission_amount : null,
             'payout_amount' => $this->payout_amount !== null ? (float) $this->payout_amount : null,

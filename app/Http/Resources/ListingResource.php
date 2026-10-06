@@ -92,6 +92,12 @@ class ListingResource extends JsonResource
             'video_url' => $this->video_url,
             'approval_status' => $this->approval_status?->value,
             'approved_at' => $this->approved_at?->toIso8601String(),
+            // When it last went to the moderation queue (the queue's order).
+            'submitted_at' => $this->submitted_at?->toIso8601String(),
+            'created_at' => $this->created_at?->toIso8601String(),
+            'updated_at' => $this->updated_at?->toIso8601String(),
+            // Admin review only: the neighbours in the pending queue.
+            'queue' => $this->when($this->moderation_queue !== null, fn () => $this->moderation_queue),
             'rejection_reason' => $this->rejection_reason,
             // Null for every live listing. Only the admin review route resolves
             // trashed rows, and it needs to tell the admin the submission was

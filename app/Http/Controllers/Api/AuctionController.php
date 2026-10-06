@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\AdminAction;
 use App\Enums\ApprovalStatus;
 use App\Enums\AuctionStatus;
+use App\Enums\LotGrade;
 use App\Http\Controllers\Concerns\Paginates;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\PlaceBidRequest;
@@ -13,6 +15,8 @@ use App\Http\Resources\BidResource;
 use App\Models\Auction;
 use App\Models\MetricEvent;
 use App\Services\Auction\AuctionEngine;
+use App\Support\AdminAudit;
+use App\Support\AdminInbox;
 use Illuminate\Contracts\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -40,7 +44,7 @@ class AuctionController extends Controller
             'segment' => ['nullable', Rule::in(['machinery', 'services', 'supplies'])],
             'category_id' => ['nullable', 'integer', 'exists:categories,id'],
             'event_id' => ['nullable', 'integer', 'exists:auction_events,id'],
-            'grade' => ['nullable', Rule::in(\App\Enums\LotGrade::values())],
+            'grade' => ['nullable', Rule::in(LotGrade::values())],
             'buy_now' => ['nullable', 'boolean'],
             'q' => ['nullable', 'string', 'max:120'],
             'sort' => ['nullable', Rule::in(['ending_soon', 'newest', 'price_asc', 'price_desc'])],
@@ -195,6 +199,12 @@ class AuctionController extends Controller
 
         $auction = $this->engine->cancel($auction, $request->input('reason'));
 
+        // Staff stopping somebody else's lot is logged; a seller cancelling their own is not.
+        if ($request->user()->isAdmin() && $auction->seller_id !== $request->user()->id) {
+            AdminAudit::record($request->user(), AdminAction::AuctionCancelled, AdminAudit::AUCTION, $auction->id,
+                $auction->listing?->title, array_filter(['reason' => $request->input('reason')]));
+        }
+
         return AuctionResource::make($this->loadForViewer($auction, $request));
     }
 
@@ -232,15 +242,28 @@ class AuctionController extends Controller
     {
         $request->validate([
             'status' => ['nullable', Rule::in(AuctionStatus::values())],
+            'event_id' => ['nullable', 'integer'],
+            'q' => ['nullable', 'string', 'max:120'],
             'per_page' => ['nullable', 'integer', 'between:1,100'],
         ]);
 
-        $query = Auction::query()->with(array_merge(self::RELATIONS, ['order.payments']));
+        $query = $request->boolean('attention') ? AdminInbox::auctionsNeedingAttention() : Auction::query();
+        $query->with(array_merge(self::RELATIONS, ['order.payments']));
         if ($request->filled('status')) {
             $query->where('status', $request->string('status')->toString());
         }
+        if ($request->filled('event_id')) {
+            $query->where('event_id', $request->integer('event_id'));
+        }
+        if ($request->filled('q')) {
+            $query->whereHas('listing', fn ($l) => $l->where('title', 'ilike', '%'.$request->string('q').'%'));
+        }
 
-        return AuctionResource::collection($query->latest('id')->paginate($this->perPage($request, 20, 100)));
+        $page = $query->latest('id')->paginate($this->perPage($request, 20, 100));
+        $reasons = AdminInbox::auctionReasons($page->getCollection()->pluck('id')->all());
+        $page->getCollection()->each(fn ($a) => $a->setAttribute('attention_reason', $reasons[$a->id] ?? null));
+
+        return AuctionResource::collection($page);
     }
 
     // ---- helpers ------------------------------------------------------------

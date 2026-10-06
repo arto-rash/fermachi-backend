@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Api;
 
 use App\Actions\Listings\CreateListing;
+use App\Enums\AdminAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AdminStoreListingRequest;
 use App\Http\Resources\ListingResource;
 use App\Models\User;
 use App\Notifications\ListingCreatedForMemberNotification;
+use App\Support\AdminAudit;
 use App\Support\HouseSeller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Arr;
@@ -48,6 +50,12 @@ class AdminListingController extends Controller
         if (! HouseSeller::isHouse($seller)) {
             $seller->notify(new ListingCreatedForMemberNotification($listing));
         }
+
+        AdminAudit::record($request->user(), AdminAction::ListingCreated, AdminAudit::LISTING, $listing->id, $listing->title, [
+            'seller_id' => $seller->id,
+            'seller' => $seller->name,
+            'sale_mode' => $listing->sale_mode?->value,
+        ]);
 
         return ListingResource::make($listing->load(['category.parent.parent', 'latestAuction', 'provider']))
             ->response()

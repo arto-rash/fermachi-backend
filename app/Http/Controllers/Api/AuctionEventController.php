@@ -2,15 +2,18 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\AdminAction;
 use App\Enums\ApprovalStatus;
 use App\Enums\AuctionEventStatus;
 use App\Enums\AuctionStatus;
+use App\Enums\LotGrade;
 use App\Http\Controllers\Concerns\Paginates;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\AuctionEventResource;
 use App\Http\Resources\AuctionResource;
 use App\Models\AuctionEvent;
 use App\Services\Auction\AuctionEngine;
+use App\Support\AdminAudit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -66,7 +69,7 @@ class AuctionEventController extends Controller
         $request->validate([
             'q' => ['nullable', 'string', 'max:120'],
             'category_id' => ['nullable', 'integer', 'exists:categories,id'],
-            'grade' => ['nullable', Rule::in(\App\Enums\LotGrade::values())],
+            'grade' => ['nullable', Rule::in(LotGrade::values())],
             'per_page' => ['nullable', 'integer', 'between:1,100'],
         ]);
         $sale = $this->resolve($event, $request);
@@ -113,6 +116,7 @@ class AuctionEventController extends Controller
     {
         $data = $this->validated($request);
         $event = AuctionEvent::create($data + ['status' => AuctionEventStatus::Draft->value]);
+        AdminAudit::record($request->user(), AdminAction::AuctionEventCreated, AdminAudit::AUCTION_EVENT, $event->id, $event->title);
 
         return AuctionEventResource::make($event->loadCount('auctions'))->response()->setStatusCode(201);
     }
@@ -121,6 +125,11 @@ class AuctionEventController extends Controller
     {
         $data = $this->validated($request, $event);
         $event->update($data);
+        if ($event->wasChanged()) {
+            AdminAudit::record($request->user(), AdminAction::AuctionEventUpdated, AdminAudit::AUCTION_EVENT, $event->id, $event->title, [
+                'fields' => array_values(array_diff(array_keys($event->getChanges()), ['updated_at'])),
+            ]);
+        }
 
         // Moving the sale date moves every lot in it: they close in their
         // numbered turn off the new date.
@@ -138,9 +147,10 @@ class AuctionEventController extends Controller
     }
 
     /** Publish: the countdown starts and every approved lot opens for bids. */
-    public function publish(AuctionEvent $event): AuctionEventResource
+    public function publish(Request $request, AuctionEvent $event): AuctionEventResource
     {
         $published = $this->engine->publishEvent($event);
+        AdminAudit::record($request->user(), AdminAction::AuctionEventPublished, AdminAudit::AUCTION_EVENT, $event->id, $event->title);
 
         return AuctionEventResource::make($published->loadCount('auctions'));
     }
