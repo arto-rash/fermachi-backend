@@ -14,6 +14,7 @@ use App\Models\Farm;
 use App\Models\JobOffer;
 use App\Models\OperatorInvite;
 use App\Models\OperatorProfile;
+use App\Models\OwnerProfile;
 use App\Models\Payment;
 use App\Models\Review;
 use App\Models\User;
@@ -87,8 +88,14 @@ class TractorDemoSeeder extends Seeder
         $applicant->forceFill(['is_operator' => true, 'operator_status' => ApprovalState::Pending])->save();
         $this->operatorProfile($applicant, 3, 'AZ-550022', 41.1000, 47.1000);
         $ownerApplicant = $this->member('sahib-namized@fermachi.test', '+994501000006', 'Namizəd Sahib', []);
-        $ownerApplicant->forceFill(['is_tractor_owner' => true, 'owner_status' => ApprovalState::Pending])->save();
-        $ownerApplicant->sellerProfile()->updateOrCreate([], ['business_name' => 'Qəbələ Texnika MMC', 'voen' => '1409988776']);
+        // The common case: a villager with one tractor who drives it, applying
+        // as a person (FIN) with the licence on the same form.
+        $ownerApplicant->forceFill([
+            'is_tractor_owner' => true, 'owner_status' => ApprovalState::Pending,
+            'is_operator' => true, 'operator_status' => ApprovalState::Pending,
+        ])->save();
+        OwnerProfile::updateOrCreate(['user_id' => $ownerApplicant->id], ['kind' => OwnerProfile::PERSON, 'fin' => '5HK2L7P', 'drives_self' => true]);
+        $this->operatorProfile($ownerApplicant, 12, 'AZ-660033', 40.9800, 47.8500);
 
         if (Booking::where('kind', BookingKind::TractorJob->value)->where('customer_id', $farmer->id)->exists()) {
             $this->command?->info('Tractor demo jobs already there.');
@@ -175,9 +182,9 @@ class TractorDemoSeeder extends Seeder
     private function approveOwner(User $u, string $company, string $voen): void
     {
         $u->forceFill(['is_tractor_owner' => true, 'owner_status' => ApprovalState::Approved, 'owner_reviewed_at' => now()])->save();
-        if (! filled($u->sellerProfile?->voen)) {
-            $u->sellerProfile()->updateOrCreate([], ['business_name' => $company, 'voen' => $voen]);
-        }
+        OwnerProfile::firstOrCreate(['user_id' => $u->id], [
+            'kind' => OwnerProfile::COMPANY, 'business_name' => $company, 'voen' => $voen, 'drives_self' => false,
+        ]);
     }
 
     private function operatorProfile(User $u, int $years, string $licence, float $lat, float $lng): void
@@ -262,6 +269,8 @@ class TractorDemoSeeder extends Seeder
             'rate_per_ha' => $rate, 'status' => OperatorInvite::ACCEPTED, 'expires_at' => now(), 'responded_at' => now(),
         ]);
         $job->update(['operator_id' => $operator->id, 'operator_rate_per_ha' => $rate, 'operator_assigned_at' => now()]);
+        // The operator joins the job's chat, as accepting an invite does.
+        BookingConversation::syncParticipants($job);
 
         return $job->refresh();
     }

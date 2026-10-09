@@ -10,6 +10,7 @@ use App\Models\OperatorInvite;
 use App\Models\User;
 use App\Notifications\TractorJobNotification;
 use App\Services\Payment\PaymentGateway;
+use App\Support\BookingConversation;
 use App\Support\TractorMatching;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -129,6 +130,8 @@ class TractorJobLifecycle
         });
 
         $job->refresh()->load(['customer', 'category']);
+        // The owner (and their operator) leave the job's chat.
+        BookingConversation::syncParticipants($job);
         $job->customer?->notify(new TractorJobNotification('tractor_owner_withdrew', $job));
         if ($operator && $operator->id !== $owner->id) {
             $operator->notify(new TractorJobNotification('tractor_cancelled', $job));

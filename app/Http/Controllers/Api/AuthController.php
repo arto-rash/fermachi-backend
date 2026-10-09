@@ -135,7 +135,7 @@ class AuthController extends Controller
      */
     public function me(Request $request): UserResource
     {
-        return UserResource::make($request->user()->load('sellerProfile.categories'));
+        return UserResource::make($request->user()->load(['sellerProfile.categories', 'ownerProfile']));
     }
 
     /**

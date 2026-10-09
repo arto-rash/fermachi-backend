@@ -11,6 +11,8 @@ use App\Models\User;
 use Database\Seeders\CatalogSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -67,14 +69,76 @@ class TractorFoundationTest extends TestCase
     {
         Sanctum::actingAs($this->member);
 
-        $this->putJson('/api/owner-profile', ['business_name' => 'Aqro Park MMC'])
+        $this->putJson('/api/owner-profile', ['kind' => 'company', 'business_name' => 'Aqro Park MMC', 'drives_self' => false])
             ->assertUnprocessable()->assertJsonValidationErrors('voen');
 
-        $this->putJson('/api/owner-profile', ['business_name' => 'Aqro Park MMC', 'voen' => '1234567891'])->assertOk()
+        $this->putJson('/api/owner-profile', ['kind' => 'company', 'business_name' => 'Aqro Park MMC', 'voen' => '1234567891', 'drives_self' => false])->assertOk()
             ->assertJsonPath('data.is_tractor_owner', true)
             ->assertJsonPath('data.owner_status', 'pending')
-            ->assertJsonPath('data.seller_profile.voen', '1234567891');
+            ->assertJsonPath('data.owner_profile.kind', 'company')
+            ->assertJsonPath('data.owner_profile.voen', '1234567891')
+            // A fleet company that doesn't drive leaves the operator side alone.
+            ->assertJsonPath('data.is_operator', false);
         $this->assertFalse($this->member->fresh()->isApprovedOwner());
+        // The supplier profile is not touched any more.
+        $this->assertNull($this->member->fresh()->sellerProfile);
+    }
+
+    public function test_a_person_without_a_voen_applies_with_fin_and_id_card(): void
+    {
+        Storage::fake('local');
+        Sanctum::actingAs($this->member);
+
+        $this->putJson('/api/owner-profile', ['kind' => 'person', 'fin' => '5HK2L7P', 'drives_self' => false])
+            ->assertUnprocessable()->assertJsonValidationErrors('id_document');
+        $this->putJson('/api/owner-profile', ['kind' => 'person', 'fin' => '12', 'drives_self' => false, 'id_document' => 'x'])
+            ->assertUnprocessable()->assertJsonValidationErrors('fin');
+
+        $id = $this->postJson('/api/uploads/document', ['file' => UploadedFile::fake()->image('id.jpg')])->assertCreated()->json('path');
+        $this->assertStringStartsWith('docs/'.$this->member->id.'/', $id);
+        Storage::disk('local')->assertExists($id);
+
+        $this->putJson('/api/owner-profile', ['kind' => 'person', 'fin' => '5hk2l7p', 'drives_self' => false, 'id_document' => $id])->assertOk()
+            ->assertJsonPath('data.owner_status', 'pending')
+            ->assertJsonPath('data.owner_profile.kind', 'person')
+            ->assertJsonPath('data.owner_profile.fin', '•••••7P')
+            ->assertJsonPath('data.owner_profile.has_id_document', true);
+        $this->assertSame('5HK2L7P', $this->member->ownerProfile()->value('fin'));
+    }
+
+    public function test_documents_must_be_your_own_uploads(): void
+    {
+        Storage::fake('local');
+        $other = User::factory()->create();
+        Sanctum::actingAs($this->member);
+
+        $this->putJson('/api/owner-profile', [
+            'kind' => 'person', 'fin' => '5HK2L7P', 'drives_self' => false, 'id_document' => 'docs/'.$other->id.'/id.jpg',
+        ])->assertUnprocessable()->assertJsonValidationErrors('id_document');
+    }
+
+    public function test_an_owner_who_drives_sends_the_licence_on_the_same_form(): void
+    {
+        Storage::fake('local');
+        Sanctum::actingAs($this->member);
+        $this->member->forceFill(['home_lat' => 40.68, 'home_lng' => 46.36])->save();
+
+        $this->putJson('/api/owner-profile', ['kind' => 'company', 'business_name' => 'Kənd', 'voen' => '1234567891', 'drives_self' => true])
+            ->assertUnprocessable()->assertJsonValidationErrors('licence_document');
+
+        $licence = $this->postJson('/api/uploads/document', ['file' => UploadedFile::fake()->image('licence.jpg')])->json('path');
+        $this->putJson('/api/owner-profile', [
+            'kind' => 'company', 'business_name' => 'Kənd', 'voen' => '1234567891', 'drives_self' => true, 'licence_document' => $licence,
+        ])->assertOk()
+            ->assertJsonPath('data.owner_status', 'pending')
+            ->assertJsonPath('data.is_operator', true)
+            ->assertJsonPath('data.operator_status', 'pending')
+            ->assertJsonPath('data.owner_profile.drives_self', true);
+
+        $profile = $this->member->fresh()->operatorProfile;
+        $this->assertSame($licence, $profile->licence_document_path);
+        $this->assertEquals(40.68, (float) $profile->home_lat);
+        $this->assertSame(['tractor'], $profile->machineTypes->pluck('slug')->all());
     }
 
     public function test_operator_profile_needs_a_licence_and_machine_types(): void
@@ -84,7 +148,7 @@ class TractorFoundationTest extends TestCase
         $plowing = Category::where('slug', 'plowing')->value('id');
 
         $this->putJson('/api/operator-profile', ['machine_type_ids' => [$tractor]])
-            ->assertUnprocessable()->assertJsonValidationErrors('licence_photo_url');
+            ->assertUnprocessable()->assertJsonValidationErrors('licence_document');
 
         $this->putJson('/api/operator-profile', [
             'licence_photo_url' => 'https://cdn.test/licence.jpg',

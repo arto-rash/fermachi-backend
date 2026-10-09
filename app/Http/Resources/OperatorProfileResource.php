@@ -14,6 +14,9 @@ class OperatorProfileResource extends JsonResource
             'experience_years' => $this->experience_years,
             'licence_number' => $this->licence_number,
             'licence_photo_url' => $this->licence_photo_url,
+            // The private licence upload is never linked here; admins open it
+            // through a short-lived link.
+            'has_licence_document' => filled($this->licence_document_path),
             'bio' => $this->bio,
             'home_lat' => $this->home_lat !== null ? (float) $this->home_lat : null,
             'home_lng' => $this->home_lng !== null ? (float) $this->home_lng : null,

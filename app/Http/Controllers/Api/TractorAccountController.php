@@ -9,12 +9,17 @@ use App\Http\Resources\OperatorProfileResource;
 use App\Http\Resources\TractorServiceResource;
 use App\Http\Resources\UserResource;
 use App\Models\Category;
+use App\Models\OwnerProfile;
 use App\Models\TractorService;
+use App\Rules\Fin;
 use App\Rules\Voen;
+use App\Support\Documents;
 use App\Support\TractorPlanning;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * @group Tractor jobs
@@ -40,29 +45,81 @@ class TractorAccountController extends Controller
     }
 
     /**
-     * Become (or update) a Texnika sahibi: the company behind the fleet.
-     * Reuses the seller profile's business identity; a VÖEN is required.
+     * Become (or update) a tractor owner ("Traktorum var"). Who stands behind
+     * the account is a company (name + VÖEN) or a person (FIN + ID card). An
+     * owner who drives their own tractor sends the licence on the same form:
+     * that fills their operator side too, and one review covers both.
      */
     public function submitOwner(Request $request): UserResource
     {
-        $data = $request->validate([
-            'business_name' => ['required', 'string', 'max:160'],
-            'voen' => ['required', new Voen],
-        ]);
         $user = $request->user();
+        $docs = 'starts_with:'.Documents::prefixFor($user);
+        $data = $request->validate([
+            'kind' => ['required', Rule::in([OwnerProfile::COMPANY, OwnerProfile::PERSON])],
+            'business_name' => ['required_if:kind,company', 'nullable', 'string', 'max:160'],
+            'voen' => ['required_if:kind,company', 'nullable', new Voen],
+            'fin' => ['required_if:kind,person', 'nullable', new Fin],
+            'id_document' => ['nullable', 'string', 'max:512', $docs],
+            'drives_self' => ['required', 'boolean'],
+            'licence_document' => ['nullable', 'string', 'max:512', $docs],
+        ]);
+        $person = $data['kind'] === OwnerProfile::PERSON;
+        $existing = $user->ownerProfile;
+        // A person's ID card (and a driver's licence) can't be skipped; on an
+        // edit the one already on file counts.
+        if ($person && empty($data['id_document']) && ! $existing?->id_document_path) {
+            throw ValidationException::withMessages(['id_document' => __('messages.id_document_required')]);
+        }
+        $licence = $data['licence_document'] ?? null;
+        if ($data['drives_self'] && ! $licence && ! $user->operatorProfile?->licence_document_path && ! $user->operatorProfile?->licence_photo_url) {
+            throw ValidationException::withMessages(['licence_document' => __('messages.licence_required')]);
+        }
 
-        DB::transaction(function () use ($user, $data) {
-            $user->sellerProfile()->updateOrCreate([], $data);
+        DB::transaction(function () use ($user, $data, $person, $licence) {
+            $user->ownerProfile()->updateOrCreate([], [
+                'kind' => $data['kind'],
+                'business_name' => $person ? null : $data['business_name'],
+                'voen' => $person ? null : $data['voen'],
+                'fin' => $person ? strtoupper(trim($data['fin'])) : null,
+                'id_document_path' => $person ? ($data['id_document'] ?? $user->ownerProfile?->id_document_path) : null,
+                'drives_self' => $data['drives_self'],
+            ]);
             $user->forceFill([
                 'is_tractor_owner' => true,
                 // Re-submitting after a rejection goes back for review; an
                 // approved owner editing their details stays approved.
-                'owner_status' => $user->owner_status === ApprovalState::Approved ? ApprovalState::Approved : ApprovalState::Pending,
+                'owner_status' => self::nextStatus($user->owner_status),
                 'owner_rejection_reason' => null,
-            ])->save();
+            ]);
+
+            if ($data['drives_self']) {
+                // They drive their own tractor: the operator side comes along,
+                // with tractors as the machine type and the account's home.
+                $profile = $user->operatorProfile()->updateOrCreate([], array_filter([
+                    'licence_document_path' => $licence,
+                    'home_lat' => $user->operatorProfile?->home_lat ?? $user->home_lat,
+                    'home_lng' => $user->operatorProfile?->home_lng ?? $user->home_lng,
+                ], fn ($v) => $v !== null));
+                $tractor = Category::where('slug', 'tractor')->value('id');
+                if ($tractor) {
+                    $profile->machineTypes()->syncWithoutDetaching([$tractor]);
+                }
+                $user->forceFill([
+                    'is_operator' => true,
+                    'operator_status' => self::nextStatus($user->operator_status),
+                    'operator_rejection_reason' => null,
+                ]);
+            }
+            $user->save();
         });
 
-        return UserResource::make($user->fresh()->load('sellerProfile.categories'));
+        return UserResource::make($user->fresh()->load(['sellerProfile.categories', 'ownerProfile']));
+    }
+
+    /** Approved stays approved on an edit; anything else goes (back) for review. */
+    private static function nextStatus(?ApprovalState $current): ApprovalState
+    {
+        return $current === ApprovalState::Approved ? ApprovalState::Approved : ApprovalState::Pending;
     }
 
     public function showOperator(Request $request): JsonResponse
@@ -80,7 +137,9 @@ class TractorAccountController extends Controller
         $data = $request->validate([
             'experience_years' => ['nullable', 'integer', 'between:0,60'],
             'licence_number' => ['nullable', 'string', 'max:64'],
-            'licence_photo_url' => ['required', 'string', 'max:2048'],
+            // New uploads go to the private disk; older profiles kept a URL.
+            'licence_document' => ['nullable', 'string', 'max:512', 'starts_with:'.Documents::prefixFor($request->user())],
+            'licence_photo_url' => ['nullable', 'string', 'max:2048'],
             'bio' => ['nullable', 'string', 'max:1000'],
             'home_lat' => ['nullable', 'numeric', 'between:-90,90'],
             'home_lng' => ['nullable', 'numeric', 'between:-180,180'],
@@ -91,6 +150,14 @@ class TractorAccountController extends Controller
             'machine_type_ids.*' => ['integer', 'exists:categories,id'],
         ]);
         $user = $request->user();
+        if (empty($data['licence_document']) && empty($data['licence_photo_url'])
+            && ! $user->operatorProfile?->licence_document_path && ! $user->operatorProfile?->licence_photo_url) {
+            throw ValidationException::withMessages(['licence_document' => __('messages.licence_required')]);
+        }
+        if (! empty($data['licence_document'])) {
+            $data['licence_document_path'] = $data['licence_document'];
+        }
+        unset($data['licence_document']);
         // Where they start from: the account's home unless they set another
         // (matching needs one; the forms don't ask twice).
         if (! array_key_exists('home_lat', $data) && $user->operatorProfile?->home_lat === null && $user->home_lat !== null) {
@@ -106,7 +173,7 @@ class TractorAccountController extends Controller
             );
             $user->forceFill([
                 'is_operator' => true,
-                'operator_status' => $user->operator_status === ApprovalState::Approved ? ApprovalState::Approved : ApprovalState::Pending,
+                'operator_status' => self::nextStatus($user->operator_status),
                 'operator_rejection_reason' => null,
             ])->save();
 

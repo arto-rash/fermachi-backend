@@ -2,15 +2,16 @@
 
 return [
     'tractor_account' => [
-        'owner_approved' => ['title' => 'Texnika sahibi hesabı təsdiqləndi', 'body' => 'İndi yaxın işlərə təklif göndərə bilərsiniz.'],
-        'owner_rejected' => ['title' => 'Texnika sahibi hesabı təsdiqlənmədi', 'body' => 'Səbəb: :reason. Məlumatı düzəldib yenidən göndərin.'],
-        'operator_approved' => ['title' => 'Operator hesabı təsdiqləndi', 'body' => 'İndi dəvətləri qəbul edə bilərsiniz.'],
-        'operator_rejected' => ['title' => 'Operator hesabı təsdiqlənmədi', 'body' => 'Səbəb: :reason. Məlumatı düzəldib yenidən göndərin.'],
+        'owner_approved' => ['title' => 'Traktor hesabınız təsdiqləndi', 'body' => 'Yaxın işlərə baxın və təklif göndərin.'],
+        'owner_rejected' => ['title' => 'Traktor hesabınız təsdiqlənmədi', 'body' => 'Səbəb: :reason. Düzəldib yenidən göndərin.'],
+        'operator_approved' => ['title' => 'Operator hesabınız təsdiqləndi', 'body' => 'İndi iş dəvətlərini qəbul edə bilərsiniz.'],
+        'operator_rejected' => ['title' => 'Operator hesabınız təsdiqlənmədi', 'body' => 'Səbəb: :reason. Düzəldib yenidən göndərin.'],
     ],
     'tractor' => [
         'tractor_job_nearby' => ['title' => 'Yaxınlıqda traktor işi', 'body' => ':service, :ha ha. Təklif göndərin.'],
         'tractor_offer_received' => ['title' => 'Yeni təklif', 'body' => ':reference üçün təklif: :price ₼/ha.'],
-        'tractor_offer_accepted' => ['title' => 'Təklifiniz qəbul edildi', 'body' => ':reference: :service, :ha ha. Operator təyin edin.'],
+        'tractor_offer_accepted' => ['title' => 'Təklifiniz qəbul edildi', 'body' => ':reference: :service, :ha ha. İndi operator tapın.'],
+        'tractor_offer_accepted_self' => ['title' => 'Təklifiniz qəbul edildi', 'body' => ':reference: :service, :ha ha. İşi özünüz görürsünüz.'],
         'tractor_offer_declined' => ['title' => 'Təklif qəbul edilmədi', 'body' => ':reference üçün fermer başqa təklif seçdi.'],
         'tractor_dates_proposed' => ['title' => 'Yeni tarix təklifi', 'body' => ':reference üçün yeni tarix: :dates.'],
         'tractor_dates_agreed' => ['title' => 'Tarix razılaşdırıldı', 'body' => ':reference: :dates.'],

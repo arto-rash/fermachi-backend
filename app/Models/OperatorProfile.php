@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 class OperatorProfile extends Model
 {
     protected $fillable = [
-        'user_id', 'experience_years', 'licence_number', 'licence_photo_url', 'bio',
+        'user_id', 'experience_years', 'licence_number', 'licence_photo_url', 'licence_document_path', 'bio',
         'home_lat', 'home_lng', 'radius_km', 'is_available', 'min_rate_per_ha',
     ];
 

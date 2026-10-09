@@ -4,15 +4,16 @@
 // `notifications.type*` strings so every surface reads identically.
 return [
     'tractor_account' => [
-        'owner_approved' => ['title' => 'Equipment owner account approved', 'body' => 'You can now send offers on nearby jobs.'],
-        'owner_rejected' => ['title' => 'Equipment owner account not approved', 'body' => 'Reason: :reason. Fix the details and send them again.'],
-        'operator_approved' => ['title' => 'Operator account approved', 'body' => 'You can now accept invites.'],
-        'operator_rejected' => ['title' => 'Operator account not approved', 'body' => 'Reason: :reason. Fix the details and send them again.'],
+        'owner_approved' => ['title' => 'Your tractor account is approved', 'body' => 'See jobs nearby and send offers.'],
+        'owner_rejected' => ['title' => 'Your tractor account was not approved', 'body' => 'Reason: :reason. Fix it and send again.'],
+        'operator_approved' => ['title' => 'Your operator account is approved', 'body' => 'You can now accept job invites.'],
+        'operator_rejected' => ['title' => 'Your operator account was not approved', 'body' => 'Reason: :reason. Fix it and send again.'],
     ],
     'tractor' => [
         'tractor_job_nearby' => ['title' => 'Tractor job nearby', 'body' => ':service, :ha ha. Send an offer.'],
         'tractor_offer_received' => ['title' => 'New offer', 'body' => 'Offer on :reference: :price ₼/ha.'],
-        'tractor_offer_accepted' => ['title' => 'Your offer was accepted', 'body' => ':reference: :service, :ha ha. Assign an operator.'],
+        'tractor_offer_accepted' => ['title' => 'Your offer was accepted', 'body' => ':reference: :service, :ha ha. Now find an operator.'],
+        'tractor_offer_accepted_self' => ['title' => 'Your offer was accepted', 'body' => ':reference: :service, :ha ha. You do the work yourself.'],
         'tractor_offer_declined' => ['title' => 'Offer not accepted', 'body' => 'The farmer chose another offer for :reference.'],
         'tractor_dates_proposed' => ['title' => 'New dates proposed', 'body' => 'New dates for :reference: :dates.'],
         'tractor_dates_agreed' => ['title' => 'Dates agreed', 'body' => ':reference: :dates.'],

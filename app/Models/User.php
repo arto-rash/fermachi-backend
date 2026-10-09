@@ -131,6 +131,12 @@ class User extends Authenticatable
         return $this->hasOne(OperatorProfile::class);
     }
 
+    /** A tractor owner's identity (company or person) and whether they drive. */
+    public function ownerProfile(): HasOne
+    {
+        return $this->hasOne(OwnerProfile::class);
+    }
+
     /** A Texnika sahibi an admin has approved: may send offers on tractor jobs. */
     public function isApprovedOwner(): bool
     {

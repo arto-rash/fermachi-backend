@@ -41,12 +41,12 @@ class SellerProfileController extends Controller
             $user->forceFill(['is_seller' => true])->save();
         }
 
-        return UserResource::make($user->fresh()->load('sellerProfile.categories'));
+        return UserResource::make($user->fresh()->load(['sellerProfile.categories', 'ownerProfile']));
     }
 
     /** The caller's seller profile as part of their user payload. */
     public function show(Request $request): UserResource
     {
-        return UserResource::make($request->user()->load('sellerProfile.categories'));
+        return UserResource::make($request->user()->load(['sellerProfile.categories', 'ownerProfile']));
     }
 }

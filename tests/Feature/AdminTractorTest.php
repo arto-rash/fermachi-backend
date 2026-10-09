@@ -9,14 +9,16 @@ use App\Models\Category;
 use App\Models\Equipment;
 use App\Models\Farm;
 use App\Models\OperatorProfile;
-use App\Models\SellerProfile;
+use App\Models\OwnerProfile;
 use App\Models\TractorService;
 use App\Models\User;
 use App\Notifications\TractorAccountNotification;
 use Database\Seeders\CatalogSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -53,7 +55,7 @@ class AdminTractorTest extends TestCase
     private function pendingOwner(): User
     {
         $u = $this->member(['is_tractor_owner' => true, 'owner_status' => 'pending']);
-        SellerProfile::create(['user_id' => $u->id, 'business_name' => 'Aqro Texnika MMC', 'voen' => '1234567890']);
+        OwnerProfile::create(['user_id' => $u->id, 'kind' => 'company', 'business_name' => 'Aqro Texnika MMC', 'voen' => '1234567890', 'drives_self' => false]);
 
         return $u;
     }
@@ -120,6 +122,52 @@ class AdminTractorTest extends TestCase
         // Someone who never applied can't be decided on.
         $plain = $this->member();
         $this->patchJson("/api/admin/users/{$plain->id}/tractor/owner/approve")->assertUnprocessable();
+    }
+
+    public function test_an_owner_who_drives_is_approved_in_one_go(): void
+    {
+        $u = $this->member([
+            'is_tractor_owner' => true, 'owner_status' => 'pending',
+            'is_operator' => true, 'operator_status' => 'pending',
+        ]);
+        OwnerProfile::create(['user_id' => $u->id, 'kind' => 'person', 'fin' => '5HK2L7P', 'drives_self' => true]);
+        OperatorProfile::create(['user_id' => $u->id, 'licence_document_path' => 'docs/'.$u->id.'/l.jpg']);
+
+        Sanctum::actingAs($this->admin);
+        $this->patchJson("/api/admin/users/{$u->id}/tractor/owner/approve")->assertOk()
+            ->assertJsonPath('data.owner.status', 'approved')
+            ->assertJsonPath('data.owner.kind', 'person')
+            ->assertJsonPath('data.owner.drives_self', true)
+            ->assertJsonPath('data.operator.status', 'approved');
+
+        $this->assertTrue($u->fresh()->isApprovedOwner());
+        $this->assertTrue($u->fresh()->isApprovedOperator());
+        $this->assertEqualsCanonicalizing(['user.owner_approved', 'user.operator_approved'], AdminActionLog::pluck('action')->map->value->all());
+        // One message, not two.
+        Notification::assertSentToTimes($u, TractorAccountNotification::class, 1);
+        // Already decided: a second click does nothing.
+        $this->patchJson("/api/admin/users/{$u->id}/tractor/owner/approve")->assertUnprocessable();
+    }
+
+    public function test_documents_open_only_for_admins_through_an_expiring_link(): void
+    {
+        Storage::fake('local');
+        $u = $this->member(['is_tractor_owner' => true, 'owner_status' => 'pending']);
+        $path = UploadedFile::fake()->image('id.jpg')->store('docs/'.$u->id, 'local');
+        OwnerProfile::create(['user_id' => $u->id, 'kind' => 'person', 'fin' => '5HK2L7P', 'id_document_path' => $path, 'drives_self' => false]);
+
+        Sanctum::actingAs($u);
+        $this->getJson("/api/admin/users/{$u->id}/documents/id")->assertForbidden();
+
+        Sanctum::actingAs($this->admin);
+        $this->getJson('/api/admin/tractor/approvals')->assertJsonPath('data.0.owner.has_id_document', true);
+        $url = $this->getJson("/api/admin/users/{$u->id}/documents/id")->assertOk()->json('url');
+        // A short-lived link to the private file (the fake disk marks it with
+        // an expiry; the real local disk signs it).
+        $this->assertStringContainsString($path, $url);
+        $this->assertStringContainsString('expiration=', $url);
+        $this->getJson("/api/admin/users/{$u->id}/documents/licence")->assertNotFound();
+        $this->assertSame('user.document_viewed', AdminActionLog::sole()->action->value);
     }
 
     public function test_reference_prices_and_fuel_price_are_edited_and_logged(): void

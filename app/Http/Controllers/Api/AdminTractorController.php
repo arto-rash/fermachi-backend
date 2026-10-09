@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Notifications\TractorAccountNotification;
 use App\Support\AdminAudit;
 use App\Support\AdminInbox;
+use App\Support\Documents;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -24,7 +25,8 @@ use Illuminate\Validation\Rule;
  * @group Admin
  *
  * The tractor side for admins (FLOWS.md "Traktor işi" → Admin): approving
- * owners (company + VÖEN) and operators (licence), and the reference prices
+ * owners (a company with a VÖEN, or a person with a FIN and ID card) and
+ * operators (licence), and the reference prices
  * and fuel price the planning and the order wizard use. Every decision lands
  * in the action log.
  */
@@ -36,7 +38,7 @@ class AdminTractorController extends Controller
     public function approvals(Request $request): JsonResponse
     {
         $request->validate(['type' => ['nullable', Rule::in(['owner', 'operator'])]]);
-        $query = AdminInbox::pendingApprovals()->with(['sellerProfile', 'operatorProfile.machineTypes']);
+        $query = AdminInbox::pendingApprovals()->with(['ownerProfile', 'operatorProfile.machineTypes']);
         match ($request->string('type')->toString()) {
             'owner' => $query->where('owner_status', ApprovalState::Pending->value),
             'operator' => $query->where('operator_status', ApprovalState::Pending->value),
@@ -53,38 +55,64 @@ class AdminTractorController extends Controller
     /** The tractor side of one account, for the user page and the review. */
     public function account(Request $request, User $user): JsonResponse
     {
-        $user->load(['sellerProfile', 'operatorProfile.machineTypes']);
+        $user->load(['ownerProfile', 'operatorProfile.machineTypes']);
 
         return response()->json(['data' => self::approvalRow($request, $user)]);
     }
 
+    /**
+     * A short-lived link to an applicant's ID card or driving licence. The
+     * files are private; every look is logged.
+     */
+    public function document(Request $request, User $user, string $kind): JsonResponse
+    {
+        abort_unless(in_array($kind, ['id', 'licence'], true), 404);
+        $path = $kind === 'id' ? $user->ownerProfile?->id_document_path : $user->operatorProfile?->licence_document_path;
+        abort_unless(Documents::exists($path), 404);
+        AdminAudit::record($request->user(), AdminAction::DocumentViewed, AdminAudit::USER, $user->id, $user->name, ['document' => $kind]);
+
+        return response()->json(['url' => Documents::temporaryUrl($path)]);
+    }
+
+    /**
+     * Approve or reject one side. An owner who drives their own tractor sent
+     * both sides on one form, so deciding the owner side decides the pending
+     * operator side with it: one review, one message.
+     */
     public function decide(Request $request, User $user, string $side, string $decision): JsonResponse
     {
         abort_unless(in_array($side, ['owner', 'operator'], true) && in_array($decision, ['approve', 'reject'], true), 404);
         $flag = $side === 'owner' ? 'is_tractor_owner' : 'is_operator';
         abort_unless((bool) $user->{$flag}, 422, __('messages.tractor_not_applied'));
+        abort_unless($user->{"{$side}_status"} === ApprovalState::Pending, 422, __('messages.tractor_not_pending'));
 
         $reason = null;
         if ($decision === 'reject') {
             $reason = $request->validate(['reason' => ['required', 'string', 'max:300']])['reason'];
         }
         $approved = $decision === 'approve';
-        $user->forceFill([
-            "{$side}_status" => $approved ? ApprovalState::Approved : ApprovalState::Rejected,
-            "{$side}_reviewed_at" => now(),
-            "{$side}_rejection_reason" => $reason,
-        ])->save();
-
-        $action = match ([$side, $approved]) {
-            ['owner', true] => AdminAction::OwnerApproved,
-            ['owner', false] => AdminAction::OwnerRejected,
-            ['operator', true] => AdminAction::OperatorApproved,
-            default => AdminAction::OperatorRejected,
-        };
-        AdminAudit::record($request->user(), $action, AdminAudit::USER, $user->id, $user->name, array_filter(['reason' => $reason]));
+        $sides = [$side];
+        if ($side === 'owner' && $user->ownerProfile?->drives_self && $user->is_operator && $user->operator_status === ApprovalState::Pending) {
+            $sides[] = 'operator';
+        }
+        foreach ($sides as $s) {
+            $user->forceFill([
+                "{$s}_status" => $approved ? ApprovalState::Approved : ApprovalState::Rejected,
+                "{$s}_reviewed_at" => now(),
+                "{$s}_rejection_reason" => $reason,
+            ]);
+            $action = match ([$s, $approved]) {
+                ['owner', true] => AdminAction::OwnerApproved,
+                ['owner', false] => AdminAction::OwnerRejected,
+                ['operator', true] => AdminAction::OperatorApproved,
+                default => AdminAction::OperatorRejected,
+            };
+            AdminAudit::record($request->user(), $action, AdminAudit::USER, $user->id, $user->name, array_filter(['reason' => $reason]));
+        }
+        $user->save();
         $user->notify(new TractorAccountNotification($side.($approved ? '_approved' : '_rejected'), $reason));
 
-        $user->load(['sellerProfile', 'operatorProfile.machineTypes']);
+        $user->load(['ownerProfile', 'operatorProfile.machineTypes']);
 
         return response()->json(['data' => self::approvalRow($request, $user)]);
     }
@@ -146,16 +174,21 @@ class AdminTractorController extends Controller
             'tractor_strikes' => (int) $u->tractor_strikes,
             'owner' => $u->is_tractor_owner ? [
                 'status' => $u->owner_status?->value ?? 'none',
-                'business_name' => $u->sellerProfile?->business_name,
-                'voen' => $u->sellerProfile?->voen,
+                'kind' => $u->ownerProfile?->kind,
+                'business_name' => $u->ownerProfile?->business_name,
+                'voen' => $u->ownerProfile?->voen,
+                'fin' => $u->ownerProfile?->fin,
+                'has_id_document' => Documents::exists($u->ownerProfile?->id_document_path),
+                'drives_self' => (bool) $u->ownerProfile?->drives_self,
                 'tractors' => Equipment::where('user_id', $u->id)->whereHas('category', fn ($c) => $c->where('slug', 'tractor'))->count(),
                 'reviewed_at' => $u->owner_reviewed_at?->toIso8601String(),
                 'rejection_reason' => $u->owner_rejection_reason,
-                'submitted_at' => $u->sellerProfile?->updated_at?->toIso8601String(),
+                'submitted_at' => $u->ownerProfile?->updated_at?->toIso8601String(),
             ] : null,
             'operator' => $u->is_operator ? [
                 'status' => $u->operator_status?->value ?? 'none',
                 'profile' => $u->operatorProfile ? OperatorProfileResource::make($u->operatorProfile)->resolve($request) : null,
+                'has_licence_document' => Documents::exists($u->operatorProfile?->licence_document_path),
                 'reviewed_at' => $u->operator_reviewed_at?->toIso8601String(),
                 'rejection_reason' => $u->operator_rejection_reason,
                 'submitted_at' => $u->operatorProfile?->updated_at?->toIso8601String(),

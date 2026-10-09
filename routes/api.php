@@ -26,6 +26,7 @@ use App\Http\Controllers\Api\ListingDiscoveryController;
 use App\Http\Controllers\Api\ListingPremiumController;
 use App\Http\Controllers\Api\MetricsController;
 use App\Http\Controllers\Api\NotificationController;
+use App\Http\Controllers\Api\OperatorInviteController;
 use App\Http\Controllers\Api\OtpController;
 use App\Http\Controllers\Api\PasswordResetController;
 use App\Http\Controllers\Api\PaymentController;
@@ -36,7 +37,6 @@ use App\Http\Controllers\Api\SimaController;
 use App\Http\Controllers\Api\SiteSettingsController;
 use App\Http\Controllers\Api\SupportController;
 use App\Http\Controllers\Api\TractorAccountController;
-use App\Http\Controllers\Api\OperatorInviteController;
 use App\Http\Controllers\Api\TractorJobController;
 use App\Http\Controllers\Api\UnitedPaymentWebhookController;
 use App\Http\Controllers\Api\UnitedTokenPaymentController;
@@ -182,15 +182,15 @@ Route::middleware('auth:sanctum')->group(function () {
     // phone); watching is not. Creation rides on POST provider/listings with
     // sale_mode=auction.
     // HƏRRAC (disabled): auctions are switched off; uncomment to bring them back.
-//     Route::get('me/auctions', [AuctionController::class, 'mine']);
-//     Route::post('auctions/{auction}/bids', [AuctionController::class, 'bid'])->middleware(['verified', 'throttle:30,1']);
-//     Route::post('auctions/{auction}/buy-now', [AuctionController::class, 'buyNow'])->middleware(['verified', 'throttle:10,1']);
-//     Route::post('auctions/{auction}/watch', [AuctionController::class, 'watch']);
-//     Route::delete('auctions/{auction}/watch', [AuctionController::class, 'unwatch']);
-//     Route::patch('auctions/{auction}/cancel', [AuctionController::class, 'cancel']);
-//     Route::patch('auctions/{auction}/accept-reserve', [AuctionController::class, 'acceptReserve'])->middleware('verified');
-//     Route::patch('auctions/{auction}/decline-reserve', [AuctionController::class, 'declineReserve']);
-//     Route::patch('auctions/{auction}/relist', [AuctionController::class, 'relist'])->middleware('verified');
+    //     Route::get('me/auctions', [AuctionController::class, 'mine']);
+    //     Route::post('auctions/{auction}/bids', [AuctionController::class, 'bid'])->middleware(['verified', 'throttle:30,1']);
+    //     Route::post('auctions/{auction}/buy-now', [AuctionController::class, 'buyNow'])->middleware(['verified', 'throttle:10,1']);
+    //     Route::post('auctions/{auction}/watch', [AuctionController::class, 'watch']);
+    //     Route::delete('auctions/{auction}/watch', [AuctionController::class, 'unwatch']);
+    //     Route::patch('auctions/{auction}/cancel', [AuctionController::class, 'cancel']);
+    //     Route::patch('auctions/{auction}/accept-reserve', [AuctionController::class, 'acceptReserve'])->middleware('verified');
+    //     Route::patch('auctions/{auction}/decline-reserve', [AuctionController::class, 'declineReserve']);
+    //     Route::patch('auctions/{auction}/relist', [AuctionController::class, 'relist'])->middleware('verified');
 
     // Payments
     Route::get('payments/{payment}', [PaymentController::class, 'show']);
@@ -226,6 +226,8 @@ Route::middleware('auth:sanctum')->group(function () {
     // Image uploads (listing photos, avatars)
     Route::post('uploads/image', [UploadController::class, 'image']);
     Route::post('uploads/video', [UploadController::class, 'video']);
+    // Private identity documents for the tractor approvals (ID card, licence).
+    Route::post('uploads/document', [UploadController::class, 'document']);
     // Re-frame a picture already stored, into a new file (the original stays).
     Route::post('uploads/crop', [UploadController::class, 'crop']);
 
@@ -275,6 +277,7 @@ Route::middleware('auth:sanctum')->group(function () {
         // Tractor side: owner/operator approvals, reference prices, fuel price.
         Route::get('tractor/approvals', [AdminTractorController::class, 'approvals']);
         Route::get('users/{user}/tractor', [AdminTractorController::class, 'account']);
+        Route::get('users/{user}/documents/{kind}', [AdminTractorController::class, 'document']);
         Route::patch('users/{user}/tractor/{side}/{decision}', [AdminTractorController::class, 'decide'])
             ->whereIn('side', ['owner', 'operator'])->whereIn('decision', ['approve', 'reject']);
         Route::get('tractor/services', [AdminTractorController::class, 'services']);
@@ -288,11 +291,11 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('stats/listings', [AdminStatsController::class, 'listings']);
         Route::get('stats/visitors', [AdminStatsController::class, 'visitors']);
         // HƏRRAC (disabled): auctions are switched off; uncomment to bring them back.
-//         Route::get('auctions', [AuctionController::class, 'adminIndex']);
-//         Route::get('auction-events', [AuctionEventController::class, 'adminIndex']);
-//         Route::post('auction-events', [AuctionEventController::class, 'store']);
-//         Route::patch('auction-events/{event}', [AuctionEventController::class, 'update']);
-//         Route::patch('auction-events/{event}/publish', [AuctionEventController::class, 'publish']);
+        //         Route::get('auctions', [AuctionController::class, 'adminIndex']);
+        //         Route::get('auction-events', [AuctionEventController::class, 'adminIndex']);
+        //         Route::post('auction-events', [AuctionEventController::class, 'store']);
+        //         Route::patch('auction-events/{event}', [AuctionEventController::class, 'update']);
+        //         Route::patch('auction-events/{event}/publish', [AuctionEventController::class, 'publish']);
         // Staff posting stock: Fermachi's own, or a member's taken by phone.
         // Live at once, since an admin is the approver.
         Route::post('listings', [AdminListingController::class, 'store']);
@@ -308,7 +311,7 @@ Route::middleware('auth:sanctum')->group(function () {
         // How many times this lot may go to auction. The seller is capped at
         // the house limit; raising it is an admin decision and is recorded.
         // HƏRRAC (disabled): auctions are switched off; uncomment to bring them back.
-//         Route::patch('listings/{listing}/auction-runs', [AdminController::class, 'setAuctionRuns']);
+        //         Route::patch('listings/{listing}/auction-runs', [AdminController::class, 'setAuctionRuns']);
         Route::get('support', [SupportController::class, 'adminIndex']);
         Route::get('support/{thread}', [SupportController::class, 'adminShow']);
         Route::post('support/{thread}/messages', [SupportController::class, 'adminReply']);

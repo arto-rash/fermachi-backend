@@ -11,6 +11,7 @@ use App\Models\TractorService;
 use App\Models\User;
 use App\Notifications\TractorJobNotification;
 use App\Services\TractorJobLifecycle;
+use App\Support\BookingConversation;
 use App\Support\TractorAvailability;
 use App\Support\TractorMatching;
 use Illuminate\Http\JsonResponse;
@@ -203,6 +204,7 @@ class OperatorInviteController extends Controller
 
         app(TractorJobLifecycle::class)->strikeIfLate($user, $booking);
         $booking->update(['operator_id' => null, 'operator_rate_per_ha' => null, 'operator_assigned_at' => null]);
+        BookingConversation::syncParticipants($booking);
         if ($booking->provider_id !== $user->id) {
             $booking->provider?->notify(new TractorJobNotification('tractor_operator_withdrew', $booking->load('category')));
         }
@@ -219,6 +221,8 @@ class OperatorInviteController extends Controller
             'operator_rate_per_ha' => $rate,
             'operator_assigned_at' => now(),
         ]);
+        // The operator joins the job's chat with the farmer and the owner.
+        BookingConversation::syncParticipants($job);
     }
 
     private function respond(OperatorInvite $invite, string $status): void

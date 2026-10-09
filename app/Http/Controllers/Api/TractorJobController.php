@@ -21,6 +21,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
@@ -244,7 +245,7 @@ class TractorJobController extends Controller
 
         $job->refresh();
         BookingConversation::ensure($job);
-        $job->provider?->notify(new TractorJobNotification('tractor_offer_accepted', $job));
+        $job->provider?->notify(new TractorJobNotification($job->operator_id === $job->provider_id ? 'tractor_offer_accepted_self' : 'tractor_offer_accepted', $job));
         $losers = User::whereIn('id', $declined->pluck('provider_id')->unique())->get();
         if ($losers->isNotEmpty()) {
             Notification::send($losers, new TractorJobNotification('tractor_offer_declined', $job));
@@ -345,8 +346,16 @@ class TractorJobController extends Controller
         if (! TractorAvailability::tractorFree((int) $data['equipment_id'], $start, $end)) {
             throw ValidationException::withMessages(['code' => ['tractor_busy'], 'start_date' => [__('messages.tractor_busy')]]);
         }
-        // Driving it yourself needs an approved operator account.
-        $data['self_operated'] = (bool) ($data['self_operated'] ?? false) && $user->isApprovedOperator();
+        // An owner who drives their own tractor offers that way by default.
+        // Driving it yourself needs an approved operator side; asking for it
+        // without one is an error, not a silent switch to "find a driver".
+        $self = array_key_exists('self_operated', $data)
+            ? (bool) $data['self_operated']
+            : (bool) $user->ownerProfile?->drives_self && $user->isApprovedOperator();
+        if ($self && ! $user->isApprovedOperator()) {
+            throw ValidationException::withMessages(['self_operated' => [__('messages.operator_not_approved')]]);
+        }
+        $data['self_operated'] = $self;
 
         return $data;
     }
@@ -379,7 +388,7 @@ class TractorJobController extends Controller
     /** "09.11.2026–10.11.2026", the date style the other notifications use. */
     private function dates(string $start, string $end): string
     {
-        $f = fn (string $d) => \Illuminate\Support\Carbon::parse($d)->format('d.m.Y');
+        $f = fn (string $d) => Carbon::parse($d)->format('d.m.Y');
 
         return $start === $end ? $f($start) : $f($start).'–'.$f($end);
     }

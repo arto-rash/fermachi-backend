@@ -2,15 +2,16 @@
 
 return [
     'tractor_account' => [
-        'owner_approved' => ['title' => 'Аккаунт владельца техники подтверждён', 'body' => 'Теперь можно отправлять предложения на работы рядом.'],
-        'owner_rejected' => ['title' => 'Аккаунт владельца техники не подтверждён', 'body' => 'Причина: :reason. Исправьте данные и отправьте снова.'],
-        'operator_approved' => ['title' => 'Аккаунт оператора подтверждён', 'body' => 'Теперь можно принимать приглашения.'],
-        'operator_rejected' => ['title' => 'Аккаунт оператора не подтверждён', 'body' => 'Причина: :reason. Исправьте данные и отправьте снова.'],
+        'owner_approved' => ['title' => 'Аккаунт владельца трактора подтверждён', 'body' => 'Смотрите работы рядом и отправляйте предложения.'],
+        'owner_rejected' => ['title' => 'Аккаунт владельца трактора не подтверждён', 'body' => 'Причина: :reason. Исправьте и отправьте снова.'],
+        'operator_approved' => ['title' => 'Аккаунт оператора подтверждён', 'body' => 'Теперь можно принимать приглашения на работу.'],
+        'operator_rejected' => ['title' => 'Аккаунт оператора не подтверждён', 'body' => 'Причина: :reason. Исправьте и отправьте снова.'],
     ],
     'tractor' => [
         'tractor_job_nearby' => ['title' => 'Работа для трактора рядом', 'body' => ':service, :ha га. Отправьте предложение.'],
         'tractor_offer_received' => ['title' => 'Новое предложение', 'body' => 'Предложение по :reference: :price ₼/га.'],
-        'tractor_offer_accepted' => ['title' => 'Ваше предложение принято', 'body' => ':reference: :service, :ha га. Назначьте оператора.'],
+        'tractor_offer_accepted' => ['title' => 'Ваше предложение принято', 'body' => ':reference: :service, :ha га. Теперь найдите оператора.'],
+        'tractor_offer_accepted_self' => ['title' => 'Ваше предложение принято', 'body' => ':reference: :service, :ha га. Работу выполняете сами.'],
         'tractor_offer_declined' => ['title' => 'Предложение не принято', 'body' => 'Фермер выбрал другое предложение по :reference.'],
         'tractor_dates_proposed' => ['title' => 'Предложены новые даты', 'body' => 'Новые даты по :reference: :dates.'],
         'tractor_dates_agreed' => ['title' => 'Даты согласованы', 'body' => ':reference: :dates.'],

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Support\Documents;
 use App\Support\ImageCropper;
 use Illuminate\Http\File;
 use Illuminate\Http\JsonResponse;
@@ -54,6 +55,20 @@ class UploadController extends Controller
         }
 
         return response()->json(['url' => $url, 'path' => $path], 201);
+    }
+
+    /**
+     * An identity document (ID card, driving licence) for a tractor approval.
+     * Stored privately; the returned path is what the owner/operator form
+     * sends, and only admins can open it (see Documents).
+     */
+    public function document(Request $request): JsonResponse
+    {
+        $request->validate([
+            'file' => ['required', 'file', 'mimes:jpeg,jpg,png,webp,heic,pdf', 'max:'.config('uploads.max_kb', 5120)],
+        ]);
+
+        return response()->json(['path' => Documents::store($request->file('file'), $request->user())], 201);
     }
 
     /**

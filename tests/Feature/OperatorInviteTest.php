@@ -5,10 +5,11 @@ namespace Tests\Feature;
 use App\Enums\UserRole;
 use App\Models\Booking;
 use App\Models\Category;
+use App\Models\Conversation;
 use App\Models\Equipment;
 use App\Models\Farm;
-use App\Models\OperatorInvite;
 use App\Models\OperatorProfile;
+use App\Models\OwnerProfile;
 use App\Models\User;
 use App\Notifications\TractorJobNotification;
 use Database\Seeders\CatalogSeeder;
@@ -290,5 +291,119 @@ class OperatorInviteTest extends TestCase
         $this->assertSame('needs_operator', $job->fresh()->tractorStage());
         Notification::assertSentTo($this->owner, TractorJobNotification::class, fn ($n) => $n->type === 'tractor_operator_withdrew');
         $this->getJson("/api/bookings/{$job->id}")->assertForbidden();
+    }
+
+    public function test_the_job_chat_follows_who_is_on_the_job(): void
+    {
+        // An earlier private chat between the same farmer and owner.
+        $private = Conversation::create(['last_message_at' => now()]);
+        $private->participants()->attach([$this->farmer->id, $this->owner->id]);
+
+        $job = $this->wonJob();
+        $thread = Conversation::findOrFail($job->conversation_id);
+        $this->assertNotSame($private->id, $thread->id);
+        $this->assertSame($job->id, $thread->booking_id);
+        $this->assertSame($job->reference, $thread->subject);
+        $this->assertEqualsCanonicalizing([$this->farmer->id, $this->owner->id], $thread->participants()->pluck('users.id')->all());
+
+        $op = $this->operator();
+        $invite = $this->invite($job, $op);
+        Sanctum::actingAs($op);
+        $this->getJson("/api/conversations/{$thread->id}")->assertForbidden();
+        $this->patchJson("/api/operator-invites/{$invite}/accept")->assertOk();
+        // All three talk in one place; the operator never sees the private chat.
+        $this->getJson("/api/conversations/{$thread->id}")->assertOk()->assertJsonCount(3, 'data.participants');
+        $this->postJson("/api/conversations/{$thread->id}/messages", ['body' => 'Sabah 8-də gəlirəm'])->assertCreated();
+        $this->getJson("/api/conversations/{$private->id}")->assertForbidden();
+
+        // Stepping off the job means leaving its chat.
+        $this->patchJson("/api/tractor-jobs/{$job->id}/operator/withdraw")->assertOk();
+        $this->getJson("/api/conversations/{$thread->id}")->assertForbidden();
+        Sanctum::actingAs($this->farmer);
+        $this->getJson("/api/conversations/{$thread->id}")->assertOk()->assertJsonCount(2, 'data.participants');
+    }
+
+    public function test_a_reopened_job_gives_the_next_owner_the_chat(): void
+    {
+        $job = $this->wonJob();
+        $thread = $job->conversation_id;
+        Sanctum::actingAs($this->owner);
+        $this->patchJson("/api/bookings/{$job->id}/withdraw")->assertOk();
+        Sanctum::actingAs($this->owner);
+        $this->getJson("/api/conversations/{$thread}")->assertForbidden();
+
+        $next = $this->member(['is_tractor_owner' => true, 'owner_status' => 'approved']);
+        $tractor = Equipment::factory()->create([
+            'user_id' => $next->id, 'category_id' => $this->tractorType,
+            'base_lat' => 40.70, 'base_lng' => 46.40, 'service_radius_km' => 50,
+        ]);
+        $tractor->functions()->attach(Category::where('slug', 'primary-ploughing')->value('id'), ['price_per_ha' => 60]);
+        Sanctum::actingAs($next);
+        $start = $job->fresh()->window_start->toDateString();
+        $offer = $this->postJson("/api/tractor-jobs/{$job->id}/offers", [
+            'equipment_id' => $tractor->id, 'price_per_ha' => 60, 'start_date' => $start, 'end_date' => $start,
+        ])->assertCreated()->json('data.id');
+        Sanctum::actingAs($this->farmer);
+        $this->patchJson("/api/job-offers/{$offer}/accept")->assertOk();
+
+        Sanctum::actingAs($next);
+        $this->getJson("/api/conversations/{$thread}")->assertOk();
+    }
+
+    public function test_an_owner_who_drives_offers_that_way_by_default(): void
+    {
+        $this->owner->forceFill(['is_operator' => true, 'operator_status' => 'approved'])->save();
+        OwnerProfile::create(['user_id' => $this->owner->id, 'kind' => 'person', 'fin' => '5HK2L7P', 'drives_self' => true]);
+
+        Sanctum::actingAs($this->farmer);
+        $start = now()->addDays(30)->toDateString();
+        $id = $this->postJson('/api/tractor-jobs', [
+            'category_id' => Category::where('slug', 'primary-ploughing')->value('id'),
+            'farm_id' => Farm::where('user_id', $this->farmer->id)->value('id'),
+            'window_start' => $start, 'window_end' => now()->addDays(40)->toDateString(),
+            'price_min_per_ha' => 55, 'price_max_per_ha' => 70,
+        ])->json('data.id');
+
+        Sanctum::actingAs($this->owner);
+        $this->postJson("/api/tractor-jobs/{$id}/offers", [
+            'equipment_id' => $this->tractor->id, 'price_per_ha' => 64, 'start_date' => $start, 'end_date' => $start,
+        ])->assertCreated()->assertJsonPath('data.self_operated', true);
+    }
+
+    public function test_driving_yourself_without_an_approved_licence_is_refused_not_ignored(): void
+    {
+        Sanctum::actingAs($this->farmer);
+        $start = now()->addDays(30)->toDateString();
+        $id = $this->postJson('/api/tractor-jobs', [
+            'category_id' => Category::where('slug', 'primary-ploughing')->value('id'),
+            'farm_id' => Farm::where('user_id', $this->farmer->id)->value('id'),
+            'window_start' => $start, 'window_end' => now()->addDays(40)->toDateString(),
+            'price_min_per_ha' => 55, 'price_max_per_ha' => 70,
+        ])->json('data.id');
+
+        Sanctum::actingAs($this->owner);
+        $this->postJson("/api/tractor-jobs/{$id}/offers", [
+            'equipment_id' => $this->tractor->id, 'price_per_ha' => 64, 'start_date' => $start, 'end_date' => $start, 'self_operated' => true,
+        ])->assertUnprocessable()->assertJsonValidationErrors('self_operated');
+    }
+
+    public function test_a_job_still_on_the_old_pair_chat_moves_to_its_own(): void
+    {
+        $job = $this->wonJob();
+        $pair = Conversation::create(['last_message_at' => now()]);
+        $pair->participants()->attach([$this->farmer->id, $this->owner->id]);
+        $job->forceFill(['conversation_id' => $pair->id])->save();
+
+        $op = $this->operator();
+        $invite = $this->invite($job, $op);
+        Sanctum::actingAs($op);
+        $this->patchJson("/api/operator-invites/{$invite}/accept")->assertOk();
+
+        $thread = $job->fresh()->conversation_id;
+        $this->assertNotSame($pair->id, $thread);
+        $this->getJson("/api/conversations/{$thread}")->assertOk()->assertJsonCount(3, 'data.participants');
+        // The old private chat stays theirs alone.
+        $this->getJson("/api/conversations/{$pair->id}")->assertForbidden();
+        $this->assertSame(2, $pair->participants()->count());
     }
 }

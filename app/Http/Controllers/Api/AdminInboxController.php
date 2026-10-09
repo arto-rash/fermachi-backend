@@ -69,7 +69,7 @@ class AdminInboxController extends Controller
                 'bookings' => BookingResource::collection($bookings),
                 'auctions' => AuctionResource::collection($auctions),
                 // Owners and operators waiting for approval.
-                'approvals' => AdminInbox::pendingApprovals()->with(['sellerProfile', 'operatorProfile.machineTypes'])
+                'approvals' => AdminInbox::pendingApprovals()->with(['ownerProfile', 'operatorProfile.machineTypes'])
                     ->limit(self::PREVIEW)->get()
                     ->map(fn ($u) => AdminTractorController::approvalRow($request, $u))->values(),
                 // HƏRRAC (disabled): restore the unpublished sales below.

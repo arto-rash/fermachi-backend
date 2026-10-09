@@ -25,6 +25,7 @@ enum AdminAction: string
     case OwnerRejected = 'user.owner_rejected';
     case OperatorApproved = 'user.operator_approved';
     case OperatorRejected = 'user.operator_rejected';
+    case DocumentViewed = 'user.document_viewed';
     case TractorServiceUpdated = 'tractor_service.updated';
     case SupportReplied = 'support.replied';
     case SupportResolved = 'support.resolved';

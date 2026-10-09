@@ -57,6 +57,18 @@ class UserResource extends JsonResource
                     ])->values()
                     : [],
             ] : null),
+            // The tractor owner's identity, for themselves and admins only.
+            'owner_profile' => $this->when(
+                $this->relationLoaded('ownerProfile') && ($request->user()?->id === $this->id || $request->user()?->isAdmin()),
+                fn () => $this->ownerProfile ? [
+                    'kind' => $this->ownerProfile->kind,
+                    'business_name' => $this->ownerProfile->business_name,
+                    'voen' => $this->ownerProfile->voen,
+                    'fin' => $this->ownerProfile->maskedFin(),
+                    'has_id_document' => filled($this->ownerProfile->id_document_path),
+                    'drives_self' => (bool) $this->ownerProfile->drives_self,
+                ] : null,
+            ),
             // Distinct farming sectors across the user's farms (admin views eager
             // -load `farms.sectors`; absent everywhere else so it stays cheap).
             'sectors' => $this->whenLoaded('farms', fn () => $this->farms
