@@ -5,6 +5,7 @@ namespace App\Services\Payment;
 use App\Enums\BookingStatus;
 use App\Enums\PaymentStatus;
 use App\Models\Payment;
+use App\Services\TractorJobLifecycle;
 
 /**
  * Re-checks a redirect payment with the provider and applies the escrow rule:
@@ -15,7 +16,7 @@ use App\Models\Payment;
  */
 class PaymentSettler
 {
-    public function __construct(private readonly PaymentGateway $gateway) {}
+    public function __construct(private readonly PaymentGateway $gateway, private readonly TractorJobLifecycle $tractor) {}
 
     public function __invoke(Payment $payment): Payment
     {
@@ -23,6 +24,9 @@ class PaymentSettler
 
         if ($payment->status === PaymentStatus::Held && $payment->booking?->status === BookingStatus::Cancelled) {
             $payment = $this->gateway->release($payment);
+        }
+        if ($payment->status === PaymentStatus::Held && $payment->booking) {
+            $this->tractor->funded($payment->booking);
         }
 
         return $payment;

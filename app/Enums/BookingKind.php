@@ -6,6 +6,7 @@ enum BookingKind: string
 {
     case Booking = 'booking'; // scheduled job (rental/service): pending → accepted → in_progress → completed
     case Order = 'order';     // goods purchase: pending → accepted → completed (no scheduling)
+    case TractorJob = 'tractor_job'; // year-ahead tractor work: offers, operator, escrow (FLOWS.md "Traktor işi")
 
     /**
      * Booking statuses that are valid for this kind. Orders skip the
@@ -16,7 +17,7 @@ enum BookingKind: string
     public function statuses(): array
     {
         return match ($this) {
-            self::Booking => [
+            self::Booking, self::TractorJob => [
                 BookingStatus::Pending,
                 BookingStatus::Accepted,
                 BookingStatus::Declined,

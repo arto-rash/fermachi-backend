@@ -24,6 +24,8 @@ class PaymentResource extends JsonResource
             'amount' => (float) $this->amount,
             'commission_amount' => $this->commission_amount !== null ? (float) $this->commission_amount : null,
             'payout_amount' => $this->payout_amount !== null ? (float) $this->payout_amount : null,
+            // Tractor jobs: the operator's share of the escrow.
+            'operator_payout_amount' => $this->operator_payout_amount !== null ? (float) $this->operator_payout_amount : null,
             'currency' => $this->currency,
             'method' => $this->method?->value,
             'provider' => $this->provider,

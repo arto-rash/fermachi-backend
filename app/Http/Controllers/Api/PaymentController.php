@@ -12,6 +12,7 @@ use App\Models\Booking;
 use App\Models\Payment;
 use App\Services\Payment\PaymentGateway;
 use App\Services\Payment\PaymentSettler;
+use App\Services\TractorJobLifecycle;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -22,7 +23,7 @@ class PaymentController extends Controller
 {
     public function __construct(protected PaymentGateway $gateway) {}
 
-    public function storeForBooking(StorePaymentRequest $request, Booking $booking): JsonResponse
+    public function storeForBooking(StorePaymentRequest $request, Booking $booking, TractorJobLifecycle $lifecycle): JsonResponse
     {
         $this->authorize('pay', $booking);
 
@@ -60,6 +61,10 @@ class PaymentController extends Controller
         // `processing` here and settle on confirm() instead.
         if ($booking->status === BookingStatus::Cancelled && $payment->status === PaymentStatus::Held) {
             $payment = $this->gateway->release($payment);
+        }
+        // A funded tractor job is ready to work (redirect rails: on confirm()).
+        if ($payment->status === PaymentStatus::Held) {
+            $lifecycle->funded($booking);
         }
 
         return PaymentResource::make($payment)->response()->setStatusCode(201);

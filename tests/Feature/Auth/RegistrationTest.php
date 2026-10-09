@@ -329,4 +329,15 @@ class RegistrationTest extends TestCase
         $this->assertSame(1, User::where('phone', $phone)->count());
         $this->assertSame(1, User::whereNull('phone')->where('is_active', false)->count());
     }
+
+    public function test_registration_takes_the_tractor_account_types(): void
+    {
+        // Owner and operator are chosen here and approved later by an admin.
+        $this->postJson('/api/auth/register', $this->payload(['is_tractor_owner' => true, 'is_operator' => true]))
+            ->assertCreated()
+            ->assertJsonPath('user.is_tractor_owner', true)
+            ->assertJsonPath('user.is_operator', true)
+            ->assertJsonPath('user.owner_status', 'none')
+            ->assertJsonPath('user.operator_status', 'none');
+    }
 }

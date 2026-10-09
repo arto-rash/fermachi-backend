@@ -106,6 +106,7 @@ class AdminListingCreationTest extends TestCase
 
     public function test_an_admin_posts_a_lot_for_a_member_and_the_clock_starts(): void
     {
+        $this->markTestSkipped('HƏRRAC (disabled): auctions are switched off. Remove this line to bring them back.');
         Sanctum::actingAs($this->admin);
 
         $res = $this->postJson('/api/admin/listings', $this->lot(['provider_id' => $this->member->id]))
@@ -131,6 +132,7 @@ class AdminListingCreationTest extends TestCase
 
     public function test_a_scheduled_start_waits_instead_of_going_live(): void
     {
+        $this->markTestSkipped('HƏRRAC (disabled): auctions are switched off. Remove this line to bring them back.');
         Sanctum::actingAs($this->admin);
 
         $res = $this->postJson('/api/admin/listings', $this->lot([
@@ -167,6 +169,7 @@ class AdminListingCreationTest extends TestCase
 
     public function test_a_lot_for_a_member_without_a_voen_is_fine(): void
     {
+        $this->markTestSkipped('HƏRRAC (disabled): auctions are switched off. Remove this line to bring them back.');
         Sanctum::actingAs($this->admin);
 
         $this->postJson('/api/admin/listings', $this->lot(['provider_id' => $this->member->id]))
@@ -186,7 +189,10 @@ class AdminListingCreationTest extends TestCase
         $other = User::factory()->create();
         $other->assignRole(UserRole::Member->value);
 
-        $res = $this->postJson('/api/provider/listings', $this->lot(['provider_id' => $other->id]))
+        // HƏRRAC (disabled): was $this->lot(...); goods prove the same rule
+        // (and, unlike a lot, need the seller's VÖEN).
+        SellerProfile::create(['user_id' => $this->member->id, 'business_name' => 'Üzv MMC', 'voen' => '1234567890']);
+        $res = $this->postJson('/api/provider/listings', $this->goods(['provider_id' => $other->id]))
             ->assertCreated();
 
         // provider_id is not a field on the member request, so it is ignored.
@@ -196,7 +202,10 @@ class AdminListingCreationTest extends TestCase
     public function test_the_member_owns_what_was_posted_for_them(): void
     {
         Sanctum::actingAs($this->admin);
-        $id = $this->postJson('/api/admin/listings', $this->lot(['provider_id' => $this->member->id]))
+        // HƏRRAC (disabled): was $this->lot(...); goods prove the same rule
+        // (and, unlike a lot, need the seller's VÖEN).
+        SellerProfile::create(['user_id' => $this->member->id, 'business_name' => 'Üzv MMC', 'voen' => '1234567890']);
+        $id = $this->postJson('/api/admin/listings', $this->goods(['provider_id' => $this->member->id]))
             ->assertCreated()->json('data.id');
 
         Sanctum::actingAs($this->member);

@@ -32,6 +32,16 @@ class UserResource extends JsonResource
             // (a VÖEN on the seller profile is the gate).
             'is_farmer' => (bool) $this->is_farmer,
             'is_seller' => (bool) $this->is_seller,
+            // Tractor side (FLOWS.md "Traktor işi"): owner and operator need an
+            // admin's approval, so each carries its review state.
+            'is_tractor_owner' => (bool) $this->is_tractor_owner,
+            'is_operator' => (bool) $this->is_operator,
+            'owner_status' => $this->owner_status?->value ?? 'none',
+            'operator_status' => $this->operator_status?->value ?? 'none',
+            // Late withdrawals from tractor jobs, for admins.
+            'tractor_strikes' => $this->when($request->user()?->isAdmin() ?? false, fn () => (int) $this->tractor_strikes),
+            'owner_rejection_reason' => $this->when($request->user()?->id === $this->id || $request->user()?->isAdmin(), fn () => $this->owner_rejection_reason),
+            'operator_rejection_reason' => $this->when($request->user()?->id === $this->id || $request->user()?->isAdmin(), fn () => $this->operator_rejection_reason),
             'can_sell_goods' => $this->canSellGoods(),
             // The supplier's business identity, only where eager-loaded.
             'seller_profile' => $this->whenLoaded('sellerProfile', fn () => $this->sellerProfile ? [

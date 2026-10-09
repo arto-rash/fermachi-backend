@@ -1,0 +1,187 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\UserRole;
+use App\Models\AdminActionLog;
+use App\Models\Booking;
+use App\Models\Category;
+use App\Models\Equipment;
+use App\Models\Farm;
+use App\Models\OperatorProfile;
+use App\Models\SellerProfile;
+use App\Models\TractorService;
+use App\Models\User;
+use App\Notifications\TractorAccountNotification;
+use Database\Seeders\CatalogSeeder;
+use Database\Seeders\RoleSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
+use Laravel\Sanctum\Sanctum;
+use Tests\TestCase;
+
+/**
+ * Tractor jobs, phase 5 (FLOWS.md "Traktor işi" → Admin): approving owners
+ * and operators, the tractor rules in the work inbox, the reference prices,
+ * and a job's offers and invites on the admin booking page.
+ */
+class AdminTractorTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected User $admin;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RoleSeeder::class);
+        $this->seed(CatalogSeeder::class);
+        config(['marketplace.tractor.enabled' => true]);
+        Notification::fake();
+        $this->admin = User::factory()->create();
+        $this->admin->assignRole(UserRole::Admin->value);
+    }
+
+    private function member(array $attrs = []): User
+    {
+        $u = User::factory()->create($attrs + ['phone_verified_at' => now()]);
+        $u->assignRole(UserRole::Member->value);
+
+        return $u;
+    }
+
+    private function pendingOwner(): User
+    {
+        $u = $this->member(['is_tractor_owner' => true, 'owner_status' => 'pending']);
+        SellerProfile::create(['user_id' => $u->id, 'business_name' => 'Aqro Texnika MMC', 'voen' => '1234567890']);
+
+        return $u;
+    }
+
+    private function pendingOperator(): User
+    {
+        $u = $this->member(['is_operator' => true, 'operator_status' => 'pending']);
+        OperatorProfile::create(['user_id' => $u->id, 'licence_photo_url' => 'https://example.com/l.jpg', 'experience_years' => 4, 'home_lat' => 40.69, 'home_lng' => 46.37])
+            ->machineTypes()->attach(Category::where('slug', 'tractor')->value('id'));
+
+        return $u;
+    }
+
+    public function test_the_queue_lists_who_is_waiting_and_only_admins_see_it(): void
+    {
+        $owner = $this->pendingOwner();
+        $operator = $this->pendingOperator();
+        $this->member(['is_operator' => true, 'operator_status' => 'approved']);
+
+        Sanctum::actingAs($owner);
+        $this->getJson('/api/admin/tractor/approvals')->assertForbidden();
+
+        Sanctum::actingAs($this->admin);
+        $this->getJson('/api/admin/inbox/counts')->assertJsonPath('data.approvals_pending', 2);
+        $rows = $this->getJson('/api/admin/tractor/approvals')->assertOk()->json('data');
+        $this->assertEqualsCanonicalizing([$owner->id, $operator->id], array_column(array_column($rows, 'user'), 'id'));
+        $this->getJson('/api/admin/tractor/approvals?type=owner')->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.owner.voen', '1234567890');
+        $this->getJson('/api/admin/tractor/approvals?type=operator')
+            ->assertJsonPath('data.0.operator.profile.licence_photo_url', 'https://example.com/l.jpg')
+            ->assertJsonPath('data.0.operator.profile.machine_types.0.slug', 'tractor');
+        $this->getJson('/api/admin/inbox')->assertJsonCount(2, 'data.approvals');
+    }
+
+    public function test_approving_an_owner_opens_the_tractor_side_and_is_logged(): void
+    {
+        $owner = $this->pendingOwner();
+        Sanctum::actingAs($this->admin);
+        $this->patchJson("/api/admin/users/{$owner->id}/tractor/owner/approve")->assertOk()
+            ->assertJsonPath('data.owner.status', 'approved');
+
+        $this->assertSame('user.owner_approved', AdminActionLog::sole()->action->value);
+        Notification::assertSentTo($owner, TractorAccountNotification::class, fn ($n) => $n->type === 'owner_approved');
+        $this->getJson('/api/admin/inbox/counts')->assertJsonPath('data.approvals_pending', 0);
+
+        Sanctum::actingAs($owner->fresh());
+        $this->getJson('/api/tractor-jobs/nearby')->assertOk();
+    }
+
+    public function test_a_rejection_needs_a_reason_and_tells_the_member(): void
+    {
+        $operator = $this->pendingOperator();
+        Sanctum::actingAs($this->admin);
+        $this->patchJson("/api/admin/users/{$operator->id}/tractor/operator/reject")->assertUnprocessable();
+        $this->patchJson("/api/admin/users/{$operator->id}/tractor/operator/reject", ['reason' => 'Vəsiqə oxunmur'])->assertOk()
+            ->assertJsonPath('data.operator.status', 'rejected')
+            ->assertJsonPath('data.operator.rejection_reason', 'Vəsiqə oxunmur');
+
+        $log = AdminActionLog::sole();
+        $this->assertSame('user.operator_rejected', $log->action->value);
+        $this->assertSame('Vəsiqə oxunmur', $log->meta['reason']);
+        Notification::assertSentTo($operator, TractorAccountNotification::class, fn ($n) => $n->type === 'operator_rejected' && $n->reason === 'Vəsiqə oxunmur');
+
+        // Someone who never applied can't be decided on.
+        $plain = $this->member();
+        $this->patchJson("/api/admin/users/{$plain->id}/tractor/owner/approve")->assertUnprocessable();
+    }
+
+    public function test_reference_prices_and_fuel_price_are_edited_and_logged(): void
+    {
+        $sum = TractorService::whereHas('category', fn ($c) => $c->where('slug', 'primary-ploughing'))->firstOrFail();
+        Sanctum::actingAs($this->admin);
+        $this->getJson('/api/admin/tractor/services')->assertOk()->assertJsonPath('fuel_price_per_l', 1);
+
+        $this->patchJson("/api/admin/tractor/services/{$sum->id}", ['reference_price_per_ha' => 70, 'fuel_l_per_ha' => 35])->assertOk()
+            ->assertJsonPath('data.reference_price_per_ha', 70);
+        $log = AdminActionLog::where('action', 'tractor_service.updated')->sole();
+        $this->assertEquals(70, $log->meta['changes']['reference_price_per_ha']['to']);
+        // Unchanged fields don't show up as changes.
+        $this->assertArrayNotHasKey('fuel_l_per_ha', $log->meta['changes']);
+
+        $this->patchJson("/api/admin/tractor/services/{$sum->id}", ['reference_price_per_ha' => -1])->assertUnprocessable();
+        $this->putJson('/api/admin/tractor/settings', ['fuel_price_per_l' => 1.15])->assertOk()->assertJsonPath('fuel_price_per_l', 1.15);
+        $this->assertSame(1, AdminActionLog::where('action', 'settings.tractor_updated')->count());
+        // Everyone sees the new prices.
+        $this->getJson('/api/tractor-services')->assertJsonPath('fuel_price_per_l', 1.15);
+    }
+
+    public function test_tractor_jobs_needing_help_reach_the_inbox_with_offers_and_invites(): void
+    {
+        $farmer = $this->member();
+        $farm = Farm::factory()->create(['user_id' => $farmer->id, 'latitude' => 40.6828, 'longitude' => 46.3606, 'size_hectares' => 12.5]);
+        $owner = $this->member(['is_tractor_owner' => true, 'owner_status' => 'approved']);
+        $tractor = Equipment::factory()->create([
+            'user_id' => $owner->id, 'category_id' => Category::where('slug', 'tractor')->value('id'),
+            'base_lat' => 40.70, 'base_lng' => 46.40,
+        ]);
+        $tractor->functions()->attach(Category::where('slug', 'primary-ploughing')->value('id'), ['price_per_ha' => 64]);
+        $post = function (int $days) use ($farmer, $farm) {
+            Sanctum::actingAs($farmer);
+
+            return $this->postJson('/api/tractor-jobs', [
+                'category_id' => Category::where('slug', 'primary-ploughing')->value('id'), 'farm_id' => $farm->id,
+                'window_start' => now('Asia/Baku')->addDays($days)->toDateString(), 'window_end' => now('Asia/Baku')->addDays($days + 5)->toDateString(),
+            ])->json('data.id');
+        };
+
+        $noOffers = $post(2);
+        $later = $post(40); // far off: not yet a worry
+        $won = $post(2);
+        Sanctum::actingAs($owner);
+        $offer = $this->postJson("/api/tractor-jobs/{$won}/offers", [
+            'equipment_id' => $tractor->id, 'price_per_ha' => 64,
+            'start_date' => Booking::find($won)->window_start->toDateString(), 'end_date' => Booking::find($won)->window_start->toDateString(),
+        ])->json('data.id');
+        Sanctum::actingAs($farmer);
+        $this->patchJson("/api/job-offers/{$offer}/accept")->assertOk();
+
+        Sanctum::actingAs($this->admin);
+        $rows = collect($this->getJson('/api/admin/bookings?attention=1&kind=tractor_job')->json('data'))->pluck('attention_reason', 'id');
+        $this->assertSame('tractor_no_offers', $rows[$noOffers]);
+        $this->assertSame('tractor_no_operator', $rows[$won]);
+        $this->assertArrayNotHasKey($later, $rows->all());
+
+        $this->getJson("/api/admin/bookings/{$won}")->assertOk()
+            ->assertJsonPath('offers.0.id', $offer)
+            ->assertJsonPath('offers.0.status', 'accepted')
+            ->assertJsonPath('data.tractor.id', $tractor->id)
+            ->assertJsonCount(0, 'invites');
+    }
+}

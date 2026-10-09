@@ -22,6 +22,25 @@ class EquipmentResource extends JsonResource
             // Service functions this machine can perform.
             'functions' => CategoryResource::collection($this->whenLoaded('functions')),
             'function_ids' => $this->whenLoaded('functions', fn () => $this->functions->pluck('id')->values()),
+            // Per-work rate and pace (tractors).
+            'services' => $this->whenLoaded('functions', fn () => $this->functions->map(fn ($f) => [
+                'category_id' => $f->id,
+                'slug' => $f->slug,
+                'name' => $f->name,
+                'price_per_ha' => $f->pivot?->price_per_ha !== null ? (float) $f->pivot->price_per_ha : null,
+                'ha_per_day' => $f->pivot?->ha_per_day !== null ? (float) $f->pivot->ha_per_day : null,
+            ])->values()),
+            // Tractor details.
+            'make' => $this->make,
+            'model' => $this->model,
+            'year' => $this->year,
+            'horsepower' => $this->horsepower,
+            'plate_number' => $this->plate_number,
+            'photos' => array_values((array) ($this->photos ?? [])),
+            'base_lat' => $this->base_lat !== null ? (float) $this->base_lat : null,
+            'base_lng' => $this->base_lng !== null ? (float) $this->base_lng : null,
+            'service_radius_km' => $this->service_radius_km,
+            'ha_per_day' => $this->ha_per_day !== null ? (float) $this->ha_per_day : null,
             // GPS tracking – "coming_soon" until per-OEM telematics is wired.
             'tracking_status' => $this->tracking_status,
             'last_lat' => $this->last_lat !== null ? (float) $this->last_lat : null,

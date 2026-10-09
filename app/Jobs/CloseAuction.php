@@ -22,6 +22,8 @@ class CloseAuction implements ShouldQueue
 
     public function handle(AuctionEngine $engine): void
     {
-        $engine->close($this->auctionId);
+        // HƏRRAC (disabled): auctions are frozen, so an already-queued close
+        // does nothing. Uncomment to bring them back.
+        // $engine->close($this->auctionId);
     }
 }

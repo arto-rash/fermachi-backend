@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\ApprovalState;
 use App\Enums\ListingType;
 use App\Enums\UserRole;
 use Database\Factories\UserFactory;
@@ -42,6 +43,8 @@ class User extends Authenticatable
         'is_active',
         'is_farmer',
         'is_seller',
+        'is_tractor_owner',
+        'is_operator',
         'terms_accepted_at',
         'ai_premium_until',
     ];
@@ -64,6 +67,12 @@ class User extends Authenticatable
             'is_active' => 'boolean',
             'is_farmer' => 'boolean',
             'is_seller' => 'boolean',
+            'is_tractor_owner' => 'boolean',
+            'is_operator' => 'boolean',
+            'owner_status' => ApprovalState::class,
+            'operator_status' => ApprovalState::class,
+            'owner_reviewed_at' => 'datetime',
+            'operator_reviewed_at' => 'datetime',
             'suspended_at' => 'datetime',
             'rating_avg' => 'decimal:2',
             'ai_premium_until' => 'datetime',
@@ -115,6 +124,23 @@ class User extends Authenticatable
     public function sellerProfile(): HasOne
     {
         return $this->hasOne(SellerProfile::class);
+    }
+
+    public function operatorProfile(): HasOne
+    {
+        return $this->hasOne(OperatorProfile::class);
+    }
+
+    /** A Texnika sahibi an admin has approved: may send offers on tractor jobs. */
+    public function isApprovedOwner(): bool
+    {
+        return $this->is_tractor_owner && $this->owner_status === ApprovalState::Approved;
+    }
+
+    /** An Operator an admin has approved: may accept invites and drive jobs. */
+    public function isApprovedOperator(): bool
+    {
+        return $this->is_operator && $this->operator_status === ApprovalState::Approved;
     }
 
     /**
@@ -181,7 +207,10 @@ class User extends Authenticatable
             ->active()
             ->where(function ($q) use ($category) {
                 if ($category->type === ListingType::Service) {
-                    $q->whereHas('functions', fn ($f) => $f->where('categories.id', $category->id));
+                    // A machine that ploughs (the root) also does şum (a child),
+                    // and one listing şum covers a plowing request.
+                    $ids = array_values(array_unique([...Category::ancestorIds($category->id), ...Category::subtreeIds($category->id)]));
+                    $q->whereHas('functions', fn ($f) => $f->whereIn('categories.id', $ids));
                 } else {
                     $q->where('category_id', $category->id);
                 }

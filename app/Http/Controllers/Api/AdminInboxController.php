@@ -38,7 +38,7 @@ class AdminInboxController extends Controller
     }
 
     /** Counts plus the first items of every queue, for the admin home. */
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
         $bookings = AdminInbox::bookingsNeedingAttention()
             ->with(['customer.roles', 'provider.roles', 'listing', 'category'])
@@ -47,12 +47,14 @@ class AdminInboxController extends Controller
         $bookingReasons = AdminInbox::bookingReasons($bookings->pluck('id')->all());
         $bookings->each(fn ($b) => $b->setAttribute('attention_reason', $bookingReasons[$b->id] ?? null));
 
-        $auctions = AdminInbox::auctionsNeedingAttention()
-            ->with(['listing.provider.roles', 'event'])
-            ->orderBy('id')
-            ->limit(self::PREVIEW)->get();
-        $auctionReasons = AdminInbox::auctionReasons($auctions->pluck('id')->all());
-        $auctions->each(fn ($a) => $a->setAttribute('attention_reason', $auctionReasons[$a->id] ?? null));
+        // HƏRRAC (disabled): no auction queue; the key stays (empty) for older clients.
+        $auctions = collect();
+        // $auctions = AdminInbox::auctionsNeedingAttention()
+        //     ->with(['listing.provider.roles', 'event'])
+        //     ->orderBy('id')
+        //     ->limit(self::PREVIEW)->get();
+        // $auctionReasons = AdminInbox::auctionReasons($auctions->pluck('id')->all());
+        // $auctions->each(fn ($a) => $a->setAttribute('attention_reason', $auctionReasons[$a->id] ?? null));
 
         return response()->json([
             'data' => [
@@ -66,9 +68,15 @@ class AdminInboxController extends Controller
                 ),
                 'bookings' => BookingResource::collection($bookings),
                 'auctions' => AuctionResource::collection($auctions),
-                'sales' => AuctionEventResource::collection(
-                    AdminInbox::unpublishedSales()->withCount('auctions')->orderBy('starts_at')->limit(self::PREVIEW)->get()
-                ),
+                // Owners and operators waiting for approval.
+                'approvals' => AdminInbox::pendingApprovals()->with(['sellerProfile', 'operatorProfile.machineTypes'])
+                    ->limit(self::PREVIEW)->get()
+                    ->map(fn ($u) => AdminTractorController::approvalRow($request, $u))->values(),
+                // HƏRRAC (disabled): restore the unpublished sales below.
+                'sales' => [],
+                // 'sales' => AuctionEventResource::collection(
+                //     AdminInbox::unpublishedSales()->withCount('auctions')->orderBy('starts_at')->limit(self::PREVIEW)->get()
+                // ),
             ],
         ]);
     }

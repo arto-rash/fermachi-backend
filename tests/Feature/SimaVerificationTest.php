@@ -46,6 +46,7 @@ class SimaVerificationTest extends TestCase
 
     public function test_signing_up_and_browsing_need_no_sima(): void
     {
+        $this->markTestSkipped('HƏRRAC (disabled): auctions are switched off. Remove this line to bring them back.');
         Sanctum::actingAs($this->member);
 
         $this->getJson('/api/auth/me')->assertOk()->assertJsonPath('data.sima_verified', false);
@@ -59,6 +60,7 @@ class SimaVerificationTest extends TestCase
 
     public function test_bidding_is_refused_until_the_identity_is_proven(): void
     {
+        $this->markTestSkipped('HƏRRAC (disabled): auctions are switched off. Remove this line to bring them back.');
         Sanctum::actingAs($this->member);
 
         $this->postJson("/api/auctions/{$this->auction->id}/bids", ['max_amount' => 600])
@@ -69,6 +71,7 @@ class SimaVerificationTest extends TestCase
 
     public function test_a_member_confirms_in_the_sima_app_and_can_then_bid(): void
     {
+        $this->markTestSkipped('HƏRRAC (disabled): auctions are switched off. Remove this line to bring them back.');
         Sanctum::actingAs($this->member);
 
         $start = $this->postJson('/api/auth/sima/start')->assertOk();

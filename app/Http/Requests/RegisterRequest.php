@@ -58,6 +58,10 @@ class RegisterRequest extends FormRequest
             // with neither. The seller profile itself is created separately.
             'is_farmer' => ['sometimes', 'boolean'],
             'is_seller' => ['sometimes', 'boolean'],
+            // Tractor side: chosen here, approved by an admin once the owner's
+            // company or the operator's licence is submitted.
+            'is_tractor_owner' => ['sometimes', 'boolean'],
+            'is_operator' => ['sometimes', 'boolean'],
             // The member must actively accept the Terms of Service + Privacy
             // Policy; the clients gate the submit and send this true.
             'accept_terms' => ['accepted'],

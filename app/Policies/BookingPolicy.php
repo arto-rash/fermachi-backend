@@ -5,6 +5,7 @@ namespace App\Policies;
 use App\Enums\BookingStatus;
 use App\Models\Booking;
 use App\Models\User;
+use App\Support\TractorMatching;
 use Illuminate\Auth\Access\Response;
 
 /**
@@ -17,7 +18,6 @@ class BookingPolicy
     /** Statuses during which the price can still be negotiated. */
     protected const NEGOTIABLE = [BookingStatus::Pending, BookingStatus::Accepted, BookingStatus::Scheduled];
 
-
     public function before(User $user): ?bool
     {
         return $user->isAdmin() ? true : null;
@@ -25,7 +25,23 @@ class BookingPolicy
 
     public function view(User $user, Booking $booking): bool
     {
-        return $this->isParticipant($user, $booking);
+        return $this->isParticipant($user, $booking)
+            || ($booking->operator_id !== null && $booking->operator_id === $user->id)
+            || $this->canSeeOpenTractorJob($user, $booking);
+    }
+
+    /**
+     * An open tractor job is visible to an approved owner who offered on it or
+     * has a tractor that fits it (the nearby feed links to it).
+     */
+    public function canSeeOpenTractorJob(User $user, Booking $booking): bool
+    {
+        if (! $booking->isTractorJob() || $booking->status !== BookingStatus::Pending || ! $user->isApprovedOwner()) {
+            return false;
+        }
+
+        return $booking->offers()->where('provider_id', $user->id)->exists()
+            || TractorMatching::tractorsFor($booking, $user)->isNotEmpty();
     }
 
     /**
@@ -128,7 +144,9 @@ class BookingPolicy
      */
     public function proposePrice(User $user, Booking $booking): bool
     {
-        return $booking->provider_id !== null
+        // A tractor job's price comes from the accepted offer, never haggled after.
+        return ! $booking->isTractorJob()
+            && $booking->provider_id !== null
             && in_array($booking->status, self::NEGOTIABLE, true)
             && in_array($user->id, [$booking->customer_id, $booking->provider_id], true);
     }
@@ -151,6 +169,10 @@ class BookingPolicy
 
     public function start(User $user, Booking $booking): Response
     {
+        if ($booking->isTractorJob()) {
+            return $this->tractorStart($user, $booking);
+        }
+
         // Goods orders have no in-progress step.
         if ($booking->isOrder()) {
             return Response::deny('Goods orders have no start step.');
@@ -188,6 +210,18 @@ class BookingPolicy
      */
     public function complete(User $user, Booking $booking): Response
     {
+        // A tractor job is marked done by whoever works it (owner or operator).
+        if ($booking->isTractorJob()) {
+            if (! $this->worksIt($user, $booking)) {
+                return Response::deny('Only the owner or the operator can mark the job done.');
+            }
+            if ($booking->status !== BookingStatus::InProgress || $booking->provider_done_at !== null) {
+                return Response::deny('The job is not in progress.');
+            }
+
+            return Response::allow();
+        }
+
         if ($booking->provider_id !== $user->id) {
             return Response::deny('Only the provider can mark the job done.');
         }
@@ -265,6 +299,13 @@ class BookingPolicy
             return Response::deny('This booking has already been paid.');
         }
 
+        // A tractor job is funded once its operator is set, before the work.
+        if ($booking->isTractorJob()) {
+            return $booking->status === BookingStatus::Accepted && $booking->operator_id !== null
+                ? Response::allow()
+                : Response::deny('The job needs an operator before it can be paid.');
+        }
+
         if (! $booking->hasAgreedPrice()) {
             return Response::deny('Agree on a price before paying.');
         }
@@ -279,7 +320,29 @@ class BookingPolicy
     public function review(User $user, Booking $booking): bool
     {
         return $booking->status === BookingStatus::Completed
-            && $this->isParticipant($user, $booking);
+            && ($this->isParticipant($user, $booking) || ($booking->isTractorJob() && $booking->operator_id === $user->id));
+    }
+
+    /** The owner or the operator of a tractor job. */
+    protected function worksIt(User $user, Booking $booking): bool
+    {
+        return in_array($user->id, array_filter([$booking->provider_id, $booking->operator_id]), true);
+    }
+
+    /** Funded, operator set, and the first work day has come. */
+    protected function tractorStart(User $user, Booking $booking): Response
+    {
+        if (! $this->worksIt($user, $booking)) {
+            return Response::deny('Only the owner or the operator can start the job.');
+        }
+        if ($booking->status !== BookingStatus::Scheduled || $booking->operator_id === null || ! $booking->isFunded()) {
+            return Response::deny('The job must be paid and have an operator before it starts.');
+        }
+        if (now()->lt($booking->workStartsAt())) {
+            return Response::deny('The job can start on its first work day.');
+        }
+
+        return Response::allow();
     }
 
     protected function isParticipant(User $user, Booking $booking): bool

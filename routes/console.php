@@ -17,6 +17,8 @@ Artisan::command('inspire', function () {
 Artisan::command('bookings:expire-pending', function () {
     $expired = Booking::query()
         ->where('status', BookingStatus::Pending->value)
+        // Tractor jobs stay open through their window (tractor-jobs:sweep).
+        ->where('kind', '!=', 'tractor_job')
         ->whereNotNull('scheduled_for')
         ->where('scheduled_for', '<', now())
         ->with('customer')
@@ -35,12 +37,15 @@ Artisan::command('bookings:expire-pending', function () {
 })->purpose('Cancel pending bookings whose scheduled time has passed');
 
 Schedule::command('bookings:expire-pending')->hourly();
+// Tractor jobs: reminders, lapsed invites, unfunded / operator-less cancels.
+Schedule::command('tractor-jobs:sweep')->hourly()->withoutOverlapping();
 
 // Auctions (Hərrac): the minute tick is what actually closes a lot (a delayed
 // job closes on the second when the queue is healthy); the hourly sweep handles
 // lapsed reserve decisions, payment reminders and unpaid winners.
-Schedule::command('auctions:close-due')->everyMinute()->withoutOverlapping();
-Schedule::command('auctions:sweep')->hourly()->withoutOverlapping();
+// HƏRRAC (disabled): auctions are switched off; uncomment to bring them back.
+// Schedule::command('auctions:close-due')->everyMinute()->withoutOverlapping();
+// Schedule::command('auctions:sweep')->hourly()->withoutOverlapping();
 
 // Refresh the imported partner catalogue overnight, then trickle detail
 // enrichment through the day so we never fire 17k detail requests at once.

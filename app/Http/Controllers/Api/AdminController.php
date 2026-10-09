@@ -12,6 +12,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\BookingResource;
 use App\Http\Resources\FarmResource;
 use App\Http\Resources\ListingResource;
+use App\Http\Resources\JobOfferResource;
+use App\Http\Resources\OperatorInviteResource;
 use App\Http\Resources\PaymentResource;
 use App\Http\Resources\UserResource;
 use App\Models\Booking;
@@ -30,6 +32,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -92,7 +95,7 @@ class AdminController extends Controller
         $providerStatuses = Booking::where('provider_id', $user->id);
 
         $recent = Booking::query()
-            ->where(fn ($q) => $q->where('customer_id', $user->id)->orWhere('provider_id', $user->id))
+            ->where(fn ($q) => $q->where('customer_id', $user->id)->orWhere('provider_id', $user->id)->orWhere('operator_id', $user->id))
             ->with(['customer.roles', 'provider.roles', 'category'])
             ->latest('requested_at')
             ->take(8)
@@ -112,10 +115,15 @@ class AdminController extends Controller
                 'jobs_taken' => (clone $providerStatuses)->count(),
                 'completed' => Booking::where(fn ($q) => $q->where('customer_id', $user->id)->orWhere('provider_id', $user->id))
                     ->where('status', BookingStatus::Completed->value)->count(),
-                'spent' => (float) Payment::where('payer_id', $user->id)
-                    ->where('status', PaymentStatus::Completed->value)->sum('amount'),
-                'earned' => (float) Payment::where('payee_id', $user->id)
-                    ->where('status', PaymentStatus::Completed->value)->sum('amount'),
+                // Net of partial refunds (a tractor job bills the area worked).
+                'spent' => round((float) Payment::where('payer_id', $user->id)
+                    ->where('status', PaymentStatus::Completed->value)
+                    ->sum(DB::raw('amount - coalesce(refunded_amount, 0)')), 2),
+                // What reached them: the payee's share, plus pay for jobs they drove.
+                'earned' => round((float) Payment::where('payee_id', $user->id)
+                    ->where('status', PaymentStatus::Completed->value)->sum('payout_amount')
+                    + (float) Payment::where('operator_id', $user->id)
+                        ->where('status', PaymentStatus::Completed->value)->sum('operator_payout_amount'), 2),
             ],
             'recent_bookings' => BookingResource::collection($recent),
         ]);
@@ -194,12 +202,17 @@ class AdminController extends Controller
     /** One booking, read-only, with its payments, for the admin detail page. */
     public function showBooking(Booking $booking): JsonResponse
     {
-        $booking->load(['customer.roles', 'provider.roles', 'listing', 'category', 'payments', 'farm', 'auction']);
+        $booking->load(['customer.roles', 'provider.roles', 'listing', 'category', 'payments', 'farm', 'auction', 'equipment', 'operator']);
         $booking->setAttribute('attention_reason', AdminInbox::bookingReasons([$booking->id])[$booking->id] ?? null);
 
-        return BookingResource::make($booking)
-            ->additional(['payments' => PaymentResource::collection($booking->payments->sortByDesc('id')->values())])
-            ->response();
+        $extra = ['payments' => PaymentResource::collection($booking->payments->sortByDesc('id')->values())];
+        // A tractor job: every offer and operator invite, newest first.
+        if ($booking->isTractorJob()) {
+            $extra['offers'] = JobOfferResource::collection($booking->offers()->with(['provider', 'equipment', 'booking'])->latest('id')->get());
+            $extra['invites'] = OperatorInviteResource::collection($booking->operatorInvites()->with(['owner', 'operator', 'booking.category', 'booking.farm', 'booking.equipment'])->latest('id')->get());
+        }
+
+        return BookingResource::make($booking)->additional($extra)->response();
     }
 
     public function listings(Request $request): AnonymousResourceCollection
@@ -278,13 +291,14 @@ class AdminController extends Controller
 
         // Approving a lot starts a run, so refuse before the listing flips
         // rather than approving it and then failing to start the auction.
-        if ($listing->isAuction() && $listing->auctionRunsExhausted()
-            && $listing->latestAuction?->status === AuctionStatus::Draft) {
-            throw AuctionRejected::runLimitReached(
-                (int) $listing->auction_runs_used,
-                $listing->auctionRunsAllowed(),
-            );
-        }
+        // HƏRRAC (disabled): approving a lot no longer starts a run.
+        // if ($listing->isAuction() && $listing->auctionRunsExhausted()
+        //     && $listing->latestAuction?->status === AuctionStatus::Draft) {
+        //     throw AuctionRejected::runLimitReached(
+        //         (int) $listing->auction_runs_used,
+        //         $listing->auctionRunsAllowed(),
+        //     );
+        // }
 
         $update = [
             'approval_status' => ApprovalStatus::Approved->value,
@@ -315,14 +329,16 @@ class AdminController extends Controller
 
         // Approving a lot starts its clock. When it goes live at once the seller
         // gets the "your auction is live" note instead of the plain approval.
-        $auction = $listing->isAuction() ? $listing->latestAuction : null;
+        // HƏRRAC (disabled): auctions are frozen, so approval never starts one.
         $startedLive = false;
-        if ($auction && $auction->status === AuctionStatus::Draft) {
-            $started = app(AuctionEngine::class)->start($auction);
-            $startedLive = $started->status === AuctionStatus::Live;
-            // The attempt was claimed on the row, not on this instance.
-            $listing->refresh();
-        }
+        // $auction = $listing->isAuction() ? $listing->latestAuction : null;
+        // $startedLive = false;
+        // if ($auction && $auction->status === AuctionStatus::Draft) {
+        //     $started = app(AuctionEngine::class)->start($auction);
+        //     $startedLive = $started->status === AuctionStatus::Live;
+        //     // The attempt was claimed on the row, not on this instance.
+        //     $listing->refresh();
+        // }
         if (! $startedLive) {
             $listing->provider?->notify(new ListingApprovedNotification($listing, $data['note'] ?? null));
         }

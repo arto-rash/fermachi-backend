@@ -68,7 +68,9 @@ class StoreListingRequest extends FormRequest
 
             // Sold to the highest bidder instead of at the listed price. The
             // auction block is required in that mode; see FLOWS.md → Hərrac.
-            'sale_mode' => ['nullable', Rule::in(SaleMode::values())],
+            // HƏRRAC (disabled): only fixed-price listings for now. To bring
+            // auctions back, restore: Rule::in(SaleMode::values())
+            'sale_mode' => ['nullable', Rule::in([SaleMode::Fixed->value])],
             // reparable | parts | scrap. Three different markets, so a lot
             // says which one it is in rather than leaving it to the photos.
             'lot_grade' => ['nullable', Rule::in(LotGrade::values()), 'required_if:sale_mode,'.SaleMode::Auction->value],

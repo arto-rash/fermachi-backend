@@ -81,6 +81,8 @@ class AuthController extends Controller
             'locale' => $data['locale'] ?? 'az',
             'is_farmer' => $data['is_farmer'] ?? false,
             'is_seller' => $data['is_seller'] ?? false,
+            'is_tractor_owner' => $data['is_tractor_owner'] ?? false,
+            'is_operator' => $data['is_operator'] ?? false,
             'terms_accepted_at' => now(),
         ]);
 
@@ -156,9 +158,24 @@ class AuthController extends Controller
             'locale' => ['nullable', 'string', 'max:8'],
             'home_lat' => ['nullable', 'numeric', 'between:-90,90'],
             'home_lng' => ['nullable', 'numeric', 'between:-180,180'],
+            // Account types (Profile → Hesab növləri). Owner and operator still
+            // need approval; switching one on only opens its setup.
+            'is_farmer' => ['sometimes', 'boolean'],
+            'is_seller' => ['sometimes', 'boolean'],
+            'is_tractor_owner' => ['sometimes', 'boolean'],
+            'is_operator' => ['sometimes', 'boolean'],
         ], [
             'email.unique' => __('auth.email_taken'),
         ]);
+
+        // An account always has at least one type.
+        $flags = ['is_farmer', 'is_seller', 'is_tractor_owner', 'is_operator'];
+        if (array_intersect(array_keys($data), $flags) !== []) {
+            $after = collect($flags)->mapWithKeys(fn ($f) => [$f => (bool) ($data[$f] ?? $user->{$f})]);
+            if (! $after->contains(true)) {
+                throw ValidationException::withMessages(['is_farmer' => [__('messages.account_type_required')]]);
+            }
+        }
 
         $user->update($data);
 

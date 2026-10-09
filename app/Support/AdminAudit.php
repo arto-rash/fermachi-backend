@@ -35,9 +35,11 @@ class AdminAudit
 
     public const SETTINGS = 'settings';
 
+    public const TRACTOR_SERVICE = 'tractor_service';
+
     public const SUBJECT_TYPES = [
         self::LISTING, self::USER, self::AUCTION, self::AUCTION_EVENT, self::SUPPORT_THREAD,
-        self::CONVERSATION, self::BANNER, self::LEGAL, self::SETTINGS,
+        self::CONVERSATION, self::BANNER, self::LEGAL, self::SETTINGS, self::TRACTOR_SERVICE,
     ];
 
     /** @param array<string, mixed> $meta */

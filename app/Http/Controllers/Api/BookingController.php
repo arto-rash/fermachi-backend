@@ -17,12 +17,15 @@ use App\Http\Requests\StoreReviewRequest;
 use App\Http\Resources\BookingResource;
 use App\Http\Resources\ReviewResource;
 use App\Models\Booking;
+use App\Models\JobOffer;
+use App\Support\TractorMatching;
 use App\Models\Category;
 use App\Models\Farm;
 use App\Models\Listing;
 use App\Models\User;
 use App\Notifications\BookingAcceptedNotification;
 use App\Notifications\BookingCancelledNotification;
+use App\Notifications\TractorJobNotification;
 use App\Notifications\BookingCompletedNotification;
 use App\Notifications\BookingRequestedNotification;
 use App\Notifications\BookingWithdrawnNotification;
@@ -31,11 +34,13 @@ use App\Notifications\PriceAgreedNotification;
 use App\Notifications\PriceProposedNotification;
 use App\Notifications\RequestClaimedNotification;
 use App\Services\Payment\PaymentGateway;
+use App\Services\TractorJobLifecycle;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use App\Support\BookingConversation;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Notification;
 
 /**
@@ -48,11 +53,11 @@ class BookingController extends Controller
 {
     use Paginates;
 
-    public function __construct(protected PaymentGateway $gateway) {}
+    public function __construct(protected PaymentGateway $gateway, protected TractorJobLifecycle $tractor) {}
 
     // `*.roles` eager-loads each user's roles so UserResource::getRoleNames()
     // doesn't fire a query per serialized user (N+1 on the bookings list).
-    protected const RELATIONS = ['customer.roles', 'provider.roles', 'farm', 'category', 'listing', 'auction', 'payments', 'reviews'];
+    protected const RELATIONS = ['customer.roles', 'provider.roles', 'farm', 'category', 'listing', 'auction', 'payments', 'reviews', 'equipment', 'operator'];
 
     public function index(Request $request): AnonymousResourceCollection
     {
@@ -60,6 +65,8 @@ class BookingController extends Controller
 
         $query = Booking::query()
             ->with(self::RELATIONS)
+            // Tractor jobs: how many offers wait (the farmer's "pick an offer").
+            ->withCount(['offers' => fn ($o) => $o->where('status', JobOffer::PENDING)])
             ->forUser($user);
 
         if ($request->filled('status')) {
@@ -74,6 +81,7 @@ class BookingController extends Controller
             match ($role) {
                 'customer' => $query->where('customer_id', $user->id),
                 'provider' => $query->where('provider_id', $user->id),
+                'operator' => $query->where('operator_id', $user->id),
                 default => null,
             };
         }
@@ -148,6 +156,11 @@ class BookingController extends Controller
     protected function storeOpenRequest(StoreBookingRequest $request, array $data, User $user): JsonResponse
     {
         $category = Category::findOrFail($data['category_id']);
+
+        // Tractor work goes through the tractor-job flow once it's open.
+        if (config('marketplace.tractor.enabled') && isset(TractorMatching::tractorFlowCategoryIds()[$category->id])) {
+            throw ValidationException::withMessages(['code' => ['tractor_use_new_flow'], 'category_id' => [__('messages.tractor_use_new_flow')]]);
+        }
 
         $farm = ! empty($data['farm_id']) ? Farm::find($data['farm_id']) : null;
 
@@ -266,8 +279,16 @@ class BookingController extends Controller
     public function show(Request $request, Booking $booking): BookingResource
     {
         $this->authorize('view', $booking);
+        $booking->load(self::RELATIONS);
 
-        return BookingResource::make($booking->load(self::RELATIONS));
+        // An owner looking at an open tractor job sees it as on the nearby feed.
+        $user = $request->user();
+        if ($booking->isTractorJob() && ! in_array($user->id, [$booking->customer_id, $booking->provider_id], true)) {
+            TractorMatching::decorateForOwner($booking, $user);
+            $booking->loadCount(['offers' => fn ($o) => $o->where('status', JobOffer::PENDING)]);
+        }
+
+        return BookingResource::make($booking);
     }
 
     public function accept(AcceptBookingRequest $request, Booking $booking): BookingResource
@@ -424,6 +445,12 @@ class BookingController extends Controller
         $this->authorize('withdraw', $booking);
 
         $reason = $request->input('reason');
+        // An owner backing out of a tractor job reopens it for other offers.
+        if ($booking->isTractorJob()) {
+            $this->tractor->ownerWithdrew($booking->load('operator', 'acceptedOffer'), $request->user(), $reason);
+
+            return BookingResource::make($booking->refresh()->load(self::RELATIONS));
+        }
         $wasOpenRequest = $booking->listing_id === null;
 
         DB::transaction(function () use ($booking, $reason, $wasOpenRequest) {
@@ -480,6 +507,12 @@ class BookingController extends Controller
             'status' => BookingStatus::InProgress->value,
             'started_at' => now(),
         ]);
+        if ($booking->isTractorJob()) {
+            $booking->load(['customer', 'category']);
+            $booking->customer?->notify(new TractorJobNotification('tractor_started', $booking));
+
+            return BookingResource::make($booking->load(self::RELATIONS));
+        }
 
         return BookingResource::make($booking);
     }
@@ -492,6 +525,21 @@ class BookingController extends Controller
     public function complete(CompleteBookingRequest $request, Booking $booking): BookingResource
     {
         $this->authorize('complete', $booking);
+
+        // A tractor job is billed on the hectares actually worked.
+        if ($booking->isTractorJob()) {
+            $data = $request->validate([
+                'actual_hectares' => ['required', 'numeric', 'gt:0', 'max:100000'],
+                'completion_notes' => ['nullable', 'string', 'max:2000'],
+            ]);
+            $booking->update([...$data, 'provider_done_at' => now()]);
+            $booking->load(['customer', 'category']);
+            $booking->customer?->notify(new TractorJobNotification('tractor_done', $booking, [
+                'actual' => rtrim(rtrim(number_format((float) $data['actual_hectares'], 2, '.', ''), '0'), '.'),
+            ]));
+
+            return BookingResource::make($booking->refresh()->load(self::RELATIONS));
+        }
 
         $booking->update([
             ...$request->validated(),
@@ -528,6 +576,11 @@ class BookingController extends Controller
         if (! $booking->bothConfirmedDone() || $booking->status === BookingStatus::Completed) {
             return;
         }
+        if ($booking->isTractorJob()) {
+            $this->tractor->settle($booking);
+
+            return;
+        }
 
         DB::transaction(function () use ($booking) {
             $booking->update([
@@ -559,7 +612,9 @@ class BookingController extends Controller
         if ($booking->status !== BookingStatus::Pending && $booking->agreed_price !== null) {
             $deadline = $booking->cancellationDeadline();
             if ($deadline !== null && now()->gt($deadline)) {
-                $percent = (float) config('marketplace.late_cancel_fee_percent', 15);
+                $percent = $booking->isTractorJob()
+                    ? (float) config('marketplace.tractor.late_cancel_fee_percent', 15)
+                    : (float) config('marketplace.late_cancel_fee_percent', 15);
                 $fee = round((float) $booking->agreed_price * $percent / 100, 2);
             }
         }
@@ -584,6 +639,13 @@ class BookingController extends Controller
         }
 
         $booking->load(self::RELATIONS);
+        if ($booking->isTractorJob()) {
+            // Offers and invites close with it; whoever works it is told.
+            $this->tractor->closeLeftovers($booking);
+            $this->tractor->notify([$booking->provider, $booking->operator], 'tractor_cancelled', $booking);
+
+            return BookingResource::make($booking);
+        }
         if ($booking->provider_id) {
             $booking->provider?->notify(new BookingCancelledNotification($booking));
         }
@@ -597,16 +659,26 @@ class BookingController extends Controller
 
         $user = $request->user();
 
-        abort_if(
-            $booking->reviews()->where('reviewer_id', $user->id)->exists(),
-            422,
-            'You have already reviewed this booking.',
-        );
-
         $isCustomer = $user->id === $booking->customer_id;
         $reviewee = $isCustomer ? $booking->provider_id : $booking->customer_id;
         $direction = $isCustomer ? 'customer_to_provider' : 'provider_to_customer';
         $listingId = $isCustomer ? $booking->listing_id : null;
+
+        // A tractor job: the farmer rates the owner and the operator apart;
+        // each of them rates the farmer.
+        if ($booking->isTractorJob()) {
+            $targets = $booking->reviewTargetsFor($user);
+            $reviewee = $request->filled('reviewee_id') ? $request->integer('reviewee_id') : ($targets[0]['id'] ?? null);
+            $target = collect($targets)->firstWhere('id', $reviewee);
+            abort_if($target === null, 422, 'You cannot review this person on this job.');
+            $direction = $target['direction'];
+        }
+
+        abort_if(
+            $booking->reviews()->where('reviewer_id', $user->id)->where('reviewee_id', $reviewee)->exists(),
+            422,
+            'You have already reviewed this booking.',
+        );
 
         abort_if($reviewee === null, 422, 'Booking has no counterparty to review.');
 

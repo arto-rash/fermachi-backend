@@ -155,6 +155,10 @@ class ListingDiscoveryController extends Controller
             abort_unless($user && ($user->id === $listing->provider_id || $user->isAdmin()), 404);
         }
 
+        // HƏRRAC (disabled): an auction lot has no public page while
+        // auctions are off. Remove this line to bring them back.
+        abort_if($listing->isAuction(), 404);
+
         $this->recordView($request, $listing);
 
         return ListingResource::make(

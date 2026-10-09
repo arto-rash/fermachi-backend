@@ -35,6 +35,7 @@ class AuctionCreationTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->markTestSkipped('HƏRRAC (disabled): auctions are switched off. Remove this line to bring them back.');
         $this->seed(RoleSeeder::class);
         $this->seed(CatalogSeeder::class);
 

@@ -176,14 +176,16 @@ class AdminInboxTest extends TestCase
             'listings_pending' => 2,
             'support_awaiting' => 0,
             'bookings_attention' => 1,
-            'auctions_attention' => 1,
-            'total' => 4,
+            // HƏRRAC (disabled): the draft sale counted 1 (total 4) while auctions ran.
+            'auctions_attention' => 0,
+            'total' => 3,
         ]]);
 
         $this->getJson('/api/admin/inbox')->assertOk()
             ->assertJsonCount(2, 'data.listings')
             ->assertJsonPath('data.bookings.0.attention_reason', 'overdue_start')
-            ->assertJsonCount(1, 'data.sales');
+            // HƏRRAC (disabled): was 1.
+            ->assertJsonCount(0, 'data.sales');
 
         $this->getJson('/api/admin/bookings?attention=1')->assertOk()
             ->assertJsonCount(1, 'data')

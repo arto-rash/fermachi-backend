@@ -1,0 +1,170 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Enums\AdminAction;
+use App\Enums\ApprovalState;
+use App\Http\Controllers\Concerns\Paginates;
+use App\Http\Controllers\Controller;
+use App\Http\Resources\OperatorProfileResource;
+use App\Http\Resources\TractorServiceResource;
+use App\Http\Resources\UserResource;
+use App\Models\Equipment;
+use App\Models\Setting;
+use App\Models\TractorService;
+use App\Models\User;
+use App\Notifications\TractorAccountNotification;
+use App\Support\AdminAudit;
+use App\Support\AdminInbox;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+
+/**
+ * @group Admin
+ *
+ * The tractor side for admins (FLOWS.md "Traktor işi" → Admin): approving
+ * owners (company + VÖEN) and operators (licence), and the reference prices
+ * and fuel price the planning and the order wizard use. Every decision lands
+ * in the action log.
+ */
+class AdminTractorController extends Controller
+{
+    use Paginates;
+
+    /** Owners and operators waiting for review, longest-waiting first. */
+    public function approvals(Request $request): JsonResponse
+    {
+        $request->validate(['type' => ['nullable', Rule::in(['owner', 'operator'])]]);
+        $query = AdminInbox::pendingApprovals()->with(['sellerProfile', 'operatorProfile.machineTypes']);
+        match ($request->string('type')->toString()) {
+            'owner' => $query->where('owner_status', ApprovalState::Pending->value),
+            'operator' => $query->where('operator_status', ApprovalState::Pending->value),
+            default => null,
+        };
+        $page = $query->paginate($this->perPage($request));
+
+        return response()->json([
+            'data' => $page->getCollection()->map(fn (User $u) => self::approvalRow($request, $u))->values(),
+            'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'per_page' => $page->perPage(), 'total' => $page->total()],
+        ]);
+    }
+
+    /** The tractor side of one account, for the user page and the review. */
+    public function account(Request $request, User $user): JsonResponse
+    {
+        $user->load(['sellerProfile', 'operatorProfile.machineTypes']);
+
+        return response()->json(['data' => self::approvalRow($request, $user)]);
+    }
+
+    public function decide(Request $request, User $user, string $side, string $decision): JsonResponse
+    {
+        abort_unless(in_array($side, ['owner', 'operator'], true) && in_array($decision, ['approve', 'reject'], true), 404);
+        $flag = $side === 'owner' ? 'is_tractor_owner' : 'is_operator';
+        abort_unless((bool) $user->{$flag}, 422, __('messages.tractor_not_applied'));
+
+        $reason = null;
+        if ($decision === 'reject') {
+            $reason = $request->validate(['reason' => ['required', 'string', 'max:300']])['reason'];
+        }
+        $approved = $decision === 'approve';
+        $user->forceFill([
+            "{$side}_status" => $approved ? ApprovalState::Approved : ApprovalState::Rejected,
+            "{$side}_reviewed_at" => now(),
+            "{$side}_rejection_reason" => $reason,
+        ])->save();
+
+        $action = match ([$side, $approved]) {
+            ['owner', true] => AdminAction::OwnerApproved,
+            ['owner', false] => AdminAction::OwnerRejected,
+            ['operator', true] => AdminAction::OperatorApproved,
+            default => AdminAction::OperatorRejected,
+        };
+        AdminAudit::record($request->user(), $action, AdminAudit::USER, $user->id, $user->name, array_filter(['reason' => $reason]));
+        $user->notify(new TractorAccountNotification($side.($approved ? '_approved' : '_rejected'), $reason));
+
+        $user->load(['sellerProfile', 'operatorProfile.machineTypes']);
+
+        return response()->json(['data' => self::approvalRow($request, $user)]);
+    }
+
+    /** All works (inactive too) and the fuel price. */
+    public function services(): JsonResponse
+    {
+        return response()->json([
+            'data' => TractorServiceResource::collection(TractorService::with('category.parent')->orderBy('sort_order')->get()),
+            'fuel_price_per_l' => TractorService::fuelPrice(),
+        ]);
+    }
+
+    public function updateService(Request $request, TractorService $service): TractorServiceResource
+    {
+        $data = $request->validate([
+            'reference_price_per_ha' => ['sometimes', 'numeric', 'min:0', 'max:100000'],
+            'fuel_l_per_ha' => ['sometimes', 'numeric', 'min:0', 'max:1000'],
+            'operator_rate_per_ha' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100000'],
+            'is_active' => ['sometimes', 'boolean'],
+        ]);
+        $before = $service->only(array_keys($data));
+        $service->update($data);
+        $changes = collect($data)
+            ->filter(fn ($v, $k) => (string) $before[$k] !== (string) $service->{$k})
+            // Numbers as numbers in the log ("67 → 70", not "67.00 → 70.00").
+            ->map(fn ($v, $k) => ['from' => $this->plain($before[$k]), 'to' => $this->plain($service->{$k})])
+            ->all();
+        if ($changes !== []) {
+            AdminAudit::record($request->user(), AdminAction::TractorServiceUpdated, AdminAudit::TRACTOR_SERVICE, $service->id, $service->category?->name, ['changes' => $changes]);
+        }
+
+        return TractorServiceResource::make($service->load('category.parent'));
+    }
+
+    public function updateSettings(Request $request): JsonResponse
+    {
+        $data = $request->validate(['fuel_price_per_l' => ['required', 'numeric', 'min:0', 'max:100']]);
+        $before = TractorService::fuelPrice();
+        Setting::putValue('tractor.fuel_price_per_l', (float) $data['fuel_price_per_l']);
+        if ($before !== (float) $data['fuel_price_per_l']) {
+            AdminAudit::record($request->user(), AdminAction::SettingsTractorUpdated, AdminAudit::SETTINGS, null, null, [
+                'changes' => ['fuel_price_per_l' => ['from' => $before, 'to' => (float) $data['fuel_price_per_l']]],
+            ]);
+        }
+
+        return response()->json(['fuel_price_per_l' => TractorService::fuelPrice()]);
+    }
+
+    /**
+     * One account's tractor side (also the inbox preview rows).
+     *
+     * @return array<string, mixed>
+     */
+    public static function approvalRow(Request $request, User $u): array
+    {
+        return [
+            'user' => UserResource::make($u)->resolve($request),
+            'tractor_strikes' => (int) $u->tractor_strikes,
+            'owner' => $u->is_tractor_owner ? [
+                'status' => $u->owner_status?->value ?? 'none',
+                'business_name' => $u->sellerProfile?->business_name,
+                'voen' => $u->sellerProfile?->voen,
+                'tractors' => Equipment::where('user_id', $u->id)->whereHas('category', fn ($c) => $c->where('slug', 'tractor'))->count(),
+                'reviewed_at' => $u->owner_reviewed_at?->toIso8601String(),
+                'rejection_reason' => $u->owner_rejection_reason,
+                'submitted_at' => $u->sellerProfile?->updated_at?->toIso8601String(),
+            ] : null,
+            'operator' => $u->is_operator ? [
+                'status' => $u->operator_status?->value ?? 'none',
+                'profile' => $u->operatorProfile ? OperatorProfileResource::make($u->operatorProfile)->resolve($request) : null,
+                'reviewed_at' => $u->operator_reviewed_at?->toIso8601String(),
+                'rejection_reason' => $u->operator_rejection_reason,
+                'submitted_at' => $u->operatorProfile?->updated_at?->toIso8601String(),
+            ] : null,
+        ];
+    }
+
+    private function plain(mixed $v): mixed
+    {
+        return is_string($v) && is_numeric($v) ? (float) $v : $v;
+    }
+}

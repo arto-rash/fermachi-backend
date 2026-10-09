@@ -31,6 +31,24 @@ class StoreEquipmentRequest extends FormRequest
             'last_lng' => ['nullable', 'numeric', 'between:-180,180'],
             'is_active' => ['nullable', 'boolean'],
             'notes' => ['nullable', 'string', 'max:1000'],
+            // Tractor details (FLOWS.md "Traktor işi").
+            'make' => ['nullable', 'string', 'max:80'],
+            'model' => ['nullable', 'string', 'max:80'],
+            'year' => ['nullable', 'integer', 'between:1950,'.((int) date('Y') + 1)],
+            'horsepower' => ['nullable', 'integer', 'between:5,2000'],
+            'plate_number' => ['nullable', 'string', 'max:32'],
+            'photos' => ['nullable', 'array', 'max:8'],
+            'photos.*' => ['string', 'max:2048'],
+            'base_lat' => ['nullable', 'numeric', 'between:-90,90', 'required_with:base_lng'],
+            'base_lng' => ['nullable', 'numeric', 'between:-180,180', 'required_with:base_lat'],
+            'service_radius_km' => ['nullable', 'integer', 'between:1,500'],
+            'ha_per_day' => ['nullable', 'numeric', 'min:0', 'max:1000'],
+            // The works this machine does, each with its own rate and pace.
+            // Replaces function_ids when sent.
+            'services' => ['nullable', 'array'],
+            'services.*.category_id' => ['required', 'integer', 'exists:categories,id'],
+            'services.*.price_per_ha' => ['nullable', 'numeric', 'min:0', 'max:100000'],
+            'services.*.ha_per_day' => ['nullable', 'numeric', 'min:0', 'max:1000'],
         ];
     }
 }

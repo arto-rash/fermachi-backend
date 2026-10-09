@@ -31,7 +31,9 @@ class UnitedPaymentGateway implements PaymentGateway
         // booking; the platform's cut is whatever the buyer paid above it.
         $payout = $booking?->providerNet()
             ?? round($amount * (1 - (float) config('marketplace.commission_rate', 0.20)), 2);
-        $commission = round($amount - $payout, 2);
+        // Tractor jobs: the operator's share comes out of the same escrow.
+        $operatorPay = $payment->booking?->isTractorJob() ? $payment->booking->operatorPay() : 0.0;
+        $commission = round($amount - $payout - $operatorPay, 2);
 
         $ref = $payment->reference;
         $frontend = rtrim((string) config('app.frontend_url'), '/');
@@ -65,6 +67,8 @@ class UnitedPaymentGateway implements PaymentGateway
             'status' => PaymentStatus::Processing->value,
             'commission_amount' => $commission,
             'payout_amount' => $payout,
+            'operator_id' => $operatorPay > 0 ? $payment->booking->operator_id : null,
+            'operator_payout_amount' => $payment->booking?->isTractorJob() ? $operatorPay : null,
             'metadata' => array_merge($payment->metadata ?? [], [
                 'checkout_url' => $res['url'] ?? null,
                 'client_order_id' => $ref,
@@ -122,7 +126,7 @@ class UnitedPaymentGateway implements PaymentGateway
 
     public function refund(Payment $payment, ?float $amount = null): Payment
     {
-        $amount ??= (float) $payment->amount;
+        $amount ??= (float) $payment->amount - (float) $payment->refunded_amount;
 
         $res = $this->client->refund($payment->provider_reference, $amount);
         if ($this->classify($res) !== 'approved') {
@@ -130,8 +134,8 @@ class UnitedPaymentGateway implements PaymentGateway
         }
 
         $payment->forceFill([
-            'status' => PaymentStatus::Refunded->value,
-            'refunded_amount' => $amount,
+            'status' => $this->refundedStatus($payment, $amount),
+            'refunded_amount' => round((float) $payment->refunded_amount + $amount, 2),
             'refunded_at' => now(),
             'metadata' => array_merge($payment->metadata ?? [], ['refund_response' => $res]),
         ])->save();
@@ -159,5 +163,16 @@ class UnitedPaymentGateway implements PaymentGateway
         Log::info('United Payment: unclassified status', ['status' => $s, 'response' => $res]);
 
         return 'pending';
+    }
+
+    /**
+     * A full refund ends the payment; a partial one (a tractor job billed on
+     * fewer hectares than were paid) leaves the rest where it was.
+     */
+    private function refundedStatus(Payment $payment, float $amount): string
+    {
+        $left = (float) $payment->amount - (float) $payment->refunded_amount - $amount;
+
+        return $left > 0.009 ? $payment->status->value : PaymentStatus::Refunded->value;
     }
 }

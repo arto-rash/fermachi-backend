@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Database\Factories\EquipmentFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -15,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  */
 class Equipment extends Model
 {
-    /** @use HasFactory<\Database\Factories\EquipmentFactory> */
+    /** @use HasFactory<EquipmentFactory> */
     use HasFactory;
 
     // "equipment" is uncountable – pin the table so it never pluralises oddly.
@@ -38,6 +39,16 @@ class Equipment extends Model
         'last_location_at',
         'is_active',
         'notes',
+        'make',
+        'model',
+        'year',
+        'horsepower',
+        'plate_number',
+        'photos',
+        'base_lat',
+        'base_lng',
+        'service_radius_km',
+        'ha_per_day',
     ];
 
     protected function casts(): array
@@ -47,6 +58,10 @@ class Equipment extends Model
             'last_lng' => 'decimal:7',
             'last_location_at' => 'datetime',
             'is_active' => 'boolean',
+            'photos' => 'array',
+            'base_lat' => 'decimal:7',
+            'base_lng' => 'decimal:7',
+            'ha_per_day' => 'decimal:2',
         ];
     }
 
@@ -64,7 +79,9 @@ class Equipment extends Model
     /** Service categories this machine can perform. */
     public function functions(): BelongsToMany
     {
-        return $this->belongsToMany(Category::class, 'equipment_function', 'equipment_id', 'category_id');
+        return $this->belongsToMany(Category::class, 'equipment_function', 'equipment_id', 'category_id')
+            // A tractor's own rate and pace for each work it does.
+            ->withPivot(['price_per_ha', 'ha_per_day']);
     }
 
     public function scopeActive(Builder $q): Builder

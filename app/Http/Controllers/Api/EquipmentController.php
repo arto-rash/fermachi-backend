@@ -33,7 +33,15 @@ class EquipmentController extends Controller
      * "Other") accept any service. Mirrored in the mobile + web forms.
      */
     protected const TYPE_FUNCTIONS = [
-        'tractor' => ['plowing', 'harrowing', 'planting', 'spraying', 'baling', 'transport'],
+        'tractor' => [
+            'plowing', 'harrowing', 'planting', 'spraying', 'baling', 'transport', 'soil-cultivation',
+            // The tractor works (TractorServiceSeeder), each under one of the roots above.
+            'primary-ploughing', 'second-ploughing', 'chisel', 'ripper',
+            'harrow', 'rotary-harrow', 'tandem-disc',
+            'cotton-sowing', 'cotton-resowing',
+            'crop-spraying', 'fertilizer-spreading',
+            'cultivation', 'rotary-cultivator', 'ridging', 'furrowing', 'residue-mulching',
+        ],
         'harvester' => ['harvesting'],
         'drone' => ['spraying'],
         'sprayer-rig' => ['spraying'],
@@ -51,8 +59,8 @@ class EquipmentController extends Controller
     {
         $equipment = DB::transaction(function () use ($request) {
             $data = $request->validated();
-            $equipment = $request->user()->equipment()->create(Arr::except($data, ['function_ids']));
-            $equipment->functions()->sync($this->serviceFunctionIds($data['function_ids'] ?? [], $data['category_id'] ?? null));
+            $equipment = $request->user()->equipment()->create($this->attributes($data, $request));
+            $this->syncFunctions($equipment, $data);
 
             return $equipment;
         });
@@ -75,12 +83,8 @@ class EquipmentController extends Controller
 
         DB::transaction(function () use ($request, $equipment) {
             $data = $request->validated();
-            $equipment->update(Arr::except($data, ['function_ids']));
-            if (array_key_exists('function_ids', $data)) {
-                $equipment->functions()->sync(
-                    $this->serviceFunctionIds($data['function_ids'] ?? [], $equipment->category_id)
-                );
-            }
+            $equipment->update(Arr::except($data, ['function_ids', 'services']));
+            $this->syncFunctions($equipment, $data);
         });
 
         return EquipmentResource::make($equipment->load(['category', 'functions']));
@@ -92,6 +96,36 @@ class EquipmentController extends Controller
         $equipment->delete();
 
         return response()->json(null, 204);
+    }
+
+    /** New machines work from their owner's home until a base is set. */
+    protected function attributes(array $data, Request $request): array
+    {
+        $attrs = Arr::except($data, ['function_ids', 'services']);
+        if (! isset($attrs['base_lat']) && $request->user()->home_lat !== null) {
+            $attrs['base_lat'] = $request->user()->home_lat;
+            $attrs['base_lng'] = $request->user()->home_lng;
+        }
+
+        return $attrs;
+    }
+
+    /**
+     * The works a machine does. `services` (with a rate and pace each) wins
+     * over the older bare `function_ids`; neither sent leaves them as they are.
+     */
+    protected function syncFunctions(Equipment $equipment, array $data): void
+    {
+        if (array_key_exists('services', $data)) {
+            $rows = collect($data['services'] ?? [])->keyBy('category_id');
+            $allowed = $this->serviceFunctionIds($rows->keys()->all(), $equipment->category_id);
+            $equipment->functions()->sync(collect($allowed)->mapWithKeys(fn ($id) => [$id => [
+                'price_per_ha' => $rows[$id]['price_per_ha'] ?? null,
+                'ha_per_day' => $rows[$id]['ha_per_day'] ?? null,
+            ]])->all());
+        } elseif (array_key_exists('function_ids', $data)) {
+            $equipment->functions()->sync($this->serviceFunctionIds($data['function_ids'] ?? [], $equipment->category_id));
+        }
     }
 
     /**

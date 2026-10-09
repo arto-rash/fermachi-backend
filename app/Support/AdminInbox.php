@@ -2,9 +2,11 @@
 
 namespace App\Support;
 
+use App\Enums\ApprovalState;
 use App\Enums\ApprovalStatus;
 use App\Enums\AuctionEventStatus;
 use App\Enums\AuctionStatus;
+use App\Enums\BookingKind;
 use App\Enums\BookingStatus;
 use App\Enums\PaymentStatus;
 use App\Models\Auction;
@@ -12,6 +14,7 @@ use App\Models\AuctionEvent;
 use App\Models\Booking;
 use App\Models\Listing;
 use App\Models\SupportThread;
+use App\Models\User;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -54,6 +57,20 @@ class AdminInbox
             order by m.created_at desc, m.id desc limit 1) = support_threads.user_id';
     }
 
+    /**
+     * Owners (company + VÖEN) and operators (licence) waiting for an admin,
+     * longest-waiting first. One row per person, even when both are pending.
+     */
+    public static function pendingApprovals(): Builder
+    {
+        return User::query()
+            ->where(fn ($q) => $q
+                ->where(fn ($o) => $o->where('is_tractor_owner', true)->where('owner_status', ApprovalState::Pending->value))
+                ->orWhere(fn ($o) => $o->where('is_operator', true)->where('operator_status', ApprovalState::Pending->value)))
+            ->orderBy('updated_at')
+            ->orderBy('id');
+    }
+
     /** Bookings matching any attention rule. */
     public static function bookingsNeedingAttention(): Builder
     {
@@ -82,14 +99,17 @@ class AdminInbox
             ->where('starts_at', '<', now()->addDays((int) config('marketplace.admin.sale_unpublished_days')));
     }
 
-    /** @return array{listings_pending:int, support_awaiting:int, bookings_attention:int, auctions_attention:int, total:int} */
+    /** @return array{listings_pending:int, support_awaiting:int, bookings_attention:int, auctions_attention:int, approvals_pending:int, total:int} */
     public static function counts(): array
     {
         $counts = [
             'listings_pending' => self::pendingListings()->count(),
             'support_awaiting' => self::awaitingSupport()->count(),
             'bookings_attention' => self::bookingsNeedingAttention()->count(),
-            'auctions_attention' => self::auctionsNeedingAttention()->count() + self::unpublishedSales()->count(),
+            // HƏRRAC (disabled): restore
+            // self::auctionsNeedingAttention()->count() + self::unpublishedSales()->count()
+            'auctions_attention' => 0,
+            'approvals_pending' => self::pendingApprovals()->count(),
         ];
 
         return $counts + ['total' => array_sum($counts)];
@@ -162,6 +182,27 @@ class AdminInbox
                     ->where('created_at', '>=', now()->subDays((int) $cfg['failed_payment_days'])))
                 ->whereDoesntHave('payments', $funded),
 
+            // Tractor jobs (FLOWS.md "Traktor işi"): days from the start and
+            // still no operator, past the payment date, or nobody offered.
+            'tractor_no_operator' => fn (Builder $q) => $q
+                ->where('kind', BookingKind::TractorJob->value)
+                ->whereIn('status', [BookingStatus::Accepted->value, BookingStatus::Scheduled->value])
+                ->whereNull('operator_id')
+                ->whereDate('start_date', '<=', now('Asia/Baku')->addDays((int) $cfg['tractor_alert_days'])->toDateString()),
+
+            'tractor_unfunded' => fn (Builder $q) => $q
+                ->where('kind', BookingKind::TractorJob->value)
+                ->where('status', BookingStatus::Accepted->value)
+                ->whereNotNull('operator_id')
+                ->where('funding_due_at', '<', now())
+                ->whereDoesntHave('payments', $funded),
+
+            'tractor_no_offers' => fn (Builder $q) => $q
+                ->where('kind', BookingKind::TractorJob->value)
+                ->where('status', BookingStatus::Pending->value)
+                ->whereDate('window_start', '<=', now('Asia/Baku')->addDays((int) $cfg['tractor_alert_days'])->toDateString())
+                ->whereDoesntHave('offers', fn ($o) => $o->where('status', 'pending')),
+
             // Money is held, the start time is well past, the job has not started.
             'overdue_start' => fn (Builder $q) => $q
                 ->whereIn('status', [BookingStatus::Accepted->value, BookingStatus::Scheduled->value])
@@ -173,6 +214,7 @@ class AdminInbox
             // orders are left out: auctions:sweep lapses those on its own.
             'unfunded_past_start' => fn (Builder $q) => $q
                 ->whereIn('status', [BookingStatus::Accepted->value, BookingStatus::Scheduled->value])
+                ->where('kind', '!=', BookingKind::TractorJob->value)
                 ->whereNull('auction_id')
                 ->whereNotNull('agreed_price')
                 ->where('scheduled_for', '<', now())

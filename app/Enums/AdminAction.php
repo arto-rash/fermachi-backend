@@ -21,6 +21,11 @@ enum AdminAction: string
     case UserSuspended = 'user.suspended';
     case UserReactivated = 'user.reactivated';
     case UserRestored = 'user.restored';
+    case OwnerApproved = 'user.owner_approved';
+    case OwnerRejected = 'user.owner_rejected';
+    case OperatorApproved = 'user.operator_approved';
+    case OperatorRejected = 'user.operator_rejected';
+    case TractorServiceUpdated = 'tractor_service.updated';
     case SupportReplied = 'support.replied';
     case SupportResolved = 'support.resolved';
     case ConversationReplied = 'conversation.replied';
@@ -29,6 +34,7 @@ enum AdminAction: string
     case BannerDeleted = 'banner.deleted';
     case LegalUpdated = 'legal.updated';
     case SettingsContactUpdated = 'settings.contact_updated';
+    case SettingsTractorUpdated = 'settings.tractor_updated';
 
     public static function values(): array
     {

@@ -6,10 +6,11 @@ use App\Http\Controllers\Api\AdminConversationController;
 use App\Http\Controllers\Api\AdminInboxController;
 use App\Http\Controllers\Api\AdminListingController;
 use App\Http\Controllers\Api\AdminStatsController;
+use App\Http\Controllers\Api\AdminTractorController;
 use App\Http\Controllers\Api\AiConversationController;
 use App\Http\Controllers\Api\AiSubscriptionController;
-use App\Http\Controllers\Api\AuctionController;
-use App\Http\Controllers\Api\AuctionEventController;
+// use App\Http\Controllers\Api\AuctionController; // HƏRRAC (disabled)
+// use App\Http\Controllers\Api\AuctionEventController; // HƏRRAC (disabled)
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BannerController;
 use App\Http\Controllers\Api\BillingController;
@@ -34,6 +35,9 @@ use App\Http\Controllers\Api\SellerProfileController;
 use App\Http\Controllers\Api\SimaController;
 use App\Http\Controllers\Api\SiteSettingsController;
 use App\Http\Controllers\Api\SupportController;
+use App\Http\Controllers\Api\TractorAccountController;
+use App\Http\Controllers\Api\OperatorInviteController;
+use App\Http\Controllers\Api\TractorJobController;
 use App\Http\Controllers\Api\UnitedPaymentWebhookController;
 use App\Http\Controllers\Api\UnitedTokenPaymentController;
 use App\Http\Controllers\Api\UploadController;
@@ -56,6 +60,8 @@ Route::prefix('auth')->group(function () {
 
 // Public catalog + discovery
 Route::get('cities', [CityController::class, 'index']);
+// Tractor works and their reference prices (public: farmers see them before signing in).
+Route::get('tractor-services', [TractorAccountController::class, 'services']);
 Route::get('categories', [CategoryController::class, 'index']);
 Route::get('categories/{category}', [CategoryController::class, 'show']);
 
@@ -73,13 +79,14 @@ Route::get('listings/{listing}/contact', [ListingContactController::class, 'show
 // watch a lot close live; bidding needs an account (below).
 // Sales: the dated catalogues lots belong to, and the countdown buyers plan
 // around. Browsing a sale and its lots is public.
-Route::get('auction-events', [AuctionEventController::class, 'index']);
-Route::get('auction-events/{event}', [AuctionEventController::class, 'show']);
-Route::get('auction-events/{event}/lots', [AuctionEventController::class, 'lots']);
+// HƏRRAC (disabled): auctions are switched off; uncomment to bring them back.
+// Route::get('auction-events', [AuctionEventController::class, 'index']);
+// Route::get('auction-events/{event}', [AuctionEventController::class, 'show']);
+// Route::get('auction-events/{event}/lots', [AuctionEventController::class, 'lots']);
 
-Route::get('auctions', [AuctionController::class, 'index']);
-Route::get('auctions/{auction}', [AuctionController::class, 'show']);
-Route::get('auctions/{auction}/bids', [AuctionController::class, 'bids']);
+// Route::get('auctions', [AuctionController::class, 'index']);
+// Route::get('auctions/{auction}', [AuctionController::class, 'show']);
+// Route::get('auctions/{auction}/bids', [AuctionController::class, 'bids']);
 
 // Public promo banners for the dashboard carousel (empty list = render nothing)
 Route::get('banners', [BannerController::class, 'index']);
@@ -122,6 +129,11 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Seller (təchizatçı) business identity — one per member, upserted.
     Route::get('seller-profile', [SellerProfileController::class, 'show']);
+    // Tractor side: an owner's company, an operator's profile (admin approves both).
+    Route::put('owner-profile', [TractorAccountController::class, 'submitOwner']);
+    Route::get('owner/planning', [TractorAccountController::class, 'planning']);
+    Route::get('operator-profile', [TractorAccountController::class, 'showOperator']);
+    Route::put('operator-profile', [TractorAccountController::class, 'saveOperator']);
     Route::put('seller-profile', [SellerProfileController::class, 'store']);
 
     // Equipment / machinery (user-owned). Owning matching equipment gates
@@ -134,6 +146,23 @@ Route::middleware('auth:sanctum')->group(function () {
     // Bookings (lifecycle endpoints scoped by policy). Placing an order and
     // claiming an open request are transactions, so they need a confirmed phone.
     Route::get('bookings', [BookingController::class, 'index']);
+    // Tractor jobs (FLOWS.md "Traktor işi").
+    Route::post('tractor-jobs', [TractorJobController::class, 'store'])->middleware('verified');
+    Route::get('tractor-jobs/nearby', [TractorJobController::class, 'nearby']);
+    Route::get('tractor-jobs/{booking}/offers', [TractorJobController::class, 'offers']);
+    Route::post('tractor-jobs/{booking}/offers', [TractorJobController::class, 'storeOffer'])->middleware('verified');
+    Route::patch('job-offers/{offer}', [TractorJobController::class, 'updateOffer']);
+    Route::patch('job-offers/{offer}/withdraw', [TractorJobController::class, 'withdrawOffer']);
+    Route::patch('job-offers/{offer}/accept', [TractorJobController::class, 'acceptOffer']);
+    Route::patch('tractor-jobs/{booking}/propose-dates', [TractorJobController::class, 'proposeDates']);
+    Route::patch('tractor-jobs/{booking}/agree-dates', [TractorJobController::class, 'agreeDates']);
+    Route::get('tractor-jobs/{booking}/operators', [OperatorInviteController::class, 'candidates']);
+    Route::post('tractor-jobs/{booking}/invites', [OperatorInviteController::class, 'store'])->middleware('verified');
+    Route::patch('tractor-jobs/{booking}/operator/withdraw', [OperatorInviteController::class, 'withdraw']);
+    Route::get('operator-invites', [OperatorInviteController::class, 'index']);
+    Route::patch('operator-invites/{invite}/accept', [OperatorInviteController::class, 'accept'])->middleware('verified');
+    Route::patch('operator-invites/{invite}/decline', [OperatorInviteController::class, 'decline']);
+    Route::patch('operator-invites/{invite}/cancel', [OperatorInviteController::class, 'cancel']);
     Route::post('bookings', [BookingController::class, 'store'])->middleware('verified');
     Route::get('bookings/{booking}', [BookingController::class, 'show']);
     Route::patch('bookings/{booking}/claim', [BookingController::class, 'claim'])->middleware('verified');
@@ -152,15 +181,16 @@ Route::middleware('auth:sanctum')->group(function () {
     // Auctions: bidding and the seller's decisions are transactions (verified
     // phone); watching is not. Creation rides on POST provider/listings with
     // sale_mode=auction.
-    Route::get('me/auctions', [AuctionController::class, 'mine']);
-    Route::post('auctions/{auction}/bids', [AuctionController::class, 'bid'])->middleware(['verified', 'throttle:30,1']);
-    Route::post('auctions/{auction}/buy-now', [AuctionController::class, 'buyNow'])->middleware(['verified', 'throttle:10,1']);
-    Route::post('auctions/{auction}/watch', [AuctionController::class, 'watch']);
-    Route::delete('auctions/{auction}/watch', [AuctionController::class, 'unwatch']);
-    Route::patch('auctions/{auction}/cancel', [AuctionController::class, 'cancel']);
-    Route::patch('auctions/{auction}/accept-reserve', [AuctionController::class, 'acceptReserve'])->middleware('verified');
-    Route::patch('auctions/{auction}/decline-reserve', [AuctionController::class, 'declineReserve']);
-    Route::patch('auctions/{auction}/relist', [AuctionController::class, 'relist'])->middleware('verified');
+    // HƏRRAC (disabled): auctions are switched off; uncomment to bring them back.
+//     Route::get('me/auctions', [AuctionController::class, 'mine']);
+//     Route::post('auctions/{auction}/bids', [AuctionController::class, 'bid'])->middleware(['verified', 'throttle:30,1']);
+//     Route::post('auctions/{auction}/buy-now', [AuctionController::class, 'buyNow'])->middleware(['verified', 'throttle:10,1']);
+//     Route::post('auctions/{auction}/watch', [AuctionController::class, 'watch']);
+//     Route::delete('auctions/{auction}/watch', [AuctionController::class, 'unwatch']);
+//     Route::patch('auctions/{auction}/cancel', [AuctionController::class, 'cancel']);
+//     Route::patch('auctions/{auction}/accept-reserve', [AuctionController::class, 'acceptReserve'])->middleware('verified');
+//     Route::patch('auctions/{auction}/decline-reserve', [AuctionController::class, 'declineReserve']);
+//     Route::patch('auctions/{auction}/relist', [AuctionController::class, 'relist'])->middleware('verified');
 
     // Payments
     Route::get('payments/{payment}', [PaymentController::class, 'show']);
@@ -242,6 +272,14 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::patch('users/{user}/suspend', [AdminController::class, 'suspendUser'])->withTrashed();
         Route::patch('users/{user}/reactivate', [AdminController::class, 'reactivateUser'])->withTrashed();
         Route::patch('users/{user}/restore', [AdminController::class, 'restoreUser'])->withTrashed();
+        // Tractor side: owner/operator approvals, reference prices, fuel price.
+        Route::get('tractor/approvals', [AdminTractorController::class, 'approvals']);
+        Route::get('users/{user}/tractor', [AdminTractorController::class, 'account']);
+        Route::patch('users/{user}/tractor/{side}/{decision}', [AdminTractorController::class, 'decide'])
+            ->whereIn('side', ['owner', 'operator'])->whereIn('decision', ['approve', 'reject']);
+        Route::get('tractor/services', [AdminTractorController::class, 'services']);
+        Route::patch('tractor/services/{service}', [AdminTractorController::class, 'updateService']);
+        Route::put('tractor/settings', [AdminTractorController::class, 'updateSettings']);
         Route::get('bookings', [AdminController::class, 'bookings']);
         Route::get('bookings/{booking}', [AdminController::class, 'showBooking']);
         Route::get('payments', [AdminController::class, 'payments']);
@@ -249,11 +287,12 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('stats/traffic', [AdminStatsController::class, 'traffic']);
         Route::get('stats/listings', [AdminStatsController::class, 'listings']);
         Route::get('stats/visitors', [AdminStatsController::class, 'visitors']);
-        Route::get('auctions', [AuctionController::class, 'adminIndex']);
-        Route::get('auction-events', [AuctionEventController::class, 'adminIndex']);
-        Route::post('auction-events', [AuctionEventController::class, 'store']);
-        Route::patch('auction-events/{event}', [AuctionEventController::class, 'update']);
-        Route::patch('auction-events/{event}/publish', [AuctionEventController::class, 'publish']);
+        // HƏRRAC (disabled): auctions are switched off; uncomment to bring them back.
+//         Route::get('auctions', [AuctionController::class, 'adminIndex']);
+//         Route::get('auction-events', [AuctionEventController::class, 'adminIndex']);
+//         Route::post('auction-events', [AuctionEventController::class, 'store']);
+//         Route::patch('auction-events/{event}', [AuctionEventController::class, 'update']);
+//         Route::patch('auction-events/{event}/publish', [AuctionEventController::class, 'publish']);
         // Staff posting stock: Fermachi's own, or a member's taken by phone.
         // Live at once, since an admin is the approver.
         Route::post('listings', [AdminListingController::class, 'store']);
@@ -268,7 +307,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::patch('listings/{listing}/reject', [AdminController::class, 'rejectListing']);
         // How many times this lot may go to auction. The seller is capped at
         // the house limit; raising it is an admin decision and is recorded.
-        Route::patch('listings/{listing}/auction-runs', [AdminController::class, 'setAuctionRuns']);
+        // HƏRRAC (disabled): auctions are switched off; uncomment to bring them back.
+//         Route::patch('listings/{listing}/auction-runs', [AdminController::class, 'setAuctionRuns']);
         Route::get('support', [SupportController::class, 'adminIndex']);
         Route::get('support/{thread}', [SupportController::class, 'adminShow']);
         Route::post('support/{thread}/messages', [SupportController::class, 'adminReply']);

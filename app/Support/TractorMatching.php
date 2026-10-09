@@ -1,0 +1,193 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\Booking;
+use App\Models\Category;
+use App\Models\Equipment;
+use App\Models\OperatorInvite;
+use App\Models\TractorService;
+use App\Models\User;
+use Illuminate\Support\Collection;
+
+/**
+ * Who can take a tractor job (FLOWS.md "Traktor işi"): approved owners with an
+ * active tractor that does the work (or its parent), based within its own
+ * radius of the job, not priced far above the farmer's range.
+ */
+class TractorMatching
+{
+    /** Kilometres between two points (haversine). */
+    public static function distanceKm(float $lat1, float $lng1, float $lat2, float $lng2): float
+    {
+        $r = 6371;
+        $dLat = deg2rad($lat2 - $lat1);
+        $dLng = deg2rad($lng2 - $lng1);
+        $a = sin($dLat / 2) ** 2 + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($dLng / 2) ** 2;
+
+        return $r * 2 * atan2(sqrt($a), sqrt(1 - $a));
+    }
+
+    /**
+     * Active tractors (with owner) that can do this job, each with its
+     * `distance_km` and its `rate` for the work, nearest first.
+     *
+     * @return Collection<int, Equipment>
+     */
+    public static function tractorsFor(Booking $job, ?User $owner = null): Collection
+    {
+        if ($job->location_lat === null || $job->category_id === null) {
+            return collect();
+        }
+        $works = Category::ancestorIds($job->category_id);
+        $tolerance = (float) config('marketplace.tractor.rate_tolerance');
+        $max = $job->price_max_per_ha !== null ? (float) $job->price_max_per_ha * $tolerance : null;
+
+        return Equipment::query()
+            ->active()
+            ->whereHas('category', fn ($c) => $c->where('slug', 'tractor'))
+            ->whereNotNull('base_lat')
+            ->where('user_id', '!=', $job->customer_id)
+            ->when($owner, fn ($q) => $q->where('user_id', $owner->id))
+            ->whereHas('user', fn ($u) => $u->where('is_tractor_owner', true)->where('owner_status', 'approved')->where('is_active', true))
+            ->whereHas('functions', fn ($f) => $f->whereIn('categories.id', $works))
+            ->with(['user', 'functions' => fn ($f) => $f->whereIn('categories.id', $works)])
+            ->get()
+            ->map(function (Equipment $e) use ($job) {
+                $e->setAttribute('distance_km', round(self::distanceKm((float) $e->base_lat, (float) $e->base_lng, (float) $job->location_lat, (float) $job->location_lng), 1));
+                // The work's own rate wins over a parent's (şum over plowing).
+                $fn = $e->functions->sortByDesc(fn ($f) => $f->id === $job->category_id)->first();
+                $e->setAttribute('rate', $fn?->pivot?->price_per_ha !== null ? (float) $fn->pivot->price_per_ha : null);
+
+                return $e;
+            })
+            ->filter(fn (Equipment $e) => $e->distance_km <= $e->service_radius_km)
+            ->filter(fn (Equipment $e) => $max === null || $e->rate === null || $e->rate <= $max)
+            ->sortBy('distance_km')
+            ->values();
+    }
+
+    /**
+     * Owners to tell about a new job: one per owner (their nearest tractor),
+     * nearest first, capped.
+     *
+     * @return Collection<int, User>
+     */
+    public static function ownersFor(Booking $job): Collection
+    {
+        return self::tractorsFor($job)
+            ->unique('user_id')
+            ->take((int) config('marketplace.tractor.notify_max_recipients'))
+            ->map(fn (Equipment $e) => $e->user)
+            ->values();
+    }
+
+    /**
+     * What an owner sees on an open job: distance, the tractors of theirs that
+     * fit (rate, free on the window) and their latest offer. False when none
+     * of their tractors fits.
+     */
+    public static function decorateForOwner(Booking $job, User $owner): bool
+    {
+        $tractors = self::tractorsFor($job, $owner);
+        if ($tractors->isEmpty()) {
+            return false;
+        }
+        $job->setAttribute('distance_km', $tractors->first()->distance_km);
+        // Free = at least one day of the window left; the offer picks exact days
+        // (checked again on send), and the busy days are shown to pick around.
+        $today = now('Asia/Baku')->startOfDay();
+        $from = $job->window_start->lt($today) ? $today : $job->window_start;
+        $job->setAttribute('matching_equipment', $tractors->map(function (Equipment $e) use ($job, $from) {
+            $days = TractorAvailability::tractorDays($e->id, $from, $job->window_end);
+
+            return [
+                'id' => $e->id,
+                'name' => $e->name,
+                'rate' => $e->rate,
+                'distance_km' => $e->distance_km,
+                'free' => $days['free'],
+                'busy' => $days['busy'],
+            ];
+        })->values()->all());
+        $job->setAttribute('my_offer', $job->offers()->where('provider_id', $owner->id)->latest('id')->first());
+
+        return true;
+    }
+
+    /**
+     * Operators an owner can invite to a won job: approved and available,
+     * drive this tractor's type, the job inside their own radius, free on the
+     * job's days, not the farmer or owner, and haven't turned this job down.
+     * Best rated first, then nearest.
+     *
+     * @return Collection<int, User>
+     */
+    public static function operatorsFor(Booking $job): Collection
+    {
+        if ($job->location_lat === null || $job->start_date === null) {
+            return collect();
+        }
+        $type = $job->equipment?->category_id;
+        $declined = $job->operatorInvites()->where('status', OperatorInvite::DECLINED)->pluck('operator_id');
+
+        return User::query()
+            ->where('is_operator', true)
+            ->where('operator_status', 'approved')
+            ->where('is_active', true)
+            ->whereNotIn('id', array_filter([$job->customer_id, $job->provider_id]))
+            ->whereNotIn('id', $declined)
+            ->whereHas('operatorProfile', fn ($p) => $p->where('is_available', true)
+                ->when($type, fn ($q) => $q->whereHas('machineTypes', fn ($m) => $m->whereKey($type))))
+            ->with(['operatorProfile.machineTypes'])
+            ->get()
+            // The profile's home, else the account's.
+            ->filter(fn (User $u) => ($u->operatorProfile->home_lat ?? $u->home_lat) !== null)
+            ->map(function (User $u) use ($job) {
+                $p = $u->operatorProfile;
+                $lat = (float) ($p->home_lat ?? $u->home_lat);
+                $lng = (float) ($p->home_lng ?? $u->home_lng);
+                $u->setAttribute('distance_km', round(self::distanceKm($lat, $lng, (float) $job->location_lat, (float) $job->location_lng), 1));
+
+                return $u;
+            })
+            ->filter(fn (User $u) => $u->distance_km <= $u->operatorProfile->radius_km)
+            ->filter(fn (User $u) => TractorAvailability::operatorFree($u->id, $job->start_date, $job->end_date, $job->id))
+            ->sortBy(fn (User $u) => [-(float) $u->rating_avg, $u->distance_km])
+            ->values();
+    }
+
+    /**
+     * Categories ordered through the tractor-job flow, not as an open request
+     * (FLOWS.md "Traktor işi" → Cutover): every tractor work, and a parent
+     * whose children are all tractor works, except `legacy_request_slugs`.
+     *
+     * @return array<int, true>
+     */
+    public static function tractorFlowCategoryIds(): array
+    {
+        // Once per app instance (a request, a test).
+        if (app()->bound('tractor.flow_category_ids')) {
+            return app('tractor.flow_category_ids');
+        }
+        $works = TractorService::query()->active()->pluck('category_id')->flip()->map(fn () => true)->all();
+        $keep = (array) config('marketplace.tractor.legacy_request_slugs', []);
+        $ids = $works;
+        Category::query()->whereIn('id', Category::query()->whereIn('id', array_keys($works))->pluck('parent_id')->filter())
+            ->whereNotIn('slug', $keep)
+            ->with('children:id,parent_id')
+            ->get()
+            ->each(function (Category $parent) use (&$ids, $works) {
+                if ($parent->children->isNotEmpty() && $parent->children->every(fn ($c) => isset($works[$c->id]))) {
+                    $ids[$parent->id] = true;
+                }
+            });
+        foreach (Category::query()->whereIn('slug', $keep)->pluck('id') as $id) {
+            unset($ids[$id]);
+        }
+
+        app()->instance('tractor.flow_category_ids', $ids);
+
+        return $ids;
+    }
+}

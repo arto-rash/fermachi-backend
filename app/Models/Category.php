@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Category extends Model
 {
@@ -34,6 +35,17 @@ class Category extends Model
             'default_price_unit' => PriceUnit::class,
             'is_active' => 'boolean',
         ];
+    }
+
+    /** Reference economics, for the 16 tractor works. */
+    public function tractorService(): HasOne
+    {
+        return $this->hasOne(TractorService::class);
+    }
+
+    public function tractorServiceRow(): ?TractorService
+    {
+        return $this->tractorService()->first();
     }
 
     public function parent(): BelongsTo
@@ -115,6 +127,25 @@ class Category extends Model
                 }
             }
             $frontier = $next;
+        }
+
+        return $ids;
+    }
+
+    /**
+     * This category's id plus every ancestor's, nearest first.
+     *
+     * @return list<int>
+     */
+    public static function ancestorIds(int $categoryId): array
+    {
+        $parents = self::query()->pluck('parent_id', 'id');
+
+        $ids = [];
+        $id = $categoryId;
+        while ($id !== null && ! in_array($id, $ids, true)) {
+            $ids[] = $id;
+            $id = $parents[$id] ?? null;
         }
 
         return $ids;

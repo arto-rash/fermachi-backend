@@ -75,9 +75,40 @@ return [
         ],
     ],
 
+    // Tractor jobs (FLOWS.md "Traktor işi"): year-ahead tractor work booked
+    // by farmers, offered by owners, driven by operators.
+    'tractor' => [
+        // Farmers can post jobs only once this is on; owners and operators can
+        // onboard before.
+        'enabled' => (bool) env('MARKET_TRACTOR_ENABLED', false),
+        // Taken from the provider side; the farmer pays the agreed price.
+        'commission_rate' => (float) env('MARKET_TRACTOR_COMMISSION_RATE', 0.10),
+        'default_radius_km' => (int) env('MARKET_TRACTOR_DEFAULT_RADIUS_KM', 50),
+        'max_months_ahead' => 12,
+        'max_window_days' => 60,
+        'min_hectares' => 0.5,
+        // Escrow is due this many days before the work starts.
+        'funding_lead_days' => 3,
+        // Free cancellation until this many days before the start.
+        'free_cancel_days' => 7,
+        'late_cancel_fee_percent' => 15,
+        'invite_ttl_hours' => 48,
+        // Owners whose rate is above the farmer's max × this aren't notified.
+        'rate_tolerance' => 1.25,
+        'notify_max_recipients' => 50,
+        'working_days_per_month' => 26,
+        // Planning: ha/day assumed for a tractor with none set (shown as an estimate).
+        'default_ha_per_day' => (float) env('MARKET_TRACTOR_DEFAULT_HA_PER_DAY', 15),
+        // Cutover: these categories keep the old open-request flow even though
+        // their children are tractor works (drones spray too).
+        'legacy_request_slugs' => ['spraying'],
+    ],
+
     // The admin work inbox (see FLOWS.md → "Admin inbox and audit"): how long
     // something may sit before it is flagged for an admin to look at.
     'admin' => [
+        // Tractor jobs: flag no operator / no offers this many days ahead.
+        'tractor_alert_days' => (int) env('MARKET_ADMIN_TRACTOR_ALERT_DAYS', 3),
         // Escrow funded, start time this many hours gone, job not started.
         'overdue_start_hours' => (int) env('MARKET_ADMIN_OVERDUE_START_HOURS', 24),
         // Provider marked done this long ago and the buyer has not confirmed.

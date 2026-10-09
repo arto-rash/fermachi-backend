@@ -336,7 +336,10 @@ class DemoDataSeeder extends Seeder
             }
         });
 
-        // Three auction lots in different states (see AuctionDemoSeeder).
-        $this->call(AuctionDemoSeeder::class);
+        // HƏRRAC (disabled): three auction lots in different states (see
+        // AuctionDemoSeeder). Uncomment to bring them back.
+        // $this->call(AuctionDemoSeeder::class);
+        // The tractor side: owners, an operator, jobs in every stage.
+        $this->call(TractorDemoSeeder::class);
     }
 }

@@ -2,6 +2,8 @@
 
 namespace App\Http\Resources;
 
+use App\Enums\BookingStatus;
+use App\Models\TractorService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -13,6 +15,8 @@ class BookingResource extends JsonResource
             'id' => $this->id,
             'reference' => $this->reference,
             'conversation_id' => $this->conversation_id,
+            // Tractor jobs (FLOWS.md "Traktor işi"); absent on other kinds.
+            ...($this->isTractorJob() ? $this->tractorFields($request) : []),
             'kind' => $this->kind?->value,
             'status' => $this->status?->value,
             // Admin lists only: why the work inbox flagged this booking.
@@ -80,13 +84,92 @@ class BookingResource extends JsonResource
             // is_paid = the escrow has been RELEASED to the provider.
             'is_paid' => $this->whenLoaded('payments', fn () => $this->payments
                 ->contains(fn ($p) => ($p->status->value ?? $p->status) === 'completed')),
-            'has_my_review' => $this->whenLoaded('reviews', fn () => $request->user() !== null
-                && $this->reviews->contains('reviewer_id', $request->user()->id)),
+            'has_my_review' => $this->whenLoaded('reviews', fn () => $request->user() !== null && ($this->isTractorJob()
+                // A tractor job: everyone I can rate, rated.
+                ? collect($this->resource->reviewTargetsFor($request->user()))->every('reviewed')
+                : $this->reviews->contains('reviewer_id', $request->user()->id))),
             'customer' => UserResource::make($this->whenLoaded('customer')),
             'provider' => UserResource::make($this->whenLoaded('provider')),
             'farm' => FarmResource::make($this->whenLoaded('farm')),
             'category' => CategoryResource::make($this->whenLoaded('category')),
             'listing' => ListingResource::make($this->whenLoaded('listing')),
         ];
+    }
+
+    /** @return array<string, mixed> */
+    private function tractorFields(Request $request): array
+    {
+        $viewer = $request->user();
+        $ha = (float) $this->estimated_hectares;
+        $e = $this->relationLoaded('equipment') ? $this->equipment : null;
+
+        return [
+            'stage' => $this->tractorStage(),
+            'window_start' => $this->window_start?->toDateString(),
+            'window_end' => $this->window_end?->toDateString(),
+            'price_min_per_ha' => $this->price_min_per_ha !== null ? (float) $this->price_min_per_ha : null,
+            'price_max_per_ha' => $this->price_max_per_ha !== null ? (float) $this->price_max_per_ha : null,
+            'price_per_ha' => $this->price_per_ha !== null ? (float) $this->price_per_ha : null,
+            'start_date' => $this->start_date?->toDateString(),
+            'end_date' => $this->end_date?->toDateString(),
+            'proposed_start_date' => $this->proposed_start_date?->toDateString(),
+            'proposed_end_date' => $this->proposed_end_date?->toDateString(),
+            'dates_proposed_by' => $this->dates_proposed_by,
+            'funding_due_at' => $this->funding_due_at?->toIso8601String(),
+            'operator_rate_per_ha' => $this->operator_rate_per_ha !== null ? (float) $this->operator_rate_per_ha : null,
+            'operator_pay' => $this->operator_rate_per_ha !== null ? $this->resource->operatorPay() : null,
+            // Billing: hectares billed (actual, capped at paid), the owner's
+            // net after the operator and the commission, and any refund.
+            'billed_hectares' => $this->resource->billedHectares(),
+            'owner_net' => $this->resource->providerNet(),
+            // Cancelled: the commission comes out of the late-cancel fee, if any.
+            'commission_amount' => ($base = $this->status === BookingStatus::Cancelled ? $this->cancellation_fee : $this->resource->chargeBase()) !== null
+                ? round((float) $base * $this->resource->commissionRate(), 2) : null,
+            'refunded_amount' => $this->relationLoaded('payments')
+                ? round((float) $this->payments->sum(fn ($p) => (float) $p->refunded_amount), 2)
+                : null,
+            'review_targets' => $viewer && $this->status === BookingStatus::Completed
+                ? array_map(fn ($t) => array_diff_key($t, ['direction' => 1]), $this->resource->reviewTargetsFor($viewer))
+                : [],
+            'offers_count' => $this->offers_count ?? null,
+            'reference_price_per_ha' => ($ref = TractorService::where('category_id', $this->category_id)->value('reference_price_per_ha')) !== null ? (float) $ref : null,
+            'my_role' => match (true) {
+                $viewer === null => null,
+                $viewer->id === $this->customer_id => 'customer',
+                $viewer->id === $this->provider_id => 'provider',
+                $viewer->id === $this->operator_id => 'operator',
+                default => null,
+            },
+            'tractor' => $e ? [
+                'id' => $e->id, 'name' => $e->name, 'make' => $e->make, 'model' => $e->model,
+                'year' => $e->year, 'horsepower' => $e->horsepower, 'plate_number' => $e->plate_number,
+            ] : null,
+            'operator' => $this->operatorFor($request),
+            // Nearby feed only: which of my tractors fit, and my offer.
+            'matching_equipment' => $this->when(isset($this->matching_equipment), fn () => $this->matching_equipment),
+            'my_offer' => $this->when($this->resource->relationLoaded('my_offer') || array_key_exists('my_offer', $this->resource->getAttributes()), fn () => $this->my_offer ? JobOfferResource::make($this->my_offer) : null),
+        ];
+    }
+
+    /**
+     * The operator, as the viewer may see them: the farmer gets their phone
+     * only once the job is funded (ready); before that, name and rating.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function operatorFor(Request $request): ?array
+    {
+        if (! $this->relationLoaded('operator') || ! $this->operator) {
+            return null;
+        }
+        $data = UserResource::make($this->operator)->resolve($request);
+        $viewer = $request->user();
+        $funded = in_array($this->tractorStage(), ['ready', 'in_progress', 'awaiting_confirmation', 'completed'], true);
+        if ($viewer?->id === $this->customer_id && ! $funded) {
+            $data['phone'] = null;
+            $data['email'] = null;
+        }
+
+        return $data;
     }
 }
