@@ -69,6 +69,25 @@ class TractorJobFlowTest extends TestCase
         return [$owner, $tractor];
     }
 
+    public function test_the_catalogue_counts_recent_jobs_and_knows_the_season(): void
+    {
+        $this->travelTo(now('Asia/Baku')->setDate(2026, 10, 12));
+        $old = $this->postJob();
+        $this->postJob();
+        // Older than 90 days: not "recent" any more.
+        Booking::whereKey($old)->update(['created_at' => now()->subDays(100)]);
+
+        $sum = collect($this->getJson('/api/tractor-services')->assertOk()->json('data'))->firstWhere('slug', 'primary-ploughing');
+        $this->assertSame(1, $sum['orders_last_90d']);
+        $this->assertSame([3, 4, 9, 10, 11], $sum['season_months']);
+        $this->assertTrue($sum['in_season']);
+        $this->assertSame('Şumlama', $sum['parent_name']);
+        $this->assertNull($sum['image_url']);
+        $cotton = collect($this->getJson('/api/tractor-services')->json('data'))->firstWhere('slug', 'cotton-sowing');
+        $this->assertFalse($cotton['in_season']);
+        $this->assertSame(0, $cotton['orders_last_90d']);
+    }
+
     private function postJob(array $overrides = []): int
     {
         Sanctum::actingAs($this->farmer);

@@ -67,13 +67,16 @@ Route::get('categories/{category}', [CategoryController::class, 'show']);
 
 // Public production sectors (registration wizard picker cards)
 Route::get('sectors', [SectorController::class, 'index']);
-Route::get('listings', [ListingDiscoveryController::class, 'index']);
-Route::get('listings/{listing}', [ListingDiscoveryController::class, 'show']);
-// Seller contact details, fetched only when someone presses "show contact".
-// Keeping them off the listing payload is what stops crawlers harvesting the
-// numbers; the throttle is what stops anyone walking 17k listings for them.
-Route::get('listings/{listing}/contact', [ListingContactController::class, 'show'])
-    ->middleware('throttle:20,1');
+// The marketplace: browsing listings. Off while Fermachi is tractor sharing.
+if (config('marketplace.market_enabled')) { // MARKET (disabled) unless MARKET_ENABLED=true
+    Route::get('listings', [ListingDiscoveryController::class, 'index']);
+    Route::get('listings/{listing}', [ListingDiscoveryController::class, 'show']);
+    // Seller contact details, fetched only when someone presses "show contact".
+    // Keeping them off the listing payload is what stops crawlers harvesting the
+    // numbers; the throttle is what stops anyone walking 17k listings for them.
+    Route::get('listings/{listing}/contact', [ListingContactController::class, 'show'])
+        ->middleware('throttle:20,1');
+}
 
 // Auctions (Hərrac). Browsing a lot and its bid history is public: a guest can
 // watch a lot close live; bidding needs an account (below).
@@ -128,20 +131,26 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::apiResource('farms', FarmController::class);
 
     // Seller (təchizatçı) business identity — one per member, upserted.
-    Route::get('seller-profile', [SellerProfileController::class, 'show']);
+    if (config('marketplace.market_enabled')) { // MARKET (disabled) unless MARKET_ENABLED=true
+        Route::get('seller-profile', [SellerProfileController::class, 'show']);
+    }
     // Tractor side: an owner's company, an operator's profile (admin approves both).
     Route::put('owner-profile', [TractorAccountController::class, 'submitOwner']);
     Route::get('owner/planning', [TractorAccountController::class, 'planning']);
     Route::get('operator-profile', [TractorAccountController::class, 'showOperator']);
     Route::put('operator-profile', [TractorAccountController::class, 'saveOperator']);
-    Route::put('seller-profile', [SellerProfileController::class, 'store']);
+    if (config('marketplace.market_enabled')) { // MARKET (disabled) unless MARKET_ENABLED=true
+        Route::put('seller-profile', [SellerProfileController::class, 'store']);
+    }
 
     // Equipment / machinery (user-owned). Owning matching equipment gates
     // claiming a category's job and targets nearby open-request notifications.
     Route::apiResource('equipment', EquipmentController::class)->parameters(['equipment' => 'equipment']);
 
     // Open requests posted by customers, discoverable + claimable by providers
-    Route::get('requests/open', [BookingController::class, 'openRequests']);
+    if (config('marketplace.market_enabled')) { // MARKET (disabled) unless MARKET_ENABLED=true
+        Route::get('requests/open', [BookingController::class, 'openRequests']);
+    }
 
     // Bookings (lifecycle endpoints scoped by policy). Placing an order and
     // claiming an open request are transactions, so they need a confirmed phone.
@@ -163,14 +172,23 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::patch('operator-invites/{invite}/accept', [OperatorInviteController::class, 'accept'])->middleware('verified');
     Route::patch('operator-invites/{invite}/decline', [OperatorInviteController::class, 'decline']);
     Route::patch('operator-invites/{invite}/cancel', [OperatorInviteController::class, 'cancel']);
-    Route::post('bookings', [BookingController::class, 'store'])->middleware('verified');
+    // Ordering a listing, posting an open request.
+    if (config('marketplace.market_enabled')) { // MARKET (disabled) unless MARKET_ENABLED=true
+        Route::post('bookings', [BookingController::class, 'store'])->middleware('verified');
+    }
     Route::get('bookings/{booking}', [BookingController::class, 'show']);
-    Route::patch('bookings/{booking}/claim', [BookingController::class, 'claim'])->middleware('verified');
+    if (config('marketplace.market_enabled')) { // MARKET (disabled) unless MARKET_ENABLED=true
+        Route::patch('bookings/{booking}/claim', [BookingController::class, 'claim'])->middleware('verified');
+    }
     Route::patch('bookings/{booking}/cancel', [BookingController::class, 'cancel']);
+    // Accept/decline stay on with the market off: they only move an order that
+    // already exists, so the last open marketplace orders can finish.
     Route::patch('bookings/{booking}/accept', [BookingController::class, 'accept']);
     Route::patch('bookings/{booking}/decline', [BookingController::class, 'decline']);
-    Route::patch('bookings/{booking}/propose-price', [BookingController::class, 'proposePrice']);
-    Route::patch('bookings/{booking}/agree-price', [BookingController::class, 'agreePrice']);
+    if (config('marketplace.market_enabled')) { // MARKET (disabled) unless MARKET_ENABLED=true
+        Route::patch('bookings/{booking}/propose-price', [BookingController::class, 'proposePrice']);
+        Route::patch('bookings/{booking}/agree-price', [BookingController::class, 'agreePrice']);
+    }
     Route::patch('bookings/{booking}/withdraw', [BookingController::class, 'withdraw']);
     Route::patch('bookings/{booking}/start', [BookingController::class, 'start']);
     Route::patch('bookings/{booking}/complete', [BookingController::class, 'complete']);
@@ -207,25 +225,30 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('orders/{orderId}/google-pay/complete', [UnitedTokenPaymentController::class, 'googlePayComplete']);
     });
 
-    // Provider listings (any user can provide). Browsing your own listings is
-    // open; publishing/editing them and buying promotion are gated on a
-    // confirmed phone (you can't sell until you've confirmed your number).
-    Route::prefix('provider')->group(function () {
-        Route::get('listings', [ProviderListingController::class, 'index']);
-        Route::get('listings/{listing}', [ProviderListingController::class, 'show']);
-        Route::middleware('verified')->group(function () {
-            Route::post('listings', [ProviderListingController::class, 'store']);
-            Route::put('listings/{listing}', [ProviderListingController::class, 'update']);
-            Route::patch('listings/{listing}', [ProviderListingController::class, 'update']);
-            Route::delete('listings/{listing}', [ProviderListingController::class, 'destroy']);
-            // Pay the monthly fee to promote a listing to the top of discovery.
-            Route::post('listings/{listing}/premium', [ListingPremiumController::class, 'store']);
+    if (config('marketplace.market_enabled')) { // MARKET (disabled) unless MARKET_ENABLED=true
+        // Provider listings (any user can provide). Browsing your own listings is
+        // open; publishing/editing them and buying promotion are gated on a
+        // confirmed phone (you can't sell until you've confirmed your number).
+        Route::prefix('provider')->group(function () {
+            Route::get('listings', [ProviderListingController::class, 'index']);
+            Route::get('listings/{listing}', [ProviderListingController::class, 'show']);
+            Route::middleware('verified')->group(function () {
+                Route::post('listings', [ProviderListingController::class, 'store']);
+                Route::put('listings/{listing}', [ProviderListingController::class, 'update']);
+                Route::patch('listings/{listing}', [ProviderListingController::class, 'update']);
+                Route::delete('listings/{listing}', [ProviderListingController::class, 'destroy']);
+                // Pay the monthly fee to promote a listing to the top of discovery.
+                Route::post('listings/{listing}/premium', [ListingPremiumController::class, 'store']);
+            });
         });
-    });
+    }
 
     // Image uploads (listing photos, avatars)
     Route::post('uploads/image', [UploadController::class, 'image']);
-    Route::post('uploads/video', [UploadController::class, 'video']);
+    // Listing videos.
+    if (config('marketplace.market_enabled')) { // MARKET (disabled) unless MARKET_ENABLED=true
+        Route::post('uploads/video', [UploadController::class, 'video']);
+    }
     // Private identity documents for the tractor approvals (ID card, licence).
     Route::post('uploads/document', [UploadController::class, 'document']);
     // Re-frame a picture already stored, into a new file (the original stays).
@@ -288,7 +311,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('payments', [AdminController::class, 'payments']);
         Route::get('stats', [AdminController::class, 'stats']);
         Route::get('stats/traffic', [AdminStatsController::class, 'traffic']);
-        Route::get('stats/listings', [AdminStatsController::class, 'listings']);
+        if (config('marketplace.market_enabled')) { // MARKET (disabled) unless MARKET_ENABLED=true
+            Route::get('stats/listings', [AdminStatsController::class, 'listings']);
+        }
         Route::get('stats/visitors', [AdminStatsController::class, 'visitors']);
         // HƏRRAC (disabled): auctions are switched off; uncomment to bring them back.
         //         Route::get('auctions', [AuctionController::class, 'adminIndex']);
@@ -296,18 +321,20 @@ Route::middleware('auth:sanctum')->group(function () {
         //         Route::post('auction-events', [AuctionEventController::class, 'store']);
         //         Route::patch('auction-events/{event}', [AuctionEventController::class, 'update']);
         //         Route::patch('auction-events/{event}/publish', [AuctionEventController::class, 'publish']);
-        // Staff posting stock: Fermachi's own, or a member's taken by phone.
-        // Live at once, since an admin is the approver.
-        Route::post('listings', [AdminListingController::class, 'store']);
-        Route::get('listings', [AdminController::class, 'listings']);
-        // withTrashed: the "listing awaiting approval" notification outlives the
-        // listing it points at — a seller can withdraw a submission before an
-        // admin gets to it. Resolving trashed rows here lets the review page say
-        // so, instead of 404ing on a link we sent ourselves. Approve/reject keep
-        // the default binding: a deleted listing must not be moderatable.
-        Route::get('listings/{listing}', [AdminController::class, 'showListing'])->withTrashed();
-        Route::patch('listings/{listing}/approve', [AdminController::class, 'approveListing']);
-        Route::patch('listings/{listing}/reject', [AdminController::class, 'rejectListing']);
+        if (config('marketplace.market_enabled')) { // MARKET (disabled) unless MARKET_ENABLED=true
+            // Staff posting stock: Fermachi's own, or a member's taken by phone.
+            // Live at once, since an admin is the approver.
+            Route::post('listings', [AdminListingController::class, 'store']);
+            Route::get('listings', [AdminController::class, 'listings']);
+            // withTrashed: the "listing awaiting approval" notification outlives the
+            // listing it points at — a seller can withdraw a submission before an
+            // admin gets to it. Resolving trashed rows here lets the review page say
+            // so, instead of 404ing on a link we sent ourselves. Approve/reject keep
+            // the default binding: a deleted listing must not be moderatable.
+            Route::get('listings/{listing}', [AdminController::class, 'showListing'])->withTrashed();
+            Route::patch('listings/{listing}/approve', [AdminController::class, 'approveListing']);
+            Route::patch('listings/{listing}/reject', [AdminController::class, 'rejectListing']);
+        }
         // How many times this lot may go to auction. The seller is capped at
         // the house limit; raising it is an admin decision and is recorded.
         // HƏRRAC (disabled): auctions are switched off; uncomment to bring them back.

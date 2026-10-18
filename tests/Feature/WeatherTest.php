@@ -81,6 +81,8 @@ class WeatherTest extends TestCase
             // The member named the farm, so they recognise it faster than the
             // provider's nearest settlement.
             ->assertJsonPath('data.place', 'Gəncə təsərrüfatı')
+            // The home chip's short label is the settlement, not the farm.
+            ->assertJsonPath('data.town', 'Gəncə')
             ->assertJsonPath('data.temperature_c', 18);
     }
 

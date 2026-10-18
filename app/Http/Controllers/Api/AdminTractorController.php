@@ -133,11 +133,19 @@ class AdminTractorController extends Controller
             'fuel_l_per_ha' => ['sometimes', 'numeric', 'min:0', 'max:1000'],
             'operator_rate_per_ha' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100000'],
             'is_active' => ['sometimes', 'boolean'],
+            // A photo from uploads/image; null goes back to the apps' own.
+            'image_url' => ['sometimes', 'nullable', 'url', 'max:512'],
+            // Months 1–12 it is in season (the home row); empty = never.
+            'season_months' => ['sometimes', 'array', 'max:12'],
+            'season_months.*' => ['integer', 'between:1,12', 'distinct'],
         ]);
+        if (array_key_exists('season_months', $data)) {
+            $data['season_months'] = collect($data['season_months'])->map(fn ($m) => (int) $m)->unique()->sort()->values()->all();
+        }
         $before = $service->only(array_keys($data));
         $service->update($data);
         $changes = collect($data)
-            ->filter(fn ($v, $k) => (string) $before[$k] !== (string) $service->{$k})
+            ->filter(fn ($v, $k) => json_encode($before[$k]) !== json_encode($service->{$k}))
             // Numbers as numbers in the log ("67 → 70", not "67.00 → 70.00").
             ->map(fn ($v, $k) => ['from' => $this->plain($before[$k]), 'to' => $this->plain($service->{$k})])
             ->all();

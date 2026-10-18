@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class TractorService extends Model
 {
     protected $fillable = [
-        'category_id', 'reference_price_per_ha', 'fuel_l_per_ha', 'operator_rate_per_ha', 'icon', 'sort_order', 'is_active',
+        'category_id', 'reference_price_per_ha', 'fuel_l_per_ha', 'operator_rate_per_ha', 'icon', 'image_url', 'season_months', 'sort_order', 'is_active',
     ];
 
     protected function casts(): array
@@ -24,6 +24,7 @@ class TractorService extends Model
             'fuel_l_per_ha' => 'decimal:2',
             'operator_rate_per_ha' => 'decimal:2',
             'is_active' => 'boolean',
+            'season_months' => 'array',
         ];
     }
 

@@ -103,7 +103,8 @@ class AdminInbox
     public static function counts(): array
     {
         $counts = [
-            'listings_pending' => self::pendingListings()->count(),
+            // MARKET (disabled): nothing to moderate while the market is off.
+            'listings_pending' => config('marketplace.market_enabled') ? self::pendingListings()->count() : 0,
             'support_awaiting' => self::awaitingSupport()->count(),
             'bookings_attention' => self::bookingsNeedingAttention()->count(),
             // HƏRRAC (disabled): restore

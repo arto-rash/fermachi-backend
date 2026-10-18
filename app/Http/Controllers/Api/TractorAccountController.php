@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Api;
 
 use App\Enums\ApprovalState;
+use App\Enums\BookingKind;
 use App\Enums\ListingType;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\OperatorProfileResource;
 use App\Http\Resources\TractorServiceResource;
 use App\Http\Resources\UserResource;
+use App\Models\Booking;
 use App\Models\Category;
 use App\Models\OwnerProfile;
 use App\Models\TractorService;
@@ -35,6 +37,15 @@ class TractorAccountController extends Controller
     public function services(): JsonResponse
     {
         $services = TractorService::query()->active()->with('category.parent')->orderBy('sort_order')->get();
+        // One grouped count for the whole catalogue (the home season row).
+        $recent = Booking::query()
+            ->where('kind', BookingKind::TractorJob->value)
+            ->where('created_at', '>=', now()->subDays(90))
+            ->whereIn('category_id', $services->pluck('category_id'))
+            ->groupBy('category_id')
+            ->selectRaw('category_id, count(*) as n')
+            ->pluck('n', 'category_id');
+        $services->each(fn (TractorService $s) => $s->setAttribute('orders_last_90d', (int) ($recent[$s->category_id] ?? 0)));
 
         return response()->json([
             'data' => TractorServiceResource::collection($services),

@@ -49,12 +49,16 @@ Schedule::command('tractor-jobs:sweep')->hourly()->withoutOverlapping();
 
 // Refresh the imported partner catalogue overnight, then trickle detail
 // enrichment through the day so we never fire 17k detail requests at once.
-Schedule::command('tapagro:sync')->dailyAt('03:00')->withoutOverlapping();
-// Seller contact details change rarely and cost 467 requests, so once a week.
-Schedule::command('tapagro:sync --stores')->weeklyOn(1, '03:40')->withoutOverlapping();
-Schedule::command('tapagro:sync --details --chunk=200')->hourly()->withoutOverlapping();
+// MARKET (disabled): no catalogue to refresh while the marketplace is off.
+if (config('marketplace.market_enabled')) {
+    Schedule::command('tapagro:sync')->dailyAt('03:00')->withoutOverlapping();
+    // Seller contact details change rarely and cost 467 requests, so once a week.
+    Schedule::command('tapagro:sync --stores')->weeklyOn(1, '03:40')->withoutOverlapping();
+    Schedule::command('tapagro:sync --details --chunk=200')->hourly()->withoutOverlapping();
+}
 
 // Imported contact details are held on the seller's permission and for as long
 // as it was given for. This drops the ones whose term has run out, so a
 // temporary listing arrangement ends on its own rather than by remembering.
+// It keeps running with the marketplace off: it's a promise to those sellers.
 Schedule::command('tapaz:purge --expired')->dailyAt('04:10');

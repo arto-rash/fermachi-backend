@@ -42,6 +42,9 @@ class WeatherService
             // The farm's own name beats the provider's nearest settlement: the
             // member named it, so they recognise it instantly.
             'place' => $at['label'] ?? $this->placeName($report),
+            // Always the settlement, never the farm's name: the short label
+            // for the home chip ("Şəki · 18°").
+            'town' => $this->placeName($report),
             'source' => $at['source'],
             'lat' => $at['lat'],
             'lng' => $at['lng'],

@@ -51,6 +51,29 @@ class TractorServiceSeeder extends Seeder
         ],
     ];
 
+    /**
+     * When each work is in season in Azerbaijan (months 1–12), for the home
+     * "Mövsümün işləri" row. Admins change them under Traktor qiymətləri.
+     */
+    public const SEASONS = [
+        'primary-ploughing' => [3, 4, 9, 10, 11],
+        'second-ploughing' => [3, 4, 10, 11],
+        'chisel' => [8, 9, 10],
+        'ripper' => [8, 9, 10],
+        'harrow' => [3, 4, 5, 9, 10],
+        'rotary-harrow' => [3, 4, 5, 9, 10],
+        'tandem-disc' => [3, 4, 9, 10],
+        'cotton-sowing' => [4, 5],
+        'cotton-resowing' => [5],
+        'crop-spraying' => [4, 5, 6, 7, 8],
+        'fertilizer-spreading' => [2, 3, 4, 9, 10],
+        'cultivation' => [4, 5, 6, 7],
+        'rotary-cultivator' => [3, 4, 9, 10],
+        'ridging' => [4, 5],
+        'furrowing' => [4, 5, 6],
+        'residue-mulching' => [7, 8, 9, 10],
+    ];
+
     /** Every tractor-work slug, flat. */
     public static function slugs(): array
     {
@@ -87,7 +110,8 @@ class TractorServiceSeeder extends Seeder
                 TractorService::firstOrCreate(
                     ['category_id' => $category->id],
                     ['reference_price_per_ha' => $price, 'fuel_l_per_ha' => $fuel,
-                        'operator_rate_per_ha' => $operator, 'sort_order' => $order, 'is_active' => true],
+                        'operator_rate_per_ha' => $operator, 'sort_order' => $order, 'is_active' => true,
+                        'season_months' => self::SEASONS[$slug] ?? null],
                 );
             }
         }

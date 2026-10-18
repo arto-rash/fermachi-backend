@@ -2,6 +2,7 @@
 
 return [
     'tractor_disabled' => 'Tractor booking is not open yet.',
+    'card_only' => 'Tractor jobs are paid by card only.',
     'tractor_window_too_long' => 'The date window can be at most :days days.',
     'tractor_offer_exists' => 'You already have an offer on this job. You can change it.',
     'tractor_offer_unavailable' => 'This offer is no longer available.',

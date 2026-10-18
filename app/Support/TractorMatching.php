@@ -8,6 +8,7 @@ use App\Models\Equipment;
 use App\Models\OperatorInvite;
 use App\Models\TractorService;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
 /**
@@ -58,6 +59,7 @@ class TractorMatching
                 // The work's own rate wins over a parent's (şum over plowing).
                 $fn = $e->functions->sortByDesc(fn ($f) => $f->id === $job->category_id)->first();
                 $e->setAttribute('rate', $fn?->pivot?->price_per_ha !== null ? (float) $fn->pivot->price_per_ha : null);
+                $e->setAttribute('ha_per_day', $fn?->pivot?->ha_per_day !== null ? (float) $fn->pivot->ha_per_day : null);
 
                 return $e;
             })
@@ -82,6 +84,64 @@ class TractorMatching
             ->values();
     }
 
+    /** Whole days this tractor needs for the area (at least one). */
+    public static function daysNeeded(float $hectares, ?float $haPerDay): int
+    {
+        if ($haPerDay === null || $haPerDay <= 0 || $hectares <= 0) {
+            return 1;
+        }
+
+        return max(1, (int) ceil($hectares / $haPerDay));
+    }
+
+    /**
+     * The first run of free days in the window for the work: as many days as
+     * it needs, else as many as fit before the next busy day. Null dates when
+     * nothing in the window is free.
+     *
+     * @param  list<array{start:string,end:string}>  $busy
+     * @return array{0:?string,1:?string}
+     */
+    public static function firstFreeRun(CarbonInterface $from, CarbonInterface $to, array $busy, int $days): array
+    {
+        $isBusy = function (string $d) use ($busy): bool {
+            foreach ($busy as $r) {
+                if ($d >= $r['start'] && $d <= $r['end']) {
+                    return true;
+                }
+            }
+
+            return false;
+        };
+        $last = $to->toDateString();
+        $best = null;
+        for ($d = $from->copy()->startOfDay(); $d->toDateString() <= $last; $d = $d->addDay()) {
+            $day = $d->toDateString();
+            if ($isBusy($day)) {
+                continue;
+            }
+            // Walk forward from this free day while days stay free.
+            $end = $day;
+            $n = 1;
+            $next = $d->copy();
+            while ($n < $days) {
+                $next = $next->addDay();
+                $nd = $next->toDateString();
+                if ($nd > $last || $isBusy($nd)) {
+                    break;
+                }
+                $end = $nd;
+                $n++;
+            }
+            if ($n >= $days) {
+                return [$day, $end];
+            }
+            $best ??= [$day, $end];
+        }
+
+        return $best ?? [null, null];
+    }
+
     /**
      * What an owner sees on an open job: distance, the tractors of theirs that
      * fit (rate, free on the window) and their latest offer. False when none
@@ -100,6 +160,8 @@ class TractorMatching
         $from = $job->window_start->lt($today) ? $today : $job->window_start;
         $job->setAttribute('matching_equipment', $tractors->map(function (Equipment $e) use ($job, $from) {
             $days = TractorAvailability::tractorDays($e->id, $from, $job->window_end);
+            $needed = self::daysNeeded((float) $job->estimated_hectares, $e->ha_per_day);
+            [$start, $end] = self::firstFreeRun($from, $job->window_end, $days['busy'], $needed);
 
             return [
                 'id' => $e->id,
@@ -108,6 +170,10 @@ class TractorMatching
                 'distance_km' => $e->distance_km,
                 'free' => $days['free'],
                 'busy' => $days['busy'],
+                // What the offer form starts with, so most owners just press send.
+                'days_needed' => $needed,
+                'suggested_start' => $start,
+                'suggested_end' => $end,
             ];
         })->values()->all());
         $job->setAttribute('my_offer', $job->offers()->where('provider_id', $owner->id)->latest('id')->first());

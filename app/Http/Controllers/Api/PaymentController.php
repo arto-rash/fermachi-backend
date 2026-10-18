@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Enums\BookingStatus;
+use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Exceptions\PaymentGatewayException;
 use App\Http\Controllers\Controller;
@@ -26,6 +27,12 @@ class PaymentController extends Controller
     public function storeForBooking(StorePaymentRequest $request, Booking $booking, TractorJobLifecycle $lifecycle): JsonResponse
     {
         $this->authorize('pay', $booking);
+
+        // Tractor jobs are held in escrow until the farmer confirms the work,
+        // and only a card payment can actually be held: no cash, bank or mobile.
+        if ($booking->isTractorJob() && $request->input('method') !== PaymentMethod::Card->value) {
+            abort(422, __('messages.card_only'));
+        }
 
         // The amount is not negotiable at payment time: it must equal what is
         // owed (agreed price + delivery fee, or the late-cancellation fee).

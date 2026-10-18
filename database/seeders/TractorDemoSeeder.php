@@ -68,6 +68,11 @@ class TractorDemoSeeder extends Seeder
             'make' => 'John Deere', 'model' => '6155M', 'year' => 2019, 'horsepower' => 155, 'plate_number' => '10-AA-155',
             'base_lat' => 41.2000, 'base_lng' => 47.1500, 'service_radius_km' => 60, 'ha_per_day' => 25,
         ]);
+        // Demo photos from public/seed, so offers and job screens show faces
+        // and tractors (E · Tarla is photo-led).
+        $seed = fn (string $file) => rtrim((string) config('app.url'), '/').'/seed/'.$file;
+        $jd->update(['photos' => [$seed('tractor-1.jpg')]]);
+        $owner->update(['avatar_url' => $owner->avatar_url ?? $seed('service-2.jpg')]);
         $this->works($jd, ['primary-ploughing' => [64, 25], 'second-ploughing' => [52, 25], 'harrow' => [30, 35], 'cultivation' => [22, 40]]);
         $mtz = Equipment::firstOrCreate(
             ['user_id' => $owner2->id, 'name' => 'MTZ Belarus 1221'],
@@ -77,11 +82,13 @@ class TractorDemoSeeder extends Seeder
             'make' => 'MTZ', 'model' => 'Belarus 1221', 'year' => 2016, 'horsepower' => 130, 'plate_number' => '10-BB-221',
             'base_lat' => 41.0500, 'base_lng' => 47.3000, 'service_radius_km' => 50, 'ha_per_day' => 20,
         ]);
+        $mtz->update(['photos' => [$seed('tractor-2.jpg')]]);
         $this->works($mtz, ['primary-ploughing' => [62, 20], 'chisel' => [20, 30]]);
         $owner2->forceFill(['tractor_strikes' => 1])->save();
 
         // ---- Operators: one approved, one waiting; and an owner waiting.
         $operator = $this->member('uzv4@fermachi.test', '+994501000004', 'Üzv 4', ['is_farmer' => false]);
+        $operator->update(['avatar_url' => $operator->avatar_url ?? $seed('tractor-2.jpg')]);
         $operator->forceFill(['is_operator' => true, 'operator_status' => ApprovalState::Approved, 'operator_reviewed_at' => now()])->save();
         $this->operatorProfile($operator, 7, 'AZ-440011', 41.1800, 47.1900);
         $applicant = $this->member('operator-namized@fermachi.test', '+994501000005', 'Namizəd Operator', ['is_farmer' => false]);

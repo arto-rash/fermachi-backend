@@ -2,6 +2,7 @@
 
 return [
     'tractor_disabled' => 'Traktor sifarişi hələ açılmayıb.',
+    'card_only' => 'Traktor işləri yalnız kartla ödənilir.',
     'tractor_window_too_long' => 'Tarix aralığı :days gündən uzun ola bilməz.',
     'tractor_offer_exists' => 'Bu işə artıq təklifiniz var. Onu dəyişə bilərsiniz.',
     'tractor_offer_unavailable' => 'Bu təklif artıq qüvvədə deyil.',
@@ -19,7 +20,7 @@ return [
     'operator_rate_too_high' => 'Operator haqqı hektara qiymətdən çox ola bilməz.',
     'tractor_operator_locked' => 'Bu mərhələdə operatoru dəyişmək olmaz.',
     'account_type_required' => 'Ən azı bir hesab növü seçin.',
-    'owner_not_approved' => 'Texnika sahibi hesabınız hələ təsdiqlənməyib.',
+    'owner_not_approved' => 'Traktor sahibi hesabın hələ təsdiqlənməyib.',
     'operator_not_approved' => 'Operator hesabınız hələ təsdiqlənməyib.',
     'phone_unverified' => 'Sifariş vermək və ya elan yerləşdirmək üçün əvvəlcə telefon nömrənizi təsdiqləyin.',
     'voen_required' => 'Məhsul satmaq üçün əvvəlcə profilinizdə VÖEN qeyd edin.',

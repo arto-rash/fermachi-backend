@@ -59,9 +59,12 @@ class AdminInboxController extends Controller
         return response()->json([
             'data' => [
                 'counts' => AdminInbox::counts(),
-                'listings' => ListingResource::collection(
-                    AdminInbox::pendingListings()->with(['provider.roles', 'category'])->limit(self::PREVIEW)->get()
-                ),
+                // MARKET (disabled): no listing queue while the market is off.
+                'listings' => config('marketplace.market_enabled')
+                    ? ListingResource::collection(
+                        AdminInbox::pendingListings()->with(['provider.roles', 'category'])->limit(self::PREVIEW)->get()
+                    )
+                    : [],
                 'support' => SupportThreadResource::collection(
                     AdminInbox::awaitingSupport()->with(['user', 'latestMessage'])
                         ->orderBy('last_message_at')->limit(self::PREVIEW)->get()

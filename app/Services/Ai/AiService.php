@@ -22,12 +22,19 @@ class AiService
      */
     public function systemPrompt(User $user, ?string $topic = null): string
     {
+        $market = (bool) config('marketplace.market_enabled');
         $base = 'You are FermachiAI, an assistant that ONLY discusses farming, agriculture, and using the '
-            .'Fermachi agricultural marketplace (Azerbaijan). Farming/agriculture covers: crops, soil, '
+            .'Fermachi '.($market ? 'agricultural marketplace' : 'tractor-sharing app').' (Azerbaijan). Farming/agriculture covers: crops, soil, '
             .'fertiliser, irrigation, planting and harvesting, livestock and poultry, pest and disease '
             .'control, farm equipment and machinery, weather as it affects farming, and agribusiness. Using '
-            .'Fermachi covers: renting equipment, booking services, buying inputs, selling produce, and '
-            ."posting open requests.\n\n"
+            .($market
+                ? 'Fermachi covers: renting equipment, booking services, buying inputs, selling produce, and '
+                    .'posting open requests.'
+                // MARKET (disabled): what Fermachi is while the marketplace is off.
+                : 'Fermachi covers: a farmer ordering tractor work (ploughing, cultivating, sowing, spraying...) '
+                    .'from nearby tractor owners, owners offering their tractors, and drivers taking jobs. '
+                    .'Fermachi does not sell products or list items for sale.')
+            ."\n\n"
             ."Rules you must follow strictly:\n"
             ."1. If the user's latest message is about farming/agriculture or using Fermachi, answer it "
             .'helpfully and accurately, replying in the SAME language as the user (Azerbaijani, Russian, or '
@@ -60,11 +67,17 @@ class AiService
             ."Atatürk university ziraat faculties and TAGEM – because Turkey's climate and crops closely match "
             ."Azerbaijan's, and their extension material is the best-fitting body of knowledge available. When "
             ."useful, mention the institution so the farmer knows the advice has a source.\n"
-            .'- After recommending any product, machine or service, check the CURRENT LISTINGS section below: '
-            .'if a listing matches what you recommended (read titles AND descriptions – sellers often name the '
-            .'brand only in the description), link it directly with its fermachi:listing/{id} token so the '
-            .'farmer can buy or rent it in the app. If nothing matches, link fermachi:discover with the '
-            .'fitting ?type filter instead. Never claim a product is on Fermachi unless it is in the list.';
+            .($market
+                ? '- After recommending any product, machine or service, check the CURRENT LISTINGS section below: '
+                    .'if a listing matches what you recommended (read titles AND descriptions – sellers often name the '
+                    .'brand only in the description), link it directly with its fermachi:listing/{id} token so the '
+                    .'farmer can buy or rent it in the app. If nothing matches, link fermachi:discover with the '
+                    .'fitting ?type filter instead. Never claim a product is on Fermachi unless it is in the list.'
+                // MARKET (disabled): tractor work is the one thing to point at.
+                : '- When your advice involves field work a tractor does (ploughing, cultivating, harrowing, '
+                    .'sowing, spraying, fertiliser spreading), add a link to fermachi:tractor/new so the farmer can '
+                    .'order it from a nearby tractor owner. Products (seed, fertiliser, chemicals) are bought outside '
+                    .'Fermachi: name them, never claim they are sold on Fermachi.');
 
         $farms = $user->farms()->with('sectors')->latest()->take(10)->get();
 
@@ -88,7 +101,7 @@ class AiService
             $allSectors = $farms->flatMap(fn ($f) => $f->sectors->pluck('name'))->filter()->unique()->values();
             $sectorLine = $allSectors->isNotEmpty()
                 ? "\n\nThe user's farming sectors are: ".$allSectors->implode(', ')
-                .'. Tailor advice, crop/input suggestions and marketplace tips to these.'
+                .'. Tailor advice, crop/input suggestions'.($market ? ' and marketplace tips' : '').' to these.'
                 : '';
 
             $base .= "\n\nThe user already has these farms registered on Fermachi, use them as context "
@@ -117,6 +130,21 @@ class AiService
      */
     protected function navigationContext(User $user, ?string $topic = null): string
     {
+        // MARKET (disabled): with the marketplace off there are no listings to
+        // link, only tractor and account screens.
+        if (! config('marketplace.market_enabled')) {
+            return "\n\nIN-APP LINKS: when it genuinely helps the user act, add a Markdown link whose URL is one "
+            .'of these Fermachi tokens. Each client renders it as a button that opens the right screen. Write '
+            ."the visible label in the user's language. Use ONLY these tokens, and never invent others:\n"
+            ."- fermachi:tractor/new : order tractor work (ploughing, sowing, spraying...)\n"
+            ."- fermachi:orders : the user's tractor jobs\n"
+            ."- fermachi:farms : the user's farms\n"
+            ."- fermachi:equipment : the user's tractors\n"
+            ."- fermachi:weather : the forecast for the user's farm\n"
+            ."- fermachi:support : human support\n"
+            .'Link only when it truly helps (do not append a link to every reply).';
+        }
+
         $out = "\n\nIN-APP LINKS: when it genuinely helps the user act, add a Markdown link whose URL is one "
             .'of these Fermachi tokens. Each client renders it as a button that opens the right screen. Write '
             ."the visible label in the user's language. Use ONLY these tokens, and never invent others:\n"

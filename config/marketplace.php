@@ -2,6 +2,13 @@
 
 // Marketplace business rules in one place (see FLOWS.md for the full model).
 return [
+    // MARKET (disabled): the general marketplace (listings, Bazar, ordering a
+    // listing, open requests, selling) is switched off while Fermachi is a
+    // tractor-sharing app. Off unless MARKET_ENABLED=true; the test suite
+    // turns it on so the dormant code stays covered. Every spot that reads it
+    // is tagged "MARKET (disabled)".
+    'market_enabled' => (bool) env('MARKET_ENABLED', false),
+
     // Customer cancellation of an ACCEPTED job is free until this many hours
     // before the scheduled start; after that a fee applies (TaskRabbit-style).
     'free_cancel_window_hours' => env('MARKET_FREE_CANCEL_WINDOW_HOURS', 6),

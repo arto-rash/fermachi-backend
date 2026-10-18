@@ -190,6 +190,29 @@ class AdminTractorTest extends TestCase
         $this->getJson('/api/tractor-services')->assertJsonPath('fuel_price_per_l', 1.15);
     }
 
+    public function test_a_works_photo_and_season_are_edited_by_admins_only(): void
+    {
+        $sum = TractorService::whereHas('category', fn ($c) => $c->where('slug', 'primary-ploughing'))->firstOrFail();
+        $body = ['image_url' => 'https://cdn.example.com/sum.jpg', 'season_months' => [11, 3, 3, 10]];
+
+        Sanctum::actingAs($this->member());
+        $this->patchJson("/api/admin/tractor/services/{$sum->id}", $body)->assertForbidden();
+
+        Sanctum::actingAs($this->admin);
+        $this->patchJson("/api/admin/tractor/services/{$sum->id}", ['season_months' => [13]])->assertUnprocessable();
+        $this->patchJson("/api/admin/tractor/services/{$sum->id}", ['image_url' => 'not a url'])->assertUnprocessable();
+        $this->patchJson("/api/admin/tractor/services/{$sum->id}", ['season_months' => [3, 10, 11], 'image_url' => $body['image_url']])->assertOk()
+            ->assertJsonPath('data.image_url', $body['image_url'])
+            ->assertJsonPath('data.season_months', [3, 10, 11]);
+        $log = AdminActionLog::where('action', 'tractor_service.updated')->sole();
+        $this->assertSame([3, 10, 11], $log->meta['changes']['season_months']['to']);
+
+        // Sent back unchanged: nothing new to log. Null goes back to the apps' photo.
+        $this->patchJson("/api/admin/tractor/services/{$sum->id}", ['season_months' => [11, 10, 3]])->assertOk();
+        $this->assertSame(1, AdminActionLog::where('action', 'tractor_service.updated')->count());
+        $this->patchJson("/api/admin/tractor/services/{$sum->id}", ['image_url' => null])->assertOk()->assertJsonPath('data.image_url', null);
+    }
+
     public function test_tractor_jobs_needing_help_reach_the_inbox_with_offers_and_invites(): void
     {
         $farmer = $this->member();

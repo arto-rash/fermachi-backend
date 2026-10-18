@@ -125,6 +125,48 @@ class TractorEscrowTest extends TestCase
         $this->patchJson("/api/bookings/{$job->id}/confirm-done")->assertOk();
     }
 
+    public function test_a_job_is_paid_by_card_only(): void
+    {
+        $job = $this->job();
+        Sanctum::actingAs($this->farmer);
+        foreach (['cash', 'mobile_money', 'bank_transfer'] as $method) {
+            $this->postJson("/api/bookings/{$job->id}/payments", ['amount' => 800, 'method' => $method])
+                ->assertUnprocessable();
+        }
+        $this->assertSame(0, Payment::where('booking_id', $job->id)->count());
+        $this->pay($job);
+        $this->getJson("/api/bookings/{$job->id}")->assertJsonPath('data.stage', 'ready');
+    }
+
+    public function test_a_job_without_a_price_range_gets_offers_with_suggested_days(): void
+    {
+        // 12.5 ha at 5 ha a day: three days, starting on the window's first.
+        $this->tractor->functions()->updateExistingPivot(
+            Category::where('slug', 'primary-ploughing')->value('id'), ['ha_per_day' => 5]
+        );
+        Sanctum::actingAs($this->farmer);
+        $start = now('Asia/Baku')->addDays(5)->toDateString();
+        $id = $this->postJson('/api/tractor-jobs', [
+            'category_id' => Category::where('slug', 'primary-ploughing')->value('id'),
+            'farm_id' => Farm::where('user_id', $this->farmer->id)->value('id'),
+            'window_start' => $start,
+            'window_end' => now('Asia/Baku')->addDays(11)->toDateString(),
+        ])->assertCreated()->assertJsonPath('data.price_min_per_ha', null)->json('data.id');
+
+        Sanctum::actingAs($this->owner);
+        $tractor = collect($this->getJson('/api/tractor-jobs/nearby')->assertOk()->json('data'))
+            ->firstWhere('id', $id)['matching_equipment'][0];
+        $this->assertSame(3, $tractor['days_needed']);
+        $this->assertSame($start, $tractor['suggested_start']);
+        $this->assertSame(now('Asia/Baku')->addDays(7)->toDateString(), $tractor['suggested_end']);
+
+        // The suggestion is a valid offer as it stands, and nothing is "outside the range".
+        $this->postJson("/api/tractor-jobs/{$id}/offers", [
+            'equipment_id' => $tractor['id'], 'price_per_ha' => $tractor['rate'],
+            'start_date' => $tractor['suggested_start'], 'end_date' => $tractor['suggested_end'],
+        ])->assertCreated()->assertJsonPath('data.outside_range', false);
+    }
+
     public function test_funding_needs_an_operator_and_makes_the_job_ready(): void
     {
         $job = $this->job(hire: false);

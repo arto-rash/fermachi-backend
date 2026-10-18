@@ -21,6 +21,8 @@
         <env name="APP_ENV" value="testing"/>
         <!-- The tractor side is off unless a test turns it on (a local .env may have it on). -->
         <env name="MARKET_TRACTOR_ENABLED" value="false"/>
+        <!-- MARKET (disabled) in production; on here so the dormant marketplace code stays covered. MarketplaceDisabledTest checks the off state. -->
+        <env name="MARKET_ENABLED" value="true"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BROADCAST_CONNECTION" value="null"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
