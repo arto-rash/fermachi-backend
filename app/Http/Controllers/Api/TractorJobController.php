@@ -12,6 +12,7 @@ use App\Models\Category;
 use App\Models\Equipment;
 use App\Models\Farm;
 use App\Models\JobOffer;
+use App\Models\TractorService;
 use App\Models\User;
 use App\Notifications\TractorJobNotification;
 use App\Support\BookingConversation;
@@ -29,15 +30,17 @@ use Illuminate\Validation\ValidationException;
 /**
  * @group Tractor jobs
  *
- * Year-ahead tractor work (FLOWS.md "Traktor işi"): a farmer posts a job,
- * nearby approved owners send offers, the farmer accepts one. The operator,
- * escrow and work follow on the same booking.
+ * Year-ahead tractor work (FLOWS.md "Traktor işi"): a farmer posts a job at
+ * the work's typical price, every tractor owner sees it, and the first one in
+ * reach to take it gets it and drives it. Escrow and the work follow on the
+ * same booking. Offers (owners bidding, the farmer picking) are switched off
+ * since 21 Oct 2026; their routes are tagged `OFFERS (disabled)`.
  */
 class TractorJobController extends Controller
 {
     private const TZ = 'Asia/Baku';
 
-    /** Post a job: one work, one farm or pin, hectares, a date window, a price range. */
+    /** Post a job: one work, one farm or pin, hectares, a date window. */
     public function store(Request $request): JsonResponse
     {
         abort_unless(config('marketplace.tractor.enabled'), 403, __('messages.tractor_disabled'));
@@ -90,7 +93,9 @@ class TractorJobController extends Controller
             'window_end' => $end->toDateString(),
             'price_min_per_ha' => $data['price_min_per_ha'] ?? null,
             'price_max_per_ha' => $data['price_max_per_ha'] ?? null,
-            // A job nobody accepted closes when its window opens (bookings:expire-pending).
+            // The price the farmer saw on the send button; the taker works for it.
+            'offered_price_per_ha' => TractorService::where('category_id', $data['category_id'])->value('reference_price_per_ha'),
+            // Open through its window; tractor-jobs:sweep closes it after.
             'scheduled_for' => $start->setTime(0, 0)->utc(),
             'notes' => $data['notes'] ?? null,
             'currency' => 'AZN',
@@ -105,15 +110,16 @@ class TractorJobController extends Controller
     }
 
     /**
-     * Open jobs my tractors can do: inside a tractor's radius, the work in its
-     * list. Each carries the matching tractors (rate, free on the window) and
-     * my offer, if any. `meta.missed_works`: the works of other open jobs in a
-     * tractor's reach that none of mine does (the owner can add them).
+     * Every open job (not my own), for the tractor side, near or far. Each
+     * says whether I can take it (`can_take`, with the tractors that fit) or
+     * why not (`cannot_take_reason`: not_approved, no_tractor, too_far,
+     * work_not_done). Takeable first, then nearest. `meta.missed_works`: the
+     * works of jobs in a tractor's reach that none of mine does.
      */
     public function nearby(Request $request): AnonymousResourceCollection
     {
         $user = $request->user();
-        abort_unless($user->isApprovedOwner(), 403, __('messages.owner_not_approved'));
+        abort_unless($user->isTractorSide(), 403, __('messages.owner_not_approved'));
         $request->validate([
             'category_id' => ['nullable', 'integer'],
             'month' => ['nullable', 'date_format:Y-m'],
@@ -130,15 +136,99 @@ class TractorJobController extends Controller
                 $q->whereDate('window_start', '<=', $m->endOfMonth()->toDateString())->whereDate('window_end', '>=', $m->toDateString());
             })
             ->with(['category', 'customer', 'farm'])
-            ->withCount(['offers' => fn ($o) => $o->where('status', JobOffer::PENDING)])
             ->orderBy('window_start')
             ->limit(500)
             ->get();
-        [$jobs, $others] = $open->partition(fn (Booking $job) => TractorMatching::decorateForOwner($job, $user));
+        $tractors = TractorMatching::baseTractors($user);
+        $open->each(fn (Booking $job) => TractorMatching::describeForTaker($job, $user, $tractors));
 
-        // Jobs in reach that no tractor of mine does: the works to add.
-        return BookingResource::collection($jobs->sortBy('distance_km')->values())
-            ->additional(['meta' => ['missed_works' => TractorMatching::missedWorks($others, $user)]]);
+        $sorted = $open->sortBy(fn (Booking $job) => [$job->can_take ? 0 : 1, $job->distance_km ?? INF])->values();
+
+        return BookingResource::collection($sorted)->additional(['meta' => [
+            'missed_works' => TractorMatching::missedWorks($open->where('cannot_take_reason', 'work_not_done'), $user),
+        ]]);
+    }
+
+    /**
+     * Take a job: first come, first served. In one locked transaction the job
+     * must still be open and a tractor of mine must fit it and be free for the
+     * days the area needs, starting inside the window (the run may end after
+     * it). The job takes the farmer's price and I drive it, so the next step
+     * is the farmer's payment.
+     */
+    public function take(Request $request, Booking $booking): BookingResource
+    {
+        $this->ensureJob($booking);
+        $user = $request->user();
+        abort_unless($user->isApprovedOwner(), 403, __('messages.owner_not_approved'));
+        abort_if($booking->customer_id === $user->id, 403);
+        $data = $request->validate(['equipment_id' => ['nullable', 'integer']]);
+
+        $taken = DB::transaction(function () use ($booking, $user, $data) {
+            $job = Booking::whereKey($booking->id)->lockForUpdate()->firstOrFail();
+            if ($job->status !== BookingStatus::Pending) {
+                abort(409, __('messages.tractor_job_taken'));
+            }
+            $this->ensureOpen($job);
+
+            $fits = TractorMatching::tractorsFor($job, $user);
+            $tractor = ! empty($data['equipment_id']) ? $fits->firstWhere('id', (int) $data['equipment_id']) : $fits->first();
+            if (! $tractor) {
+                throw ValidationException::withMessages(['equipment_id' => [__('messages.tractor_not_capable')]]);
+            }
+            Equipment::whereKey($tractor->id)->lockForUpdate()->first();
+
+            $price = $job->offered_price_per_ha
+                ?? TractorService::where('category_id', $job->category_id)->value('reference_price_per_ha')
+                ?? $tractor->rate;
+            if ($price === null) {
+                throw ValidationException::withMessages(['equipment_id' => [__('messages.tractor_no_price')]]);
+            }
+
+            // The first free run that starts inside the window and lasts the
+            // days the area needs.
+            $today = CarbonImmutable::now(self::TZ)->startOfDay();
+            $from = CarbonImmutable::parse($job->window_start->toDateString(), self::TZ)->max($today);
+            $needed = TractorMatching::daysNeeded((float) $job->estimated_hectares, $tractor->ha_per_day);
+            $to = CarbonImmutable::parse($job->window_end->toDateString(), self::TZ)->addDays($needed - 1);
+            $busy = TractorAvailability::tractorDays($tractor->id, $from, $to)['busy'];
+            [$start, $end] = TractorMatching::firstFreeRun($from, $to, $busy, $needed);
+            if ($start === null || $start > $job->window_end->toDateString()
+                || CarbonImmutable::parse($start)->diffInDays(CarbonImmutable::parse($end)) + 1 < $needed) {
+                throw ValidationException::withMessages(['code' => ['tractor_busy'], 'equipment_id' => [__('messages.tractor_busy')]]);
+            }
+
+            $startDay = CarbonImmutable::parse($start, self::TZ);
+            $due = $startDay->subDays((int) config('marketplace.tractor.funding_lead_days'));
+            // Starting within the lead time: pay within half a day of taking.
+            if ($due->lessThan(now()->addHours(12))) {
+                $due = CarbonImmutable::now()->addHours(12);
+            }
+            $job->update([
+                'status' => BookingStatus::Accepted->value,
+                'provider_id' => $user->id,
+                'equipment_id' => $tractor->id,
+                'price_per_ha' => $price,
+                'start_date' => $start,
+                'end_date' => $end,
+                'agreed_price' => round((float) $job->estimated_hectares * (float) $price, 2),
+                'price_agreed_at' => now(),
+                'scheduled_for' => $startDay->setTime(8, 0)->utc(),
+                'funding_due_at' => $due->utc(),
+                // The taker drives (no separate driver step).
+                'operator_id' => $user->id,
+                'operator_rate_per_ha' => 0,
+                'operator_assigned_at' => now(),
+            ]);
+
+            return $job;
+        });
+
+        BookingConversation::ensure($taken);
+        $taken->load('customer', 'category');
+        $taken->customer?->notify(new TractorJobNotification('tractor_job_taken', $taken, ['name' => $user->name]));
+
+        return BookingResource::make($this->loadJob($taken, $user));
     }
 
     /** The farmer sees every offer; an owner sees their own. */

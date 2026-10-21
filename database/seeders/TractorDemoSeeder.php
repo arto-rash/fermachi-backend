@@ -11,12 +11,11 @@ use App\Models\Booking;
 use App\Models\Category;
 use App\Models\Equipment;
 use App\Models\Farm;
-use App\Models\JobOffer;
-use App\Models\OperatorInvite;
 use App\Models\OperatorProfile;
 use App\Models\OwnerProfile;
 use App\Models\Payment;
 use App\Models\Review;
+use App\Models\TractorService;
 use App\Models\User;
 use App\Support\BookingConversation;
 use Illuminate\Database\Seeder;
@@ -27,10 +26,12 @@ use Illuminate\Support\Facades\Hash;
  * Demo tractor side (FLOWS.md "Traktor işi"), on top of DemoDataSeeder's
  * members:
  *  - Üzv 3 and Üzv 1: approved owners with priced tractors near Şəki;
- *  - Üzv 4 (501000004 / password): an approved operator;
- *  - one owner and one operator waiting for an admin;
- *  - Üzv 2's tractor jobs in every stage, from open with offers to settled
- *    with a refund, plus one from last year for planning.
+ *  - Üzv 4 (501000004 / password): signed up as a driver, approved, no
+ *    tractor yet (the app treats both as one tractor side);
+ *  - one owner and one driver waiting for an admin;
+ *  - Üzv 2's tractor jobs in every stage, from open (nobody took it yet) to
+ *    settled with a refund, plus one from last year for planning. The owner
+ *    who took a job drives it, at the farmer's price.
  *
  * Dates are relative to today. Safe to re-run: accounts are updated in place
  * and the jobs are only made once.
@@ -112,53 +113,42 @@ class TractorDemoSeeder extends Seeder
 
         $base = fn (string $work, float $ha, int $from, int $to, array $extra = []) => $this->job($farmer, $farm, $work, $ha, $from, $to, $extra);
 
-        // Open, two offers to compare.
-        $open = $base('primary-ploughing', 12.5, 20, 34, ['price_min_per_ha' => 57, 'price_max_per_ha' => 77]);
-        $this->offer($open, $owner, $jd, 64, 22, 23, 'Səhər 7-də başlayırıq');
-        $this->offer($open, $owner2, $mtz, 62, 25, 26);
-        // Open, nobody yet.
-        $base('cultivation', 8, 40, 50, ['price_min_per_ha' => 18, 'price_max_per_ha' => 26]);
+        // Open, nobody took them yet.
+        $base('primary-ploughing', 12.5, 20, 34);
+        $base('cultivation', 8, 40, 50);
 
-        // Won, no operator yet: an invite is out.
-        $needs = $this->won($base('second-ploughing', 12.5, 10, 20), $owner, $jd, 52, 14, 15);
-        OperatorInvite::create([
-            'booking_id' => $needs->id, 'owner_id' => $owner->id, 'operator_id' => $operator->id,
-            'rate_per_ha' => 7, 'status' => OperatorInvite::PENDING, 'expires_at' => now()->addHours(40),
-        ]);
-        // Operator set, waiting for the farmer to pay.
-        $this->hire($this->won($base('harrow', 10, 8, 16), $owner, $jd, 30, 10, 10), $operator, 6);
+        // Taken, waiting for the farmer to pay.
+        $this->won($base('harrow', 10, 8, 16), $owner, $jd, 10, 10);
         // Paid and ready.
-        $ready = $this->hire($this->won($base('primary-ploughing', 12.5, 1, 6), $owner, $jd, 64, 2, 3), $operator, 8);
+        $ready = $this->won($base('primary-ploughing', 12.5, 1, 6), $owner, $jd, 2, 3);
         $this->pay($ready, PaymentStatus::Held);
         // In progress on Üzv 1's tractor.
-        $going = $this->hire($this->won($base('primary-ploughing', 15, -2, 3), $owner2, $mtz, 62, -1, 1), $operator, 8);
+        $going = $this->won($base('primary-ploughing', 15, -2, 3), $owner2, $mtz, -1, 1);
         $this->pay($going, PaymentStatus::Held);
         $going->update(['status' => BookingStatus::InProgress->value, 'started_at' => $this->day(-1)->setTime(8, 0)]);
-        // Done by the owner (driving himself), waiting for the farmer.
-        $done = $this->won($base('cultivation', 10, -5, -1), $owner, $jd, 22, -3, -2);
-        $done->update(['operator_id' => $owner->id, 'operator_rate_per_ha' => 0, 'operator_assigned_at' => $this->day(-10)]);
+        // Done, waiting for the farmer.
+        $done = $this->won($base('cultivation', 10, -5, -1), $owner, $jd, -3, -2);
         $this->pay($done, PaymentStatus::Held);
         $done->update(['status' => BookingStatus::InProgress->value, 'started_at' => $this->day(-3)->setTime(8, 0), 'actual_hectares' => 9.5, 'provider_done_at' => $this->day(-2)->setTime(18, 0)]);
-        // Settled: 11 of 12.5 ha worked, the rest refunded, both rated.
-        $settled = $this->hire($this->won($base('primary-ploughing', 12.5, -25, -15), $owner, $jd, 64, -20, -19), $operator, 8);
+        // Settled: 11 of 12.5 ha worked (737 ₼), the rest refunded, rated.
+        $settled = $this->won($base('primary-ploughing', 12.5, -25, -15), $owner, $jd, -20, -19);
         $settled->update(['actual_hectares' => 11]);
         $this->pay($settled, PaymentStatus::Completed);
         $settled->update([
-            'status' => BookingStatus::Completed->value, 'final_price' => 704, 'started_at' => $this->day(-20)->setTime(8, 0),
+            'status' => BookingStatus::Completed->value, 'final_price' => 737, 'started_at' => $this->day(-20)->setTime(8, 0),
             'provider_done_at' => $this->day(-19)->setTime(18, 0), 'customer_done_at' => $this->day(-18), 'completed_at' => $this->day(-18),
         ]);
         $this->review($settled, $farmer, $owner, 5, 'customer_to_provider', 'Vaxtında gəldilər, iş təmiz oldu.');
-        $this->review($settled, $farmer, $operator, 5, 'customer_to_operator', 'Təcrübəli sürücü.');
         // Cancelled: not paid in time.
-        $lapsed = $this->hire($this->won($base('harrow', 6, -8, -2), $owner, $jd, 30, -6, -6), $operator, 6);
+        $lapsed = $this->won($base('harrow', 6, -8, -2), $owner, $jd, -6, -6);
         $lapsed->update(['status' => BookingStatus::Cancelled->value, 'cancelled_at' => $this->day(-7), 'cancellation_reason' => 'unfunded']);
         // Last year, for planning.
-        $past = $this->hire($this->won($base('primary-ploughing', 20, -362, -350), $owner, $jd, 60, -360, -359), $operator, 8);
+        $past = $this->won($base('primary-ploughing', 20, -362, -350), $owner, $jd, -360, -359);
         $past->update(['actual_hectares' => 20]);
         $this->pay($past, PaymentStatus::Completed);
-        $past->update(['status' => BookingStatus::Completed->value, 'final_price' => 1200, 'completed_at' => $this->day(-358)]);
+        $past->update(['status' => BookingStatus::Completed->value, 'final_price' => 1340, 'completed_at' => $this->day(-358)]);
 
-        foreach ([$owner, $operator] as $u) {
+        foreach ([$owner] as $u) {
             $u->forceFill([
                 'rating_avg' => round((float) Review::where('reviewee_id', $u->id)->avg('rating'), 2),
                 'rating_count' => Review::where('reviewee_id', $u->id)->count(),
@@ -177,7 +167,7 @@ class TractorDemoSeeder extends Seeder
         $u = User::where('email', $email)->first() ?? User::factory()->create($attrs + [
             'email' => $email, 'phone' => $phone, 'name' => $name, 'password' => Hash::make('password'),
             'phone_verified_at' => now(), 'email_verified_at' => now(),
-            'home_lat' => 41.19, 'home_lng' => 47.17, 'region' => 'Şəki', 'country' => 'az',
+            'home_lat' => 41.19, 'home_lng' => 47.17, 'region' => 'shaki', 'country' => 'az',
         ]);
         if (! $u->hasRole(UserRole::Member->value)) {
             $u->assignRole(UserRole::Member->value);
@@ -230,31 +220,20 @@ class TractorDemoSeeder extends Seeder
             'estimated_hectares' => $ha,
             'window_start' => $start->toDateString(),
             'window_end' => $this->day($to)->toDateString(),
-            'price_min_per_ha' => $extra['price_min_per_ha'] ?? null,
-            'price_max_per_ha' => $extra['price_max_per_ha'] ?? null,
+            // The farmer orders at the work's typical price.
+            'offered_price_per_ha' => TractorService::where('category_id', $this->cat[$work])->value('reference_price_per_ha'),
             'currency' => 'AZN',
         ]);
     }
 
-    private function offer(Booking $job, User $owner, Equipment $tractor, float $price, int $from, int $to, ?string $note = null): JobOffer
+    /** $owner took the job at the farmer's price and drives it; a chat opens. */
+    private function won(Booking $job, User $owner, Equipment $tractor, int $from, int $to): Booking
     {
-        return JobOffer::create([
-            'booking_id' => $job->id, 'provider_id' => $owner->id, 'equipment_id' => $tractor->id,
-            'price_per_ha' => $price, 'start_date' => $this->day($from)->toDateString(), 'end_date' => $this->day($to)->toDateString(),
-            'note' => $note, 'status' => JobOffer::PENDING,
-        ]);
-    }
-
-    /** The farmer accepted $owner's offer: the job takes its terms and a chat opens. */
-    private function won(Booking $job, User $owner, Equipment $tractor, float $price, int $from, int $to): Booking
-    {
-        $offer = $this->offer($job, $owner, $tractor, $price, $from, $to);
-        $offer->update(['status' => JobOffer::ACCEPTED, 'responded_at' => now()]);
         $start = $this->day($from);
+        $price = (float) $job->offered_price_per_ha;
         $job->update([
             'status' => BookingStatus::Accepted->value,
             'provider_id' => $owner->id,
-            'accepted_offer_id' => $offer->id,
             'equipment_id' => $tractor->id,
             'price_per_ha' => $price,
             'start_date' => $start->toDateString(),
@@ -263,21 +242,11 @@ class TractorDemoSeeder extends Seeder
             'price_agreed_at' => now(),
             'scheduled_for' => $start->copy()->setTime(8, 0)->utc(),
             'funding_due_at' => $start->copy()->subDays(3)->utc(),
+            'operator_id' => $owner->id,
+            'operator_rate_per_ha' => 0,
+            'operator_assigned_at' => now(),
         ]);
         BookingConversation::ensure($job);
-
-        return $job->refresh();
-    }
-
-    private function hire(Booking $job, User $operator, float $rate): Booking
-    {
-        OperatorInvite::create([
-            'booking_id' => $job->id, 'owner_id' => $job->provider_id, 'operator_id' => $operator->id,
-            'rate_per_ha' => $rate, 'status' => OperatorInvite::ACCEPTED, 'expires_at' => now(), 'responded_at' => now(),
-        ]);
-        $job->update(['operator_id' => $operator->id, 'operator_rate_per_ha' => $rate, 'operator_assigned_at' => now()]);
-        // The operator joins the job's chat, as accepting an invite does.
-        BookingConversation::syncParticipants($job);
 
         return $job->refresh();
     }

@@ -111,8 +111,13 @@ class SweepTractorJobs extends Command
                 }
 
                 if ($job->status === BookingStatus::Accepted) {
-                    // Still unpaid the day before: the slot goes back.
-                    if ($now->gte($starts->copy()->subDay())) {
+                    // Still unpaid the day before (or, taken at short notice,
+                    // past its payment deadline): the slot goes back.
+                    $cutoff = $starts->copy()->subDay();
+                    if ($job->funding_due_at && $job->funding_due_at->gt($cutoff)) {
+                        $cutoff = $job->funding_due_at;
+                    }
+                    if ($now->gte($cutoff)) {
                         $this->cancel($job, 'unfunded');
                         $life->closeLeftovers($job);
                         $life->notify([$job->customer, $job->provider, $job->operator], 'tractor_unfunded_cancelled', $job);

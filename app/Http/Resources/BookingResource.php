@@ -110,6 +110,9 @@ class BookingResource extends JsonResource
             'price_min_per_ha' => $this->price_min_per_ha !== null ? (float) $this->price_min_per_ha : null,
             'price_max_per_ha' => $this->price_max_per_ha !== null ? (float) $this->price_max_per_ha : null,
             'price_per_ha' => $this->price_per_ha !== null ? (float) $this->price_per_ha : null,
+            // First come, first served: the price the farmer ordered at.
+            'offered_price_per_ha' => $this->offered_price_per_ha !== null ? (float) $this->offered_price_per_ha : null,
+            'offered_total' => $this->offered_price_per_ha !== null ? round($ha * (float) $this->offered_price_per_ha, 2) : null,
             'start_date' => $this->start_date?->toDateString(),
             'end_date' => $this->end_date?->toDateString(),
             'proposed_start_date' => $this->proposed_start_date?->toDateString(),
@@ -145,7 +148,11 @@ class BookingResource extends JsonResource
                 'year' => $e->year, 'horsepower' => $e->horsepower, 'plate_number' => $e->plate_number,
             ] : null,
             'operator' => $this->operatorFor($request),
-            // Nearby feed only: which of my tractors fit, and my offer.
+            // Open-jobs feed only: whether I can take it (else why), which of
+            // my tractors fit, my widest radius.
+            'can_take' => $this->when(isset($this->can_take), fn () => (bool) $this->can_take),
+            'cannot_take_reason' => $this->when(isset($this->can_take), fn () => $this->cannot_take_reason),
+            'reach_km' => $this->when(isset($this->can_take), fn () => $this->reach_km),
             'matching_equipment' => $this->when(isset($this->matching_equipment), fn () => $this->matching_equipment),
             'my_offer' => $this->when($this->resource->relationLoaded('my_offer') || array_key_exists('my_offer', $this->resource->getAttributes()), fn () => $this->my_offer ? JobOfferResource::make($this->my_offer) : null),
         ];

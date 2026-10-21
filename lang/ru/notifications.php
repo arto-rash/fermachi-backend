@@ -2,14 +2,15 @@
 
 return [
     'tractor_account' => [
-        'owner_approved' => ['title' => 'Аккаунт владельца трактора подтверждён', 'body' => 'Смотрите работы рядом и отправляйте предложения.'],
+        'owner_approved' => ['title' => 'Аккаунт владельца трактора подтверждён', 'body' => 'Смотрите все работы и принимайте те, что рядом.'],
         'owner_rejected' => ['title' => 'Аккаунт владельца трактора не подтверждён', 'body' => 'Причина: :reason. Исправьте и отправьте снова.'],
-        'operator_approved' => ['title' => 'Аккаунт тракториста подтверждён', 'body' => 'Теперь можно принимать приглашения на работу.'],
+        'operator_approved' => ['title' => 'Аккаунт владельца трактора подтверждён', 'body' => 'Добавьте трактор и принимайте работы рядом.'],
         'operator_rejected' => ['title' => 'Аккаунт тракториста не подтверждён', 'body' => 'Причина: :reason. Исправьте и отправьте снова.'],
     ],
     'tractor' => [
-        'tractor_job_nearby' => ['title' => 'Работа для трактора рядом', 'body' => ':service, :ha га. Отправьте предложение.'],
+        'tractor_job_nearby' => ['title' => 'Работа для трактора рядом', 'body' => ':service, :ha га. Кто первым примет, тот и берёт.'],
         'tractor_offer_received' => ['title' => 'Новое предложение', 'body' => 'Предложение по :service, :ha га: :price ₼/га.'],
+        'tractor_job_taken' => ['title' => 'Трактор найден', 'body' => 'Заказ :service, :ha га принят: :name. Оплатите, чтобы подтвердить.'],
         'tractor_offer_accepted' => ['title' => 'Ваше предложение принято', 'body' => ':service, :ha га. Теперь найдите тракториста.'],
         'tractor_offer_accepted_self' => ['title' => 'Ваше предложение принято', 'body' => ':service, :ha га. Работу выполняете сами.'],
         'tractor_offer_declined' => ['title' => 'Предложение не принято', 'body' => 'Фермер выбрал другое предложение по :service, :ha га.'],
@@ -28,11 +29,11 @@ return [
         'tractor_completed_refund' => ['title' => 'Работа завершена', 'body' => ':service, :ha га: оплачено :billed ₼, возвращено :refund ₼.'],
         'tractor_paid' => ['title' => 'Выплата отправлена', 'body' => 'Ваша доля за :service, :ha га: :amount ₼.'],
         'tractor_cancelled' => ['title' => 'Работа отменена', 'body' => ':service, :ha га отменена.'],
-        'tractor_owner_withdrew' => ['title' => 'Владелец отказался', 'body' => ':service, :ha га снова открыта. Придут новые предложения, деньги возвращены.'],
+        'tractor_owner_withdrew' => ['title' => 'Владелец отказался', 'body' => ':service, :ha га снова открыта, её может взять другой владелец. Деньги возвращены.'],
         'tractor_unfunded_cancelled' => ['title' => 'Работа отменена', 'body' => ':service, :ha га отменена: не оплачена вовремя.'],
         'tractor_no_operator_cancelled' => ['title' => 'Работа отменена', 'body' => ':service, :ha га отменена: тракторист не найден. Оплата возвращена.'],
-        'tractor_no_offers' => ['title' => 'Предложений пока нет', 'body' => ':service, :ha га: расширьте даты.'],
-        'tractor_job_expired' => ['title' => 'Заказ истёк', 'body' => 'По :service, :ha га не выбрано предложение. Разместите заново.'],
+        'tractor_no_offers' => ['title' => 'Заказ пока никто не взял', 'body' => ':service, :ha га: с более широкими датами трактор найти проще.'],
+        'tractor_job_expired' => ['title' => 'Заказ истёк', 'body' => 'Заказ :service, :ha га никто не взял. Разместите заново.'],
         'tractor_funding_due' => ['title' => 'Пора оплатить', 'body' => 'Оплатите :service, :ha га до :date.'],
         'tractor_needs_operator' => ['title' => 'Нужен тракторист', 'body' => ':service, :ha га скоро: пригласите тракториста.'],
         'tractor_invite_expired' => ['title' => 'Приглашение истекло', 'body' => ':service, :ha га: тракторист не ответил. Пригласите другого.'],

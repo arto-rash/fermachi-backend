@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreFarmRequest;
 use App\Http\Resources\FarmResource;
 use App\Models\Farm;
+use App\Support\Cities;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -32,6 +33,8 @@ class FarmController extends Controller
         $data = $request->validated();
         $sectorIds = $data['sector_ids'] ?? [];
         unset($data['sector_ids']);
+        // One of Azerbaijan's regions (config/cities.php), else the nearest to the pin.
+        $data['region'] = Cities::resolve($data['region'] ?? null, $data['latitude'], $data['longitude']);
 
         $farm = $request->user()->farms()->create($data);
         $farm->sectors()->sync($sectorIds);
@@ -56,6 +59,9 @@ class FarmController extends Controller
             $farm->sectors()->sync($data['sector_ids'] ?? []);
         }
         unset($data['sector_ids']);
+        if (array_key_exists('region', $data)) {
+            $data['region'] = Cities::resolve($data['region'], $data['latitude'] ?? $farm->latitude, $data['longitude'] ?? $farm->longitude);
+        }
 
         $farm->update($data);
 

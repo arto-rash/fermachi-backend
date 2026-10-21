@@ -6,6 +6,7 @@ use App\Models\AiConversation;
 use App\Models\Category;
 use App\Models\Listing;
 use App\Models\User;
+use App\Support\Cities;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
@@ -86,7 +87,7 @@ class AiService
                 $sectors = $f->sectors->pluck('name')->filter()->implode(', ');
                 $parts = array_filter([
                     $f->name,
-                    $f->region ? "region {$f->region}" : null,
+                    $f->region ? 'region '.(Cities::name($f->region, 'az') ?? $f->region) : null,
                     $f->size_hectares ? rtrim(rtrim((string) $f->size_hectares, '0'), '.').' ha' : null,
                     $sectors !== '' ? "farming: {$sectors}" : null,
                     $f->primary_crop ? "crop {$f->primary_crop}" : null,

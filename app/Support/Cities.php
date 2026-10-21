@@ -3,8 +3,9 @@
 namespace App\Support;
 
 /**
- * The places a listing can be in (config/cities.php): lookup by slug, a
- * localized name, and the nearest place to a coordinate.
+ * Azerbaijan's cities and districts (config/cities.php): lookup by slug, a
+ * localized name, and the nearest place to a coordinate. A listing's city, a
+ * member's and a farm's region are all one of these slugs.
  */
 class Cities
 {
@@ -57,6 +58,52 @@ class Cities
         }
 
         return $bestKm <= $maxKm ? $best : null;
+    }
+
+    /**
+     * The region slug for whatever a client sent: a slug as is; free text
+     * ("Lənkəran rayonu", "Lankaran District", "Ленкорань") by a place name
+     * in it; else the place nearest the point. Null when none fits. Older app
+     * builds send free text, so they keep working.
+     */
+    public static function resolve(?string $raw, mixed $lat = null, mixed $lng = null): ?string
+    {
+        $raw = trim((string) $raw);
+        if ($raw !== '' && self::find($raw) !== null) {
+            return $raw;
+        }
+        if ($raw !== '') {
+            $text = ' '.self::fold($raw).' ';
+            $best = null;
+            $bestLen = 0;
+            foreach (self::all() as $slug => $city) {
+                foreach (['az', 'en', 'ru'] as $l) {
+                    $name = self::fold($city[$l]);
+                    if (mb_strlen($name) > $bestLen && preg_match('/(^|[^\p{L}])'.preg_quote($name, '/').'([^\p{L}]|$)/u', $text)) {
+                        $best = $slug;
+                        $bestLen = mb_strlen($name);
+                    }
+                }
+            }
+            if ($best !== null) {
+                return $best;
+            }
+        }
+        if (is_numeric($lat) && is_numeric($lng)) {
+            return self::nearest((float) $lat, (float) $lng);
+        }
+
+        return null;
+    }
+
+    /** Lower case without accents, ə→e and ı→i, for matching names. */
+    private static function fold(string $s): string
+    {
+        $s = mb_strtolower(str_replace(['I', 'İ'], ['ı', 'i'], $s));
+        $s = str_replace(['ə', 'ı', 'ё'], ['e', 'i', 'е'], $s);
+        $s = \Normalizer::normalize($s, \Normalizer::FORM_D) ?: $s;
+
+        return (string) preg_replace('/\p{Mn}/u', '', $s);
     }
 
     /**

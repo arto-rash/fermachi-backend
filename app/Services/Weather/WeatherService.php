@@ -3,6 +3,7 @@
 namespace App\Services\Weather;
 
 use App\Models\User;
+use App\Support\Cities;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -41,10 +42,10 @@ class WeatherService
         return [
             // The farm's own name beats the provider's nearest settlement: the
             // member named it, so they recognise it instantly.
-            'place' => $at['label'] ?? $this->placeName($report),
+            'place' => $at['label'] ?? $this->placeName($report, $at),
             // Always the settlement, never the farm's name: the short label
             // for the home chip ("Şəki · 18°").
-            'town' => $this->placeName($report),
+            'town' => $this->placeName($report, $at),
             'source' => $at['source'],
             'lat' => $at['lat'],
             'lng' => $at['lng'],
@@ -53,14 +54,16 @@ class WeatherService
     }
 
     /**
-     * The settlement in the reader's own language.
+     * The settlement in the reader's own language: our own list of
+     * Azerbaijan's places first (OpenWeather's names read "Lankaran
+     * District"), then the provider's localised name, then its English one.
      *
-     * The provider only names places in English, so an Azerbaijani page read
-     * "Baku City" until this looked at the localised names beside it.
+     * @param  array{lat: float, lng: float}  $at
      */
-    private function placeName(WeatherReport $report): ?string
+    private function placeName(WeatherReport $report, array $at): ?string
     {
-        return $report->placeNames[app()->getLocale()] ?? $report->place;
+        return Cities::name(Cities::nearest((float) $at['lat'], (float) $at['lng']))
+            ?? $report->placeNames[app()->getLocale()] ?? $report->place;
     }
 
     /**

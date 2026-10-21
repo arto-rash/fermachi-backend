@@ -12,9 +12,10 @@ use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
 /**
- * Who can take a tractor job (FLOWS.md "Traktor işi"): approved owners with an
- * active tractor that does the work (or its parent), based within its own
- * radius of the job, not priced far above the farmer's range.
+ * Who can take a tractor job (FLOWS.md "Traktor işi"): approved tractor-side
+ * accounts with an active tractor that does the work (or its parent), based
+ * within its own radius of the job. The price is fixed when the farmer orders,
+ * so a tractor's own rate doesn't filter.
  */
 class TractorMatching
 {
@@ -41,8 +42,6 @@ class TractorMatching
             return collect();
         }
         $works = Category::ancestorIds($job->category_id);
-        $tolerance = (float) config('marketplace.tractor.rate_tolerance');
-        $max = $job->price_max_per_ha !== null ? (float) $job->price_max_per_ha * $tolerance : null;
 
         return Equipment::query()
             ->active()
@@ -50,7 +49,10 @@ class TractorMatching
             ->whereNotNull('base_lat')
             ->where('user_id', '!=', $job->customer_id)
             ->when($owner, fn ($q) => $q->where('user_id', $owner->id))
-            ->whereHas('user', fn ($u) => $u->where('is_tractor_owner', true)->where('owner_status', 'approved')->where('is_active', true))
+            // The tractor side, approved on either form (User::isApprovedOwner).
+            ->whereHas('user', fn ($u) => $u->where('is_active', true)
+                ->where(fn ($q) => $q->where('is_tractor_owner', true)->orWhere('is_operator', true))
+                ->where(fn ($q) => $q->where('owner_status', 'approved')->orWhere('operator_status', 'approved')))
             ->whereHas('functions', fn ($f) => $f->whereIn('categories.id', $works))
             ->with(['user', 'functions' => fn ($f) => $f->whereIn('categories.id', $works)])
             ->get()
@@ -64,7 +66,6 @@ class TractorMatching
                 return $e;
             })
             ->filter(fn (Equipment $e) => $e->distance_km <= $e->service_radius_km)
-            ->filter(fn (Equipment $e) => $max === null || $e->rate === null || $e->rate <= $max)
             ->sortBy('distance_km')
             ->values();
     }
@@ -79,12 +80,7 @@ class TractorMatching
      */
     public static function missedWorks(Collection $jobs, User $owner): array
     {
-        $tractors = Equipment::query()
-            ->active()
-            ->where('user_id', $owner->id)
-            ->whereHas('category', fn ($c) => $c->where('slug', 'tractor'))
-            ->whereNotNull('base_lat')
-            ->get(['id', 'base_lat', 'base_lng', 'service_radius_km']);
+        $tractors = self::baseTractors($owner);
         if ($tractors->isEmpty()) {
             return [];
         }
@@ -98,6 +94,58 @@ class TractorMatching
             ->sortByDesc('jobs')
             ->values()
             ->all();
+    }
+
+    /**
+     * Every open job is shown to the tractor side, near or far. One a tractor
+     * of theirs fits gets `can_take` (and the fitting tractors, via
+     * decorateForOwner); any other gets the reason, so the screen can say why
+     * and point to WhatsApp. `distance_km` is from their nearest tractor base,
+     * else their home; `reach_km` is their widest tractor radius.
+     *
+     * @param  Collection<int, Equipment>  $tractors  the user's active tractors with a base
+     */
+    public static function describeForTaker(Booking $job, User $user, Collection $tractors): void
+    {
+        $job->setAttribute('reach_km', $tractors->isNotEmpty() ? (int) $tractors->max('service_radius_km') : null);
+        if ($user->isApprovedOwner() && self::decorateForOwner($job, $user)) {
+            $job->setAttribute('can_take', true);
+            $job->setAttribute('cannot_take_reason', null);
+
+            return;
+        }
+        $lat = (float) $job->location_lat;
+        $lng = (float) $job->location_lng;
+        $inReach = $tractors->filter(fn (Equipment $e) => self::distanceKm((float) $e->base_lat, (float) $e->base_lng, $lat, $lng) <= $e->service_radius_km);
+        $distance = $job->location_lat === null ? null : match (true) {
+            $tractors->isNotEmpty() => $tractors->min(fn (Equipment $e) => self::distanceKm((float) $e->base_lat, (float) $e->base_lng, $lat, $lng)),
+            $user->home_lat !== null => self::distanceKm((float) $user->home_lat, (float) $user->home_lng, $lat, $lng),
+            default => null,
+        };
+        $job->setAttribute('distance_km', $distance !== null ? round($distance, 1) : null);
+        $job->setAttribute('can_take', false);
+        $job->setAttribute('cannot_take_reason', match (true) {
+            ! $user->isApprovedOwner() => 'not_approved',
+            $tractors->isEmpty() => 'no_tractor',
+            $inReach->isEmpty() => 'too_far',
+            default => 'work_not_done',
+        });
+    }
+
+    /**
+     * The user's active tractors with a base, for describeForTaker and
+     * missedWorks.
+     *
+     * @return Collection<int, Equipment>
+     */
+    public static function baseTractors(User $user): Collection
+    {
+        return Equipment::query()
+            ->active()
+            ->where('user_id', $user->id)
+            ->whereHas('category', fn ($c) => $c->where('slug', 'tractor'))
+            ->whereNotNull('base_lat')
+            ->get(['id', 'base_lat', 'base_lng', 'service_radius_km']);
     }
 
     /**
@@ -174,9 +222,9 @@ class TractorMatching
     }
 
     /**
-     * What an owner sees on an open job: distance, the tractors of theirs that
-     * fit (rate, free on the window) and their latest offer. False when none
-     * of their tractors fits.
+     * What an owner sees on an open job: distance and the tractors of theirs
+     * that fit (free on the window, the days taking it would book). False when
+     * none of their tractors fits.
      */
     public static function decorateForOwner(Booking $job, User $owner): bool
     {
@@ -207,7 +255,6 @@ class TractorMatching
                 'suggested_end' => $end,
             ];
         })->values()->all());
-        $job->setAttribute('my_offer', $job->offers()->where('provider_id', $owner->id)->latest('id')->first());
 
         return true;
     }

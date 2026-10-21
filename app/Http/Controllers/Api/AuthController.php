@@ -15,6 +15,7 @@ use App\Models\PhoneVerification;
 use App\Models\User;
 use App\Services\Sms\OtpService;
 use App\Support\AzPhone;
+use App\Support\Cities;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -73,7 +74,8 @@ class AuthController extends Controller
             'phone_verified_at' => now(),
             'password' => Hash::make($data['password']),
             'country' => $data['country'] ?? null,
-            'region' => $data['region'] ?? null,
+            // One of Azerbaijan's regions (config/cities.php), else the nearest to home.
+            'region' => Cities::resolve($data['region'] ?? null, $data['home_lat'] ?? null, $data['home_lng'] ?? null),
             'home_lat' => $data['home_lat'] ?? null,
             'home_lng' => $data['home_lng'] ?? null,
             // Stored so notifications + in-app copy match the language the
@@ -175,6 +177,10 @@ class AuthController extends Controller
             if (! $after->contains(true)) {
                 throw ValidationException::withMessages(['is_farmer' => [__('messages.account_type_required')]]);
             }
+        }
+
+        if (array_key_exists('region', $data)) {
+            $data['region'] = Cities::resolve($data['region'], $data['home_lat'] ?? $user->home_lat, $data['home_lng'] ?? $user->home_lng);
         }
 
         $user->update($data);

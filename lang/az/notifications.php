@@ -2,14 +2,15 @@
 
 return [
     'tractor_account' => [
-        'owner_approved' => ['title' => 'Traktor hesabın təsdiqləndi', 'body' => 'Yaxın işlərə bax və təklif göndər.'],
+        'owner_approved' => ['title' => 'Traktor hesabın təsdiqləndi', 'body' => 'Bütün işlərə bax, yaxındakını qəbul et.'],
         'owner_rejected' => ['title' => 'Traktor hesabın təsdiqlənmədi', 'body' => 'Səbəb: :reason. Düzəlt və yenidən göndər.'],
-        'operator_approved' => ['title' => 'Sürücü hesabın təsdiqləndi', 'body' => 'İndi iş dəvətlərini qəbul edə bilərsən.'],
+        'operator_approved' => ['title' => 'Traktor hesabın təsdiqləndi', 'body' => 'Traktorunu əlavə et və yaxındakı işləri qəbul et.'],
         'operator_rejected' => ['title' => 'Sürücü hesabın təsdiqlənmədi', 'body' => 'Səbəb: :reason. Düzəlt və yenidən göndər.'],
     ],
     'tractor' => [
-        'tractor_job_nearby' => ['title' => 'Yaxınlıqda iş var', 'body' => ':service, :ha ha. Təklif göndər.'],
+        'tractor_job_nearby' => ['title' => 'Yaxınlıqda iş var', 'body' => ':service, :ha ha. İlk qəbul edən götürür.'],
         'tractor_offer_received' => ['title' => 'Yeni təklif', 'body' => ':service, :ha ha: :price ₼/ha.'],
+        'tractor_job_taken' => ['title' => 'Traktor tapıldı', 'body' => ':name işi götürdü: :service, :ha ha. İndi ödə.'],
         'tractor_offer_accepted' => ['title' => 'Təklifin qəbul edildi', 'body' => ':service, :ha ha. İndi sürücü seç.'],
         'tractor_offer_accepted_self' => ['title' => 'Təklifin qəbul edildi', 'body' => ':service, :ha ha. İşi özün görürsən.'],
         'tractor_offer_declined' => ['title' => 'Təklif seçilmədi', 'body' => ':service, :ha ha: fermer başqa təklif seçdi.'],
@@ -28,11 +29,11 @@ return [
         'tractor_completed_refund' => ['title' => 'İş tamamlandı', 'body' => ':service, :ha ha: :billed ₼ ödənildi, :refund ₼ geri qaytarıldı.'],
         'tractor_paid' => ['title' => 'Pulun göndərildi', 'body' => ':service, :ha ha: payın :amount ₼.'],
         'tractor_cancelled' => ['title' => 'İş ləğv edildi', 'body' => ':service, :ha ha: ləğv edildi.'],
-        'tractor_owner_withdrew' => ['title' => 'Traktor sahibi imtina etdi', 'body' => ':service, :ha ha: iş yenidən açıqdır, yeni təkliflər gələcək. Pulun qaytarıldı.'],
+        'tractor_owner_withdrew' => ['title' => 'Traktor sahibi imtina etdi', 'body' => ':service, :ha ha: iş yenidən açıqdır, başqa traktor sahibi götürə bilər. Pulun qaytarıldı.'],
         'tractor_unfunded_cancelled' => ['title' => 'İş ləğv edildi', 'body' => ':service, :ha ha: vaxtında ödənilmədiyi üçün ləğv edildi.'],
         'tractor_no_operator_cancelled' => ['title' => 'İş ləğv edildi', 'body' => ':service, :ha ha: sürücü tapılmadığı üçün ləğv edildi. Pul qaytarıldı.'],
-        'tractor_no_offers' => ['title' => 'Hələ təklif yoxdur', 'body' => ':service, :ha ha: tarixi genişləndirsən, təklif gələ bilər.'],
-        'tractor_job_expired' => ['title' => 'Sifarişin vaxtı keçdi', 'body' => ':service, :ha ha: təklif seçilmədi. Yenidən traktor çağır.'],
+        'tractor_no_offers' => ['title' => 'Hələ heç kim götürməyib', 'body' => ':service, :ha ha: tarixi genişləndirsən, traktor tapmaq asanlaşar.'],
+        'tractor_job_expired' => ['title' => 'Sifarişin vaxtı keçdi', 'body' => ':service, :ha ha: heç kim götürmədi. Yenidən traktor çağır.'],
         'tractor_funding_due' => ['title' => 'Ödəniş vaxtı', 'body' => ':service, :ha ha: :date tarixinədək ödə.'],
         'tractor_needs_operator' => ['title' => 'Sürücü lazımdır', 'body' => ':service, :ha ha: iş yaxındır, sürücü seç.'],
         'tractor_invite_expired' => ['title' => 'Dəvətin vaxtı keçdi', 'body' => ':service, :ha ha: sürücü cavab vermədi. Başqasını seç.'],

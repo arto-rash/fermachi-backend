@@ -100,8 +100,6 @@ return [
         'free_cancel_days' => 7,
         'late_cancel_fee_percent' => 15,
         'invite_ttl_hours' => 48,
-        // Owners whose rate is above the farmer's max × this aren't notified.
-        'rate_tolerance' => 1.25,
         'notify_max_recipients' => 50,
         'working_days_per_month' => 26,
         // Planning: ha/day assumed for a tractor with none set (shown as an estimate).

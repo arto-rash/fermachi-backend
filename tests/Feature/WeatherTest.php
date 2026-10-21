@@ -5,13 +5,18 @@ namespace Tests\Feature;
 use App\Enums\UserRole;
 use App\Models\Farm;
 use App\Models\User;
+use App\Services\Weather\FarmAdvice;
+use App\Services\Weather\NullWeatherProvider;
 use App\Services\Weather\OpenWeatherProvider;
+use App\Services\Weather\WeatherDay;
 use App\Services\Weather\WeatherProvider;
+use App\Services\Weather\WeatherReport;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Laravel\Sanctum\Sanctum;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -75,7 +80,7 @@ class WeatherTest extends TestCase
         ]);
         Sanctum::actingAs($this->member);
 
-        $this->getJson('/api/weather')
+        $this->getJson('/api/weather', ['X-Locale' => 'az'])
             ->assertOk()
             ->assertJsonPath('data.source', 'farm')
             // The member named the farm, so they recognise it faster than the
@@ -104,11 +109,23 @@ class WeatherTest extends TestCase
         $this->member->update(['home_lat' => 40.4093, 'home_lng' => 49.8671]);
         Sanctum::actingAs($this->member);
 
-        $this->getJson('/api/weather')
+        $this->getJson('/api/weather', ['X-Locale' => 'az'])
             ->assertOk()
             ->assertJsonPath('data.source', 'home')
-            // No farm to name it after, so the provider's settlement stands in.
-            ->assertJsonPath('data.place', 'Gəncə');
+            // No farm to name it after, so the nearest place on our own list
+            // stands in (the home is in Baku), not the provider's name.
+            ->assertJsonPath('data.place', 'Bakı');
+    }
+
+    /** OpenWeather names Lankaran "Lankaran District"; the chip reads our own name. */
+    public function test_the_town_is_our_own_azerbaijani_name(): void
+    {
+        $this->fakeWeather();
+        $this->member->update(['home_lat' => 38.754, 'home_lng' => 48.851]);
+        Sanctum::actingAs($this->member);
+
+        $this->getJson('/api/weather', ['X-Locale' => 'az'])->assertOk()->assertJsonPath('data.town', 'Lənkəran');
+        $this->getJson('/api/weather', ['X-Locale' => 'ru'])->assertOk()->assertJsonPath('data.town', 'Ленкорань');
     }
 
     public function test_no_farm_and_no_location_is_null_rather_than_an_error(): void
@@ -217,7 +234,7 @@ class WeatherTest extends TestCase
     public function test_without_a_key_there_is_simply_no_weather(): void
     {
         config()->set('weather.openweather.api_key', '');
-        $this->app->bind(WeatherProvider::class, fn () => new \App\Services\Weather\NullWeatherProvider);
+        $this->app->bind(WeatherProvider::class, fn () => new NullWeatherProvider);
         Farm::factory()->for($this->member, 'owner')->create();
         Sanctum::actingAs($this->member);
 
@@ -230,14 +247,14 @@ class WeatherTest extends TestCase
     }
 
     /** Build a report whose numbers trip whichever rule a test is after. */
-    private function report(float $wind, float $min, float $max, int $rainTomorrow): \App\Services\Weather\WeatherReport
+    private function report(float $wind, float $min, float $max, int $rainTomorrow): WeatherReport
     {
-        return new \App\Services\Weather\WeatherReport(
+        return new WeatherReport(
             temperatureC: 18, feelsLikeC: 18, windKmh: $wind, humidity: 50,
             condition: 'clear', place: 'Gəncə',
             days: [
-                new \App\Services\Weather\WeatherDay('2026-09-14', $min, $max, $wind, 10, 'clear'),
-                new \App\Services\Weather\WeatherDay('2026-09-15', 10, 20, $wind, $rainTomorrow, 'rain'),
+                new WeatherDay('2026-09-14', $min, $max, $wind, 10, 'clear'),
+                new WeatherDay('2026-09-15', 10, 20, $wind, $rainTomorrow, 'rain'),
             ],
         );
     }
@@ -246,18 +263,18 @@ class WeatherTest extends TestCase
     {
         //          wind, tonight min, today max, rain tomorrow => expected
         return [
-            'calm'  => [5.0, 12.0, 24.0, 10, 'calm'],
+            'calm' => [5.0, 12.0, 24.0, 10, 'calm'],
             'frost' => [5.0, 1.0, 24.0, 10, 'frost'],
-            'rain'  => [5.0, 12.0, 24.0, 80, 'rain'],
-            'wind'  => [22.0, 12.0, 24.0, 10, 'wind'],
-            'heat'  => [5.0, 12.0, 38.0, 10, 'heat'],
+            'rain' => [5.0, 12.0, 24.0, 80, 'rain'],
+            'wind' => [22.0, 12.0, 24.0, 10, 'wind'],
+            'heat' => [5.0, 12.0, 38.0, 10, 'heat'],
         ];
     }
 
-    #[\PHPUnit\Framework\Attributes\DataProvider('adviceCases')]
+    #[DataProvider('adviceCases')]
     public function test_each_rule_fires_at_its_threshold(float $wind, float $min, float $max, int $rain, string $expected): void
     {
-        $advice = app(\App\Services\Weather\FarmAdvice::class)->for($this->report($wind, $min, $max, $rain));
+        $advice = app(FarmAdvice::class)->for($this->report($wind, $min, $max, $rain));
 
         $this->assertSame($expected, $advice['key']);
         $this->assertNotSame('', $advice['message']);
@@ -267,14 +284,14 @@ class WeatherTest extends TestCase
     {
         // A night that could cost the crop, on a day that is also windy, hot and
         // about to rain. Only one of those cannot be undone in the morning.
-        $advice = app(\App\Services\Weather\FarmAdvice::class)->for($this->report(30.0, -1.0, 40.0, 95));
+        $advice = app(FarmAdvice::class)->for($this->report(30.0, -1.0, 40.0, 95));
 
         $this->assertSame('frost', $advice['key']);
     }
 
     public function test_rain_outranks_wind(): void
     {
-        $advice = app(\App\Services\Weather\FarmAdvice::class)->for($this->report(30.0, 12.0, 24.0, 95));
+        $advice = app(FarmAdvice::class)->for($this->report(30.0, 12.0, 24.0, 95));
 
         $this->assertSame('rain', $advice['key']);
     }

@@ -5,7 +5,6 @@ namespace App\Policies;
 use App\Enums\BookingStatus;
 use App\Models\Booking;
 use App\Models\User;
-use App\Support\TractorMatching;
 use Illuminate\Auth\Access\Response;
 
 /**
@@ -31,17 +30,12 @@ class BookingPolicy
     }
 
     /**
-     * An open tractor job is visible to an approved owner who offered on it or
-     * has a tractor that fits it (the nearby feed links to it).
+     * An open tractor job is visible to the whole tractor side, near or far
+     * (the open-jobs feed lists every one and links to it).
      */
     public function canSeeOpenTractorJob(User $user, Booking $booking): bool
     {
-        if (! $booking->isTractorJob() || $booking->status !== BookingStatus::Pending || ! $user->isApprovedOwner()) {
-            return false;
-        }
-
-        return $booking->offers()->where('provider_id', $user->id)->exists()
-            || TractorMatching::tractorsFor($booking, $user)->isNotEmpty();
+        return $booking->isTractorJob() && $booking->status === BookingStatus::Pending && $user->isTractorSide();
     }
 
     /**

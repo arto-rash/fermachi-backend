@@ -158,20 +158,24 @@ Route::middleware('auth:sanctum')->group(function () {
     // Tractor jobs (FLOWS.md "Traktor işi").
     Route::post('tractor-jobs', [TractorJobController::class, 'store'])->middleware('verified');
     Route::get('tractor-jobs/nearby', [TractorJobController::class, 'nearby']);
-    Route::get('tractor-jobs/{booking}/offers', [TractorJobController::class, 'offers']);
-    Route::post('tractor-jobs/{booking}/offers', [TractorJobController::class, 'storeOffer'])->middleware('verified');
-    Route::patch('job-offers/{offer}', [TractorJobController::class, 'updateOffer']);
-    Route::patch('job-offers/{offer}/withdraw', [TractorJobController::class, 'withdrawOffer']);
-    Route::patch('job-offers/{offer}/accept', [TractorJobController::class, 'acceptOffer']);
-    Route::patch('tractor-jobs/{booking}/propose-dates', [TractorJobController::class, 'proposeDates']);
-    Route::patch('tractor-jobs/{booking}/agree-dates', [TractorJobController::class, 'agreeDates']);
-    Route::get('tractor-jobs/{booking}/operators', [OperatorInviteController::class, 'candidates']);
-    Route::post('tractor-jobs/{booking}/invites', [OperatorInviteController::class, 'store'])->middleware('verified');
-    Route::patch('tractor-jobs/{booking}/operator/withdraw', [OperatorInviteController::class, 'withdraw']);
-    Route::get('operator-invites', [OperatorInviteController::class, 'index']);
-    Route::patch('operator-invites/{invite}/accept', [OperatorInviteController::class, 'accept'])->middleware('verified');
-    Route::patch('operator-invites/{invite}/decline', [OperatorInviteController::class, 'decline']);
-    Route::patch('operator-invites/{invite}/cancel', [OperatorInviteController::class, 'cancel']);
+    Route::post('tractor-jobs/{booking}/take', [TractorJobController::class, 'take'])->middleware('verified');
+    // OFFERS (disabled): first come, first served since 21 Oct 2026 (FLOWS.md
+    // "Traktor işi"). Owners bidding, the farmer picking, date haggling and the
+    // separate driver invite. Uncomment to bring them back.
+    // Route::get('tractor-jobs/{booking}/offers', [TractorJobController::class, 'offers']);
+    // Route::post('tractor-jobs/{booking}/offers', [TractorJobController::class, 'storeOffer'])->middleware('verified');
+    // Route::patch('job-offers/{offer}', [TractorJobController::class, 'updateOffer']);
+    // Route::patch('job-offers/{offer}/withdraw', [TractorJobController::class, 'withdrawOffer']);
+    // Route::patch('job-offers/{offer}/accept', [TractorJobController::class, 'acceptOffer']);
+    // Route::patch('tractor-jobs/{booking}/propose-dates', [TractorJobController::class, 'proposeDates']);
+    // Route::patch('tractor-jobs/{booking}/agree-dates', [TractorJobController::class, 'agreeDates']);
+    // Route::get('tractor-jobs/{booking}/operators', [OperatorInviteController::class, 'candidates']);
+    // Route::post('tractor-jobs/{booking}/invites', [OperatorInviteController::class, 'store'])->middleware('verified');
+    // Route::patch('tractor-jobs/{booking}/operator/withdraw', [OperatorInviteController::class, 'withdraw']);
+    // Route::get('operator-invites', [OperatorInviteController::class, 'index']);
+    // Route::patch('operator-invites/{invite}/accept', [OperatorInviteController::class, 'accept'])->middleware('verified');
+    // Route::patch('operator-invites/{invite}/decline', [OperatorInviteController::class, 'decline']);
+    // Route::patch('operator-invites/{invite}/cancel', [OperatorInviteController::class, 'cancel']);
     // Ordering a listing, posting an open request.
     if (config('marketplace.market_enabled')) { // MARKET (disabled) unless MARKET_ENABLED=true
         Route::post('bookings', [BookingController::class, 'store'])->middleware('verified');

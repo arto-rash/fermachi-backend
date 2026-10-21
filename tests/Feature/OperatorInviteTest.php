@@ -39,6 +39,7 @@ class OperatorInviteTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->markTestSkipped('OFFERS (disabled): offers and driver invites are switched off; the owner who takes a job drives it. Remove this line to bring them back.');
         $this->seed(RoleSeeder::class);
         $this->seed(CatalogSeeder::class);
         config(['marketplace.tractor.enabled' => true]);

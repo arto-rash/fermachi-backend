@@ -137,10 +137,23 @@ class User extends Authenticatable
         return $this->hasOne(OwnerProfile::class);
     }
 
-    /** A Texnika sahibi an admin has approved: may send offers on tractor jobs. */
+    /**
+     * Owner and driver are one account type in the app (21 Oct 2026): either
+     * sign-up choice gets the tractor side. The choice itself stays as data.
+     */
+    public function isTractorSide(): bool
+    {
+        return $this->is_tractor_owner || $this->is_operator;
+    }
+
+    /**
+     * The tractor side, approved by an admin on either form (owner or
+     * driver): may add tractors and take jobs.
+     */
     public function isApprovedOwner(): bool
     {
-        return $this->is_tractor_owner && $this->owner_status === ApprovalState::Approved;
+        return $this->isTractorSide()
+            && ($this->owner_status === ApprovalState::Approved || $this->operator_status === ApprovalState::Approved);
     }
 
     /** An Operator an admin has approved: may accept invites and drive jobs. */

@@ -8,19 +8,20 @@ use App\Models\Booking;
 use App\Models\Category;
 use App\Models\Equipment;
 use App\Models\Farm;
-use App\Models\JobOffer;
 use App\Models\User;
 use App\Notifications\TractorJobNotification;
 use Database\Seeders\CatalogSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 /**
- * Tractor jobs, phase 2 (FLOWS.md "Traktor işi"): a farmer posts a job, nearby
- * approved owners are told and send offers, the farmer accepts one.
+ * Tractor jobs (FLOWS.md "Traktor işi"): a farmer posts a job at the work's
+ * typical price, every tractor owner sees it, and the first one in reach to
+ * take it gets it and drives it.
  */
 class TractorJobFlowTest extends TestCase
 {
@@ -102,17 +103,11 @@ class TractorJobFlowTest extends TestCase
         ])->assertCreated()->json('data.id');
     }
 
-    private function offer(User $owner, Equipment $tractor, int $jobId, array $overrides = []): int
+    private function take(User $owner, int $jobId): TestResponse
     {
         Sanctum::actingAs($owner);
-        $job = Booking::find($jobId);
 
-        return $this->postJson("/api/tractor-jobs/{$jobId}/offers", $overrides + [
-            'equipment_id' => $tractor->id,
-            'price_per_ha' => 64,
-            'start_date' => $job->window_start->copy()->addDays(2)->toDateString(),
-            'end_date' => $job->window_start->copy()->addDays(3)->toDateString(),
-        ])->assertCreated()->json('data.id');
+        return $this->postJson("/api/tractor-jobs/{$jobId}/take");
     }
 
     public function test_posting_is_closed_until_the_switch_is_on(): void
@@ -134,6 +129,9 @@ class TractorJobFlowTest extends TestCase
         $this->getJson("/api/bookings/{$id}")->assertOk()
             ->assertJsonPath('data.stage', 'open')
             ->assertJsonPath('data.reference_price_per_ha', 67)
+            // The price is fixed when ordering: the typical one, 67 × 12.5 ha.
+            ->assertJsonPath('data.offered_price_per_ha', 67)
+            ->assertJsonPath('data.offered_total', 837.5)
             ->assertJsonPath('data.my_role', 'customer');
 
         // A window longer than 60 days, or in the past, is refused.
@@ -143,21 +141,6 @@ class TractorJobFlowTest extends TestCase
         $this->postJson('/api/tractor-jobs', ['category_id' => $this->sum->id, 'farm_id' => $this->farm->id,
             'window_start' => now()->subDay()->toDateString(), 'window_end' => now()->addDay()->toDateString()])
             ->assertUnprocessable()->assertJsonValidationErrors('window_start');
-    }
-
-    public function test_only_nearby_capable_approved_reasonably_priced_owners_are_told(): void
-    {
-        [$near] = $this->owner(40.70, 46.40);
-        [$legacy] = $this->owner(40.69, 46.37, 'plowing', null);
-        [$far] = $this->owner(40.41, 49.87); // Baku, ~300 km
-        [$pending] = $this->owner(40.70, 46.40, status: 'pending');
-        [$wrongWork] = $this->owner(40.70, 46.40, 'harrow');
-        [$pricey] = $this->owner(40.70, 46.40, rate: 120); // over 70 × 1.25
-
-        $this->postJob();
-
-        Notification::assertSentTo([$near, $legacy], TractorJobNotification::class, fn ($n) => $n->type === 'tractor_job_nearby');
-        Notification::assertNotSentTo([$far, $pending, $wrongWork, $pricey, $this->farmer], TractorJobNotification::class);
     }
 
     public function test_tractor_work_requests_move_to_the_tractor_flow(): void
@@ -195,8 +178,63 @@ class TractorJobFlowTest extends TestCase
         $this->patchJson("/api/bookings/{$id}/claim")->assertForbidden();
         $this->getJson('/api/tractor-jobs/nearby')->assertOk()
             ->assertJsonPath('data.0.id', $id)
-            ->assertJsonPath('data.0.matching_equipment.0.rate', 65)
+            ->assertJsonPath('data.0.can_take', true)
             ->assertJsonPath('data.0.matching_equipment.0.free', true);
+    }
+
+    public function test_only_nearby_capable_approved_tractor_owners_are_told(): void
+    {
+        [$near] = $this->owner(40.70, 46.40);
+        [$legacy] = $this->owner(40.69, 46.37, 'plowing', null);
+        // Their own rate doesn't matter any more: the price is the farmer's.
+        [$pricey] = $this->owner(40.70, 46.40, rate: 120);
+        [$far] = $this->owner(40.41, 49.87); // Baku, ~300 km
+        [$pending] = $this->owner(40.70, 46.40, status: 'pending');
+        [$wrongWork] = $this->owner(40.70, 46.40, 'harrow');
+        // Signed up as a driver, approved, with a tractor: the same tractor side.
+        [$driver, $driverTractor] = $this->owner(40.70, 46.40);
+        $driver->forceFill(['is_tractor_owner' => false, 'owner_status' => 'none', 'is_operator' => true, 'operator_status' => 'approved'])->save();
+
+        $this->postJob();
+
+        Notification::assertSentTo([$near, $legacy, $pricey, $driver], TractorJobNotification::class, fn ($n) => $n->type === 'tractor_job_nearby');
+        Notification::assertNotSentTo([$far, $pending, $wrongWork, $this->farmer], TractorJobNotification::class);
+    }
+
+    public function test_every_open_job_is_listed_with_why_it_cannot_be_taken(): void
+    {
+        $id = $this->postJob();
+        [$near] = $this->owner(40.70, 46.40);
+        [$far] = $this->owner(40.41, 49.87, radius: 40); // Baku, ~300 km
+        [$wrongWork] = $this->owner(40.70, 46.40, 'second-ploughing');
+        [$pending] = $this->owner(40.70, 46.40, status: 'pending');
+        $noTractor = $this->member(['is_tractor_owner' => true, 'owner_status' => 'approved', 'home_lat' => 40.41, 'home_lng' => 49.87]);
+
+        $row = function (User $u) use ($id) {
+            Sanctum::actingAs($u);
+
+            return collect($this->getJson('/api/tractor-jobs/nearby')->assertOk()->json('data'))->firstWhere('id', $id);
+        };
+        $this->assertTrue($row($near)['can_take']);
+        $this->assertNull($row($near)['cannot_take_reason']);
+
+        $farRow = $row($far);
+        $this->assertFalse($farRow['can_take']);
+        $this->assertSame('too_far', $farRow['cannot_take_reason']);
+        $this->assertSame(40, $farRow['reach_km']);
+        $this->assertGreaterThan(250, $farRow['distance_km']);
+
+        $this->assertSame('work_not_done', $row($wrongWork)['cannot_take_reason']);
+        $this->assertSame('not_approved', $row($pending)['cannot_take_reason']);
+        $this->assertSame('no_tractor', $row($noTractor)['cannot_take_reason']);
+        $this->assertGreaterThan(250, $row($noTractor)['distance_km']);
+
+        // Farmers don't get the feed; anyone on the tractor side can open the job.
+        Sanctum::actingAs($this->member());
+        $this->getJson('/api/tractor-jobs/nearby')->assertForbidden();
+        $this->getJson("/api/bookings/{$id}")->assertForbidden();
+        Sanctum::actingAs($far);
+        $this->getJson("/api/bookings/{$id}")->assertOk()->assertJsonPath('data.stage', 'open');
     }
 
     public function test_nearby_names_the_works_in_reach_that_no_tractor_does(): void
@@ -209,176 +247,99 @@ class TractorJobFlowTest extends TestCase
 
         Sanctum::actingAs($owner);
         $this->getJson('/api/tractor-jobs/nearby')->assertOk()
-            ->assertJsonCount(0, 'data')
+            ->assertJsonPath('data.0.can_take', false)
             ->assertJsonPath('meta.missed_works.0.id', $this->sum->id)
             ->assertJsonPath('meta.missed_works.0.jobs', 1);
 
         Sanctum::actingAs($far);
         $this->getJson('/api/tractor-jobs/nearby')->assertOk()->assertJsonPath('meta.missed_works', []);
 
-        // Once the tractor does the work, the job shows and nothing is missed.
+        // Once the tractor does the work, it can take the job and nothing is missed.
         Equipment::where('user_id', $owner->id)->first()->functions()->attach($this->sum->id, ['price_per_ha' => 60]);
         Sanctum::actingAs($owner);
         $this->getJson('/api/tractor-jobs/nearby')->assertOk()
             ->assertJsonPath('data.0.id', $id)
+            ->assertJsonPath('data.0.can_take', true)
             ->assertJsonPath('meta.missed_works', []);
     }
 
-    public function test_offers_are_checked(): void
-    {
-        $id = $this->postJob();
-        [$owner, $tractor] = $this->owner(40.70, 46.40);
-        [$farOwner, $farTractor] = $this->owner(40.41, 49.87);
-        [$pending, $pendingTractor] = $this->owner(40.70, 46.40, status: 'pending');
-        $job = Booking::find($id);
-
-        Sanctum::actingAs($pending);
-        $this->postJson("/api/tractor-jobs/{$id}/offers", ['equipment_id' => $pendingTractor->id, 'price_per_ha' => 60,
-            'start_date' => $job->window_start->toDateString(), 'end_date' => $job->window_start->toDateString()])->assertForbidden();
-
-        Sanctum::actingAs($farOwner);
-        $this->postJson("/api/tractor-jobs/{$id}/offers", ['equipment_id' => $farTractor->id, 'price_per_ha' => 60,
-            'start_date' => $job->window_start->toDateString(), 'end_date' => $job->window_start->toDateString()])
-            ->assertUnprocessable()->assertJsonValidationErrors('equipment_id');
-
-        Sanctum::actingAs($owner);
-        $this->postJson("/api/tractor-jobs/{$id}/offers", ['equipment_id' => $tractor->id, 'price_per_ha' => 60,
-            'start_date' => $job->window_end->copy()->addDay()->toDateString(), 'end_date' => $job->window_end->copy()->addDays(2)->toDateString()])
-            ->assertUnprocessable()->assertJsonValidationErrors('start_date');
-
-        $offerId = $this->offer($owner, $tractor, $id, ['price_per_ha' => 80]);
-        Notification::assertSentTo($this->farmer, TractorJobNotification::class, fn ($n) => $n->type === 'tractor_offer_received');
-        // One pending offer per owner per job; change it instead.
-        $this->postJson("/api/tractor-jobs/{$id}/offers", ['equipment_id' => $tractor->id, 'price_per_ha' => 60,
-            'start_date' => $job->window_start->toDateString(), 'end_date' => $job->window_start->toDateString()])
-            ->assertUnprocessable()->assertJsonValidationErrors('offer');
-
-        // Above the farmer's 70 max: flagged, not blocked.
-        Sanctum::actingAs($this->farmer);
-        $this->getJson("/api/tractor-jobs/{$id}/offers")->assertOk()
-            ->assertJsonPath('data.0.id', $offerId)
-            ->assertJsonPath('data.0.outside_range', true)
-            ->assertJsonPath('data.0.total_price', 1000);
-    }
-
-    public function test_accepting_an_offer_takes_its_terms_and_declines_the_rest(): void
+    public function test_the_first_owner_to_take_a_job_gets_it(): void
     {
         $id = $this->postJob();
         [$a, $ta] = $this->owner(40.70, 46.40);
-        [$b, $tb] = $this->owner(40.69, 46.37);
-        $win = $this->offer($a, $ta, $id);
-        $lose = $this->offer($b, $tb, $id, ['price_per_ha' => 66]);
+        [$b] = $this->owner(40.69, 46.37);
+        [$far] = $this->owner(40.41, 49.87);
+        [$pending] = $this->owner(40.70, 46.40, status: 'pending');
 
-        Sanctum::actingAs($b);
-        $this->patchJson("/api/job-offers/{$win}/accept")->assertForbidden();
-
+        $this->take($pending, $id)->assertForbidden();
+        $this->take($far, $id)->assertUnprocessable()->assertJsonValidationErrors('equipment_id');
         Sanctum::actingAs($this->farmer);
-        $this->patchJson("/api/job-offers/{$win}/accept")->assertOk()
-            ->assertJsonPath('data.stage', 'needs_operator')
-            ->assertJsonPath('data.price_per_ha', 64)
-            ->assertJsonPath('data.agreed_price', 800)
+        $this->postJson("/api/tractor-jobs/{$id}/take")->assertForbidden();
+
+        // The farmer's price (67, the typical one), not the tractor's 65; the taker drives.
+        $this->take($a, $id)->assertOk()
+            ->assertJsonPath('data.stage', 'awaiting_funding')
+            ->assertJsonPath('data.price_per_ha', 67)
+            ->assertJsonPath('data.agreed_price', 837.5)
             ->assertJsonPath('data.provider.id', $a->id);
 
         $job = Booking::find($id);
         $this->assertSame(BookingStatus::Accepted, $job->status);
         $this->assertSame($ta->id, $job->equipment_id);
+        $this->assertSame($a->id, $job->operator_id);
         $this->assertNotNull($job->conversation_id);
-        $this->assertSame(JobOffer::DECLINED, JobOffer::find($lose)->status);
+        $this->assertSame($job->window_start->toDateString(), $job->start_date->toDateString());
         $this->assertEquals($job->start_date->copy()->subDays(3)->toDateString(), $job->funding_due_at->setTimezone('Asia/Baku')->toDateString());
-        Notification::assertSentTo($a, TractorJobNotification::class, fn ($n) => $n->type === 'tractor_offer_accepted');
-        Notification::assertSentTo($b, TractorJobNotification::class, fn ($n) => $n->type === 'tractor_offer_declined');
+        Notification::assertSentTo($this->farmer, TractorJobNotification::class, fn ($n) => $n->type === 'tractor_job_taken' && $n->params['name'] === $a->name);
 
-        // The list counts waiting offers (the farmer's "pick an offer" hint).
-        $this->getJson('/api/bookings?kind=tractor_job')->assertJsonPath('data.0.offers_count', 0);
-
-        // The plain booking endpoint shows the tractor too (the clients read it there).
-        $this->getJson("/api/bookings/{$id}")->assertOk()->assertJsonPath('data.tractor.id', $ta->id);
-
-        // Accepting again is refused.
-        $this->patchJson("/api/job-offers/{$lose}/accept")->assertUnprocessable();
+        // Second come: already taken. The job is the taker's alone now.
+        $this->take($b, $id)->assertStatus(409);
+        $this->getJson("/api/bookings/{$id}")->assertForbidden();
     }
 
-    public function test_a_fitting_owner_can_open_an_open_job_but_others_cannot(): void
+    public function test_taking_a_job_for_today_books_the_days_the_area_needs(): void
     {
-        $id = $this->postJob();
-        [$near, $tractor] = $this->owner(40.70, 46.40);
-        [$far] = $this->owner(38.50, 48.80);
-        $stranger = $this->member();
+        // İndi: the window is today only; 12.5 ha at 5 ha a day is three days.
+        $today = now('Asia/Baku')->toDateString();
+        $id = $this->postJob(['window_start' => $today, 'window_end' => $today]);
+        [$owner, $tractor] = $this->owner(40.70, 46.40);
+        $tractor->functions()->updateExistingPivot($this->sum->id, ['ha_per_day' => 5]);
 
-        // The nearby feed links here: the owner sees it with their tractors.
-        Sanctum::actingAs($near);
-        $this->getJson("/api/bookings/{$id}")->assertOk()
-            ->assertJsonPath('data.stage', 'open')
-            ->assertJsonPath('data.matching_equipment.0.id', $tractor->id)
-            ->assertJsonPath('data.my_offer', null);
+        $this->take($owner, $id)->assertOk()
+            ->assertJsonPath('data.start_date', $today)
+            ->assertJsonPath('data.end_date', now('Asia/Baku')->addDays(2)->toDateString());
 
-        Sanctum::actingAs($far);
-        $this->getJson("/api/bookings/{$id}")->assertForbidden();
-        Sanctum::actingAs($stranger);
-        $this->getJson("/api/bookings/{$id}")->assertForbidden();
-
-        // Once someone else's offer is taken, the job is theirs alone.
-        [$winner, $wt] = $this->owner(40.69, 46.37);
-        $win = $this->offer($winner, $wt, $id);
-        $this->offer($near, $tractor, $id, ['price_per_ha' => 66]);
-        Sanctum::actingAs($this->farmer);
-        $this->patchJson("/api/job-offers/{$win}/accept")->assertOk();
-        Sanctum::actingAs($near);
-        $this->getJson("/api/bookings/{$id}")->assertForbidden();
+        // Short notice: half a day to pay, and the hourly sweep doesn't cancel it before then.
+        $job = Booking::find($id);
+        $this->assertTrue($job->funding_due_at->between(now()->addHours(11), now()->addHours(13)));
+        $this->artisan('tractor-jobs:sweep')->assertSuccessful();
+        $this->assertSame(BookingStatus::Accepted, $job->fresh()->status);
+        $this->travel(13)->hours();
+        $this->artisan('tractor-jobs:sweep')->assertSuccessful();
+        $this->assertSame(BookingStatus::Cancelled, $job->fresh()->status);
     }
 
     public function test_a_tractor_cannot_be_booked_twice_on_the_same_days(): void
     {
-        [$owner, $tractor] = $this->owner(40.70, 46.40);
-        $first = $this->postJob();
-        $second = $this->postJob();
-        $o1 = $this->offer($owner, $tractor, $first);
-        $o2 = $this->offer($owner, $tractor, $second);
+        [$owner] = $this->owner(40.70, 46.40);
+        $day = now()->addMonth()->toDateString();
+        $first = $this->postJob(['window_start' => $day, 'window_end' => $day]);
+        $second = $this->postJob(['window_start' => $day, 'window_end' => $day]);
+        $wide = $this->postJob(['window_start' => $day, 'window_end' => now()->addMonth()->addDays(3)->toDateString()]);
 
-        Sanctum::actingAs($this->farmer);
-        $this->patchJson("/api/job-offers/{$o1}/accept")->assertOk();
-        // Same days on the same tractor: the second can't be accepted…
-        $this->patchJson("/api/job-offers/{$o2}/accept")->assertUnprocessable()->assertJsonPath('errors.code.0', 'tractor_busy');
-        // …nor can the owner offer it again for those days.
-        $third = $this->postJob();
-        Sanctum::actingAs($owner);
-        $job = Booking::find($third);
-        $this->postJson("/api/tractor-jobs/{$third}/offers", ['equipment_id' => $tractor->id, 'price_per_ha' => 60,
-            'start_date' => $job->window_start->copy()->addDays(2)->toDateString(), 'end_date' => $job->window_start->copy()->addDays(2)->toDateString()])
-            ->assertUnprocessable()->assertJsonPath('errors.code.0', 'tractor_busy');
-
-        // But the tractor is still offerable there: other days are free, and
-        // the owner sees which ones are taken.
-        $mine = collect($this->getJson('/api/tractor-jobs/nearby')->json('data'))->firstWhere('id', $third)['matching_equipment'][0];
-        $this->assertTrue($mine['free']);
-        $taken = Booking::find($first);
-        $this->assertSame([['start' => $taken->start_date->toDateString(), 'end' => $taken->end_date->toDateString()]], $mine['busy']);
-        $this->postJson("/api/tractor-jobs/{$third}/offers", ['equipment_id' => $tractor->id, 'price_per_ha' => 60,
-            'start_date' => $job->window_start->copy()->addDays(6)->toDateString(), 'end_date' => $job->window_start->copy()->addDays(6)->toDateString()])
-            ->assertCreated();
+        $this->take($owner, $first)->assertOk();
+        // Its only day is taken: refused.
+        $this->take($owner, $second)->assertUnprocessable()->assertJsonPath('errors.code.0', 'tractor_busy');
+        // A wider window takes the next free day.
+        $this->take($owner, $wide)->assertOk()->assertJsonPath('data.start_date', now()->addMonth()->addDay()->toDateString());
     }
 
-    public function test_dates_move_by_mutual_consent(): void
+    public function test_offers_are_switched_off(): void
     {
         $id = $this->postJob();
         [$owner, $tractor] = $this->owner(40.70, 46.40);
-        $offer = $this->offer($owner, $tractor, $id);
-        Sanctum::actingAs($this->farmer);
-        $this->patchJson("/api/job-offers/{$offer}/accept")->assertOk();
-        $job = Booking::find($id);
-        $newStart = $job->window_start->copy()->addDays(8)->toDateString();
-
         Sanctum::actingAs($owner);
-        $this->patchJson("/api/tractor-jobs/{$id}/propose-dates", ['start_date' => $newStart, 'end_date' => $newStart])
-            ->assertOk()->assertJsonPath('data.proposed_start_date', $newStart);
-        // The proposer can't agree to their own proposal.
-        $this->patchJson("/api/tractor-jobs/{$id}/agree-dates")->assertForbidden();
-
-        Sanctum::actingAs($this->farmer);
-        $this->patchJson("/api/tractor-jobs/{$id}/agree-dates")->assertOk()
-            ->assertJsonPath('data.start_date', $newStart)
-            ->assertJsonPath('data.proposed_start_date', null);
-        // Price stays fixed on tractor jobs.
-        $this->patchJson("/api/bookings/{$id}/propose-price", ['price' => 1])->assertForbidden();
+        $this->postJson("/api/tractor-jobs/{$id}/offers", ['equipment_id' => $tractor->id, 'price_per_ha' => 60])->assertNotFound();
+        $this->getJson('/api/operator-invites')->assertNotFound();
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Support\Cities;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -18,6 +19,7 @@ class UserResource extends JsonResource
             'roles' => $this->getRoleNames(),
             'country' => $this->country,
             'region' => $this->region,
+            'region_label' => Cities::name($this->region) ?? $this->region,
             'locale' => $this->locale,
             'home_lat' => $this->home_lat,
             'home_lng' => $this->home_lng,

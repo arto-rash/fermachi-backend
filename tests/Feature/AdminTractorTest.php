@@ -213,7 +213,7 @@ class AdminTractorTest extends TestCase
         $this->patchJson("/api/admin/tractor/services/{$sum->id}", ['image_url' => null])->assertOk()->assertJsonPath('data.image_url', null);
     }
 
-    public function test_tractor_jobs_needing_help_reach_the_inbox_with_offers_and_invites(): void
+    public function test_tractor_jobs_nobody_took_reach_the_inbox(): void
     {
         $farmer = $this->member();
         $farm = Farm::factory()->create(['user_id' => $farmer->id, 'latitude' => 40.6828, 'longitude' => 46.3606, 'size_hectares' => 12.5]);
@@ -232,27 +232,19 @@ class AdminTractorTest extends TestCase
             ])->json('data.id');
         };
 
-        $noOffers = $post(2);
+        $nobody = $post(2);
         $later = $post(40); // far off: not yet a worry
-        $won = $post(2);
+        $taken = $post(2);
         Sanctum::actingAs($owner);
-        $offer = $this->postJson("/api/tractor-jobs/{$won}/offers", [
-            'equipment_id' => $tractor->id, 'price_per_ha' => 64,
-            'start_date' => Booking::find($won)->window_start->toDateString(), 'end_date' => Booking::find($won)->window_start->toDateString(),
-        ])->json('data.id');
-        Sanctum::actingAs($farmer);
-        $this->patchJson("/api/job-offers/{$offer}/accept")->assertOk();
+        $this->postJson("/api/tractor-jobs/{$taken}/take")->assertOk();
 
         Sanctum::actingAs($this->admin);
         $rows = collect($this->getJson('/api/admin/bookings?attention=1&kind=tractor_job')->json('data'))->pluck('attention_reason', 'id');
-        $this->assertSame('tractor_no_offers', $rows[$noOffers]);
-        $this->assertSame('tractor_no_operator', $rows[$won]);
+        $this->assertSame('tractor_no_offers', $rows[$nobody]);
+        // Taken, with its payment not yet due: nothing to do.
+        $this->assertArrayNotHasKey($taken, $rows->all());
         $this->assertArrayNotHasKey($later, $rows->all());
 
-        $this->getJson("/api/admin/bookings/{$won}")->assertOk()
-            ->assertJsonPath('offers.0.id', $offer)
-            ->assertJsonPath('offers.0.status', 'accepted')
-            ->assertJsonPath('data.tractor.id', $tractor->id)
-            ->assertJsonCount(0, 'invites');
+        $this->getJson("/api/admin/bookings/{$taken}")->assertOk()->assertJsonPath('data.tractor.id', $tractor->id);
     }
 }
