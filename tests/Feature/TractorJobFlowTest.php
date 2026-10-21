@@ -234,7 +234,12 @@ class TractorJobFlowTest extends TestCase
         $this->getJson('/api/tractor-jobs/nearby')->assertForbidden();
         $this->getJson("/api/bookings/{$id}")->assertForbidden();
         Sanctum::actingAs($far);
-        $this->getJson("/api/bookings/{$id}")->assertOk()->assertJsonPath('data.stage', 'open');
+        $this->getJson("/api/bookings/{$id}")->assertOk()
+            ->assertJsonPath('data.stage', 'open')
+            ->assertJsonPath('data.can_take', false)
+            ->assertJsonPath('data.cannot_take_reason', 'too_far');
+        Sanctum::actingAs($near);
+        $this->getJson("/api/bookings/{$id}")->assertOk()->assertJsonPath('data.can_take', true);
     }
 
     public function test_nearby_names_the_works_in_reach_that_no_tractor_does(): void

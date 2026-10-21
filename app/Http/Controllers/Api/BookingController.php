@@ -281,11 +281,12 @@ class BookingController extends Controller
         $this->authorize('view', $booking);
         $booking->load(self::RELATIONS);
 
-        // An owner looking at an open tractor job sees it as on the nearby feed.
+        // The tractor side looking at an open job sees it as on the open-jobs
+        // feed: whether they can take it, else why.
         $user = $request->user();
-        if ($booking->isTractorJob() && ! in_array($user->id, [$booking->customer_id, $booking->provider_id], true)) {
-            TractorMatching::decorateForOwner($booking, $user);
-            $booking->loadCount(['offers' => fn ($o) => $o->where('status', JobOffer::PENDING)]);
+        if ($booking->isTractorJob() && $booking->status === BookingStatus::Pending && $user->isTractorSide()
+            && $user->id !== $booking->customer_id) {
+            TractorMatching::describeForTaker($booking, $user, TractorMatching::baseTractors($user));
         }
 
         return BookingResource::make($booking);
