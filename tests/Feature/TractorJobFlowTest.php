@@ -199,6 +199,31 @@ class TractorJobFlowTest extends TestCase
             ->assertJsonPath('data.0.matching_equipment.0.free', true);
     }
 
+    public function test_nearby_names_the_works_in_reach_that_no_tractor_does(): void
+    {
+        $id = $this->postJob();
+        // In reach, but the tractor does second ploughing, not the job's first.
+        [$owner] = $this->owner(40.70, 46.40, 'second-ploughing');
+        // Far away: its jobs are not "in reach", so nothing to suggest.
+        [$far] = $this->owner(38.75, 48.85, 'second-ploughing');
+
+        Sanctum::actingAs($owner);
+        $this->getJson('/api/tractor-jobs/nearby')->assertOk()
+            ->assertJsonCount(0, 'data')
+            ->assertJsonPath('meta.missed_works.0.id', $this->sum->id)
+            ->assertJsonPath('meta.missed_works.0.jobs', 1);
+
+        Sanctum::actingAs($far);
+        $this->getJson('/api/tractor-jobs/nearby')->assertOk()->assertJsonPath('meta.missed_works', []);
+
+        // Once the tractor does the work, the job shows and nothing is missed.
+        Equipment::where('user_id', $owner->id)->first()->functions()->attach($this->sum->id, ['price_per_ha' => 60]);
+        Sanctum::actingAs($owner);
+        $this->getJson('/api/tractor-jobs/nearby')->assertOk()
+            ->assertJsonPath('data.0.id', $id)
+            ->assertJsonPath('meta.missed_works', []);
+    }
+
     public function test_offers_are_checked(): void
     {
         $id = $this->postJob();

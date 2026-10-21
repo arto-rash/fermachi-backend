@@ -70,6 +70,37 @@ class TractorMatching
     }
 
     /**
+     * The works of these jobs that sit inside one of the owner's tractors'
+     * radius (the jobs nothing of theirs matched), so the owner can add the
+     * work to a tractor. Each work once, most asked first.
+     *
+     * @param  Collection<int, Booking>  $jobs
+     * @return list<array{id: int, name: string, slug: string, jobs: int}>
+     */
+    public static function missedWorks(Collection $jobs, User $owner): array
+    {
+        $tractors = Equipment::query()
+            ->active()
+            ->where('user_id', $owner->id)
+            ->whereHas('category', fn ($c) => $c->where('slug', 'tractor'))
+            ->whereNotNull('base_lat')
+            ->get(['id', 'base_lat', 'base_lng', 'service_radius_km']);
+        if ($tractors->isEmpty()) {
+            return [];
+        }
+
+        return $jobs
+            ->filter(fn (Booking $job) => $job->location_lat !== null && $job->category !== null && $tractors->contains(
+                fn (Equipment $e) => self::distanceKm((float) $e->base_lat, (float) $e->base_lng, (float) $job->location_lat, (float) $job->location_lng) <= $e->service_radius_km
+            ))
+            ->groupBy('category_id')
+            ->map(fn (Collection $g) => ['id' => (int) $g->first()->category_id, 'name' => (string) $g->first()->category->name, 'slug' => (string) $g->first()->category->slug, 'jobs' => $g->count()])
+            ->sortByDesc('jobs')
+            ->values()
+            ->all();
+    }
+
+    /**
      * Owners to tell about a new job: one per owner (their nearest tractor),
      * nearest first, capped.
      *

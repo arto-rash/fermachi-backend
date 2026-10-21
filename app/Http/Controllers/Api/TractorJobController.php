@@ -107,7 +107,8 @@ class TractorJobController extends Controller
     /**
      * Open jobs my tractors can do: inside a tractor's radius, the work in its
      * list. Each carries the matching tractors (rate, free on the window) and
-     * my offer, if any.
+     * my offer, if any. `meta.missed_works`: the works of other open jobs in a
+     * tractor's reach that none of mine does (the owner can add them).
      */
     public function nearby(Request $request): AnonymousResourceCollection
     {
@@ -118,7 +119,7 @@ class TractorJobController extends Controller
             'month' => ['nullable', 'date_format:Y-m'],
         ]);
 
-        $jobs = Booking::query()
+        $open = Booking::query()
             ->where('kind', BookingKind::TractorJob->value)
             ->where('status', BookingStatus::Pending->value)
             ->where('customer_id', '!=', $user->id)
@@ -132,12 +133,12 @@ class TractorJobController extends Controller
             ->withCount(['offers' => fn ($o) => $o->where('status', JobOffer::PENDING)])
             ->orderBy('window_start')
             ->limit(500)
-            ->get()
-            ->filter(fn (Booking $job) => TractorMatching::decorateForOwner($job, $user))
-            ->sortBy('distance_km')
-            ->values();
+            ->get();
+        [$jobs, $others] = $open->partition(fn (Booking $job) => TractorMatching::decorateForOwner($job, $user));
 
-        return BookingResource::collection($jobs);
+        // Jobs in reach that no tractor of mine does: the works to add.
+        return BookingResource::collection($jobs->sortBy('distance_km')->values())
+            ->additional(['meta' => ['missed_works' => TractorMatching::missedWorks($others, $user)]]);
     }
 
     /** The farmer sees every offer; an owner sees their own. */
