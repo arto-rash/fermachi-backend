@@ -6,6 +6,7 @@ use App\Models\PhoneVerification;
 use App\Models\User;
 use App\Services\Sms\ArraySmsDriver;
 use App\Services\Sms\SmsDriver;
+use App\Support\AzPhone;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -328,6 +329,18 @@ class RegistrationTest extends TestCase
         $this->assertSame(0, $this->sms->count());
         $this->assertSame(1, User::where('phone', $phone)->count());
         $this->assertSame(1, User::whereNull('phone')->where('is_active', false)->count());
+    }
+
+    public function test_the_test_number_setting_takes_a_list(): void
+    {
+        config(['sms.test_phone' => '+994103120665, 0500000001']);
+
+        $this->assertTrue(AzPhone::isTestPhone('+994103120665'));
+        $this->assertTrue(AzPhone::isTestPhone('050 000 00 01'));
+        $this->assertFalse(AzPhone::isTestPhone('+994501234567'));
+
+        config(['sms.test_phone' => null]);
+        $this->assertFalse(AzPhone::isTestPhone('+994103120665'));
     }
 
     public function test_registration_takes_the_tractor_account_types(): void

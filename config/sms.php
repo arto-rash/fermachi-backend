@@ -22,8 +22,8 @@ return [
     | Test phone
     |--------------------------------------------------------------------------
     |
-    | A single AZ mobile designated for repeated registration testing. When set,
-    | that number: skips the SMS send and OTP rate limits, always verifies with
+    | AZ mobiles designated for repeated registration testing, comma-separated
+    | (e.g. "+994103120665,+994500000001"). When set, each number: skips the SMS send and OTP rate limits, always verifies with
     | `test_code`, bypasses the phone-uniqueness rule, and has any prior account
     | anonymized on re-register (so login stays unambiguous). Leave UNSET in real
     | production — anyone who knows the number could register it without owning it.

@@ -93,19 +93,23 @@ final class AzPhone
     }
 
     /**
-     * Whether this number is the designated test number (env AUTH_TEST_PHONE),
-     * used to register repeatedly without SMS. False unless the env var is set;
-     * keep it unset in real production. Compares in canonical E.164.
+     * Whether this number is a designated test number (env AUTH_TEST_PHONE, a
+     * comma-separated list), used to register repeatedly without SMS. False
+     * unless the env var is set. Compares in canonical E.164.
      */
     public static function isTestPhone(?string $raw): bool
     {
-        $test = config('sms.test_phone');
-        if (! $test) {
+        $normalized = self::normalize($raw);
+        if ($normalized === null) {
             return false;
         }
 
-        $normalized = self::normalize($raw);
+        foreach (explode(',', (string) config('sms.test_phone')) as $test) {
+            if (self::normalize($test) === $normalized) {
+                return true;
+            }
+        }
 
-        return $normalized !== null && $normalized === self::normalize($test);
+        return false;
     }
 }
