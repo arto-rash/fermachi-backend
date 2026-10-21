@@ -53,6 +53,13 @@ class TractorJobController extends Controller
             'location_lat' => ['required_without:farm_id', 'nullable', 'numeric', 'between:-90,90'],
             'location_lng' => ['required_without:farm_id', 'nullable', 'numeric', 'between:-180,180'],
             'location_address' => ['nullable', 'string', 'max:255'],
+            // The field drawn on the map for a place that isn't a saved farm.
+            'location_boundary' => ['nullable', 'array'],
+            'location_boundary.type' => ['required_with:location_boundary', 'in:Polygon'],
+            'location_boundary.coordinates' => ['required_with:location_boundary', 'array', 'size:1'],
+            'location_boundary.coordinates.0' => ['required_with:location_boundary', 'array', 'min:4', 'max:500'],
+            'location_boundary.coordinates.0.*' => ['array', 'size:2'],
+            'location_boundary.coordinates.0.*.*' => ['numeric', 'between:-180,180'],
             'hectares' => ['nullable', 'numeric', 'min:'.$cfg['min_hectares'], 'max:100000'],
             'window_start' => ['required', 'date', 'after_or_equal:'.$today->toDateString(), 'before_or_equal:'.$today->addMonths($cfg['max_months_ahead'])->toDateString()],
             'window_end' => ['required', 'date', 'after_or_equal:window_start'],
@@ -88,6 +95,8 @@ class TractorJobController extends Controller
             'location_lat' => $farm?->latitude ?? $data['location_lat'],
             'location_lng' => $farm?->longitude ?? $data['location_lng'],
             'location_address' => $data['location_address'] ?? $farm?->address ?? $farm?->name,
+            // A farm job shows the farm's own boundary (via the farm).
+            'location_boundary' => $farm ? null : ($data['location_boundary'] ?? null),
             'estimated_hectares' => $hectares,
             'window_start' => $start->toDateString(),
             'window_end' => $end->toDateString(),

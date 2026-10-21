@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use App\Enums\BookingStatus;
 use App\Models\TractorService;
+use App\Support\Cities;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -61,6 +62,10 @@ class BookingResource extends JsonResource
                 'lat' => $this->location_lat !== null ? (float) $this->location_lat : null,
                 'lng' => $this->location_lng !== null ? (float) $this->location_lng : null,
                 'address' => $this->location_address,
+                // The field to work: drawn with the order, else the farm's.
+                'boundary' => $this->location_boundary ?? ($this->relationLoaded('farm') ? $this->farm?->boundary : null),
+                // The nearest place on our list, so a pin with no farm still reads "Lənkəran".
+                'region_label' => $this->location_lat !== null ? Cities::name(Cities::nearest((float) $this->location_lat, (float) $this->location_lng)) : null,
             ],
             'notes' => $this->notes,
             'completion_notes' => $this->completion_notes,

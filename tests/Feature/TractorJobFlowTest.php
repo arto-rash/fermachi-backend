@@ -339,6 +339,28 @@ class TractorJobFlowTest extends TestCase
         $this->take($owner, $wide)->assertOk()->assertJsonPath('data.start_date', now()->addMonth()->addDay()->toDateString());
     }
 
+    public function test_a_place_that_is_not_a_farm_keeps_the_field_drawn_for_it(): void
+    {
+        $field = ['type' => 'Polygon', 'coordinates' => [[[48.85, 38.75], [48.86, 38.75], [48.86, 38.76], [48.85, 38.76], [48.85, 38.75]]]];
+        $id = $this->postJob(['farm_id' => null, 'location_lat' => 38.755, 'location_lng' => 48.855, 'location_address' => 'Lənkəran, kənd yolu', 'hectares' => 3.4, 'location_boundary' => $field]);
+
+        $this->getJson("/api/bookings/{$id}", ['X-Locale' => 'az'])->assertOk()
+            ->assertJsonPath('data.location.boundary', $field)
+            ->assertJsonPath('data.location.address', 'Lənkəran, kənd yolu')
+            ->assertJsonPath('data.location.region_label', 'Lənkəran');
+
+        // A farm job shows the farm's own field.
+        $this->farm->update(['boundary' => $field]);
+        $farmJob = $this->postJob(['location_boundary' => ['type' => 'Polygon', 'coordinates' => [[[1, 1], [2, 2], [3, 3], [1, 1]]]]]);
+        $this->getJson("/api/bookings/{$farmJob}")->assertJsonPath('data.location.boundary', $field);
+
+        // Not a polygon: refused.
+        $this->postJson('/api/tractor-jobs', ['category_id' => $this->sum->id, 'location_lat' => 38.7, 'location_lng' => 48.8, 'hectares' => 2,
+            'window_start' => now()->addDay()->toDateString(), 'window_end' => now()->addDays(3)->toDateString(),
+            'location_boundary' => ['type' => 'Point', 'coordinates' => [[[1, 1]]]]])
+            ->assertUnprocessable()->assertJsonValidationErrors('location_boundary.type');
+    }
+
     public function test_offers_are_switched_off(): void
     {
         $id = $this->postJob();
