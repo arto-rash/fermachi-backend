@@ -260,7 +260,8 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // FermachiAI — saved AI chats per user
     Route::get('ai/usage', [AiConversationController::class, 'usage']);
-    Route::post('ai/subscribe', [AiSubscriptionController::class, 'subscribe']);
+    // AI PAYWALL (removed): FermachiAI is free since 21 Oct 2026.
+    // Route::post('ai/subscribe', [AiSubscriptionController::class, 'subscribe']);
 
     // Billing — read-only charge history (#6).
     Route::get('billing', [BillingController::class, 'index']);

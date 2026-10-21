@@ -14,6 +14,10 @@ return [
     'temperature' => (float) env('AI_TEMPERATURE', 0.4),
     'history_limit' => (int) env('AI_HISTORY_LIMIT', 20),
 
+    // FermachiAI is free; this many messages per member per day only guards
+    // the model bill against abuse (429 past it, never an upgrade offer).
+    'daily_cap' => (int) env('AI_DAILY_CAP', 100),
+
     // Optional OpenRouter ranking headers.
     'referer' => env('AI_REFERER', env('APP_URL')),
     'title' => env('AI_TITLE', 'Fermachi'),

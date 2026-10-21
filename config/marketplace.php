@@ -40,9 +40,8 @@ return [
     // older ones take turns at the top (see FLOWS.md → "Marketplace ordering").
     'new_listing_boost_days' => (int) env('MARKET_NEW_LISTING_BOOST_DAYS', 3),
 
-    // FermachiAI subscription: this many free messages per calendar month, then
-    // a flat monthly fee for unlimited use.
-    'ai_free_monthly' => (int) env('MARKET_AI_FREE_MONTHLY', 10),
+    // FermachiAI subscription (AI PAYWALL, removed 21 Oct 2026: AI is free;
+    // AiSubscriptionController is unrouted).
     'ai_monthly_price' => (float) env('MARKET_AI_MONTHLY_PRICE', 5),
     'ai_period_days' => (int) env('MARKET_AI_PERIOD_DAYS', 30),
 

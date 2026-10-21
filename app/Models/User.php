@@ -79,25 +79,13 @@ class User extends Authenticatable
         ];
     }
 
-    /** True while the member has a paid, unexpired FermachiAI subscription. */
-    public function hasActiveAiSubscription(): bool
-    {
-        return $this->ai_premium_until !== null && $this->ai_premium_until->isFuture();
-    }
-
-    /** How many FermachiAI messages the member has sent this calendar month. */
-    public function aiMessagesThisMonth(): int
+    /** FermachiAI messages the member has sent today (the anti-abuse cap). */
+    public function aiMessagesToday(): int
     {
         return AiMessage::where('role', 'user')
-            ->whereBetween('ai_messages.created_at', [now()->startOfMonth(), now()->endOfMonth()])
+            ->where('ai_messages.created_at', '>=', now()->startOfDay())
             ->whereHas('conversation', fn ($q) => $q->where('user_id', $this->id))
             ->count();
-    }
-
-    /** Free AI messages left this month (0 when subscribed = unlimited handled elsewhere). */
-    public function aiFreeRemaining(): int
-    {
-        return max(0, (int) config('marketplace.ai_free_monthly', 10) - $this->aiMessagesThisMonth());
     }
 
     /**

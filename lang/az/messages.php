@@ -8,6 +8,7 @@ return [
     'tractor_offer_unavailable' => 'Bu təklif artıq qüvvədə deyil.',
     'tractor_busy' => 'Bu traktor həmin günlərdə başqa işdədir.',
     'operator_busy' => 'Operator həmin günlərdə başqa işdədir.',
+    'ai_daily_limit' => 'Bu gün üçün limit doldu, sabah davam et.',
     'tractor_job_taken' => 'Bu işi artıq başqası götürdü.',
     'tractor_no_price' => 'Bu iş üçün qiymət yoxdur.',
     'tractor_not_capable' => 'Bu traktor bu işi görmür və ya işin yeri onun radiusundan kənardadır.',

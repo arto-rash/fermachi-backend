@@ -225,35 +225,28 @@ class AiChatTest extends TestCase
             ->assertJsonPath('limit', 10);
     }
 
-    public function test_free_ai_messages_are_capped_then_a_subscription_lifts_it(): void
+    public function test_ai_is_free_with_only_a_quiet_daily_cap(): void
     {
         $this->fakeAi();
         Queue::fake();
+        config(['ai.daily_cap' => 3]);
         Sanctum::actingAs($this->user);
 
         $conv = AiConversation::create(['user_id' => $this->user->id]);
-        // Fill the free monthly quota (10) with prior user messages.
-        for ($i = 0; $i < 10; $i++) {
-            $conv->messages()->create(['role' => 'user', 'content' => "q{$i}"]);
+        // Last month's messages don't count; there is no monthly quota or paywall.
+        for ($i = 0; $i < 20; $i++) {
+            $conv->messages()->create(['role' => 'user', 'content' => "old{$i}"])->forceFill(['created_at' => now()->subDays(2)])->save();
         }
+        $this->getJson('/api/auth/me')->assertOk()->assertJsonMissingPath('data.ai_free_remaining')->assertJsonMissingPath('data.ai_premium_active');
+        $this->postJson('/api/ai/subscribe')->assertNotFound();
 
-        // /me shows the quota exhausted and no active subscription.
-        $this->getJson('/api/auth/me')
-            ->assertOk()
-            ->assertJsonPath('data.ai_free_remaining', 0)
-            ->assertJsonPath('data.ai_premium_active', false);
-
-        // The 11th message is blocked with 402 (Payment Required).
+        for ($i = 0; $i < 3; $i++) {
+            $this->postJson("/api/ai/conversations/{$conv->id}/messages", ['content' => "q{$i}"])->assertStatus(202);
+        }
+        // Past the daily cap: 429 with a plain message, no offer.
         $this->postJson("/api/ai/conversations/{$conv->id}/messages", ['content' => 'one more'])
-            ->assertStatus(402);
-
-        // Subscribing (stubbed) activates premium and lifts the cap.
-        $this->postJson('/api/ai/subscribe')
-            ->assertOk()
-            ->assertJsonPath('data.ai_premium_active', true);
-
-        $this->postJson("/api/ai/conversations/{$conv->id}/messages", ['content' => 'now allowed'])
-            ->assertStatus(202);
+            ->assertStatus(429)
+            ->assertJsonPath('message', __('messages.ai_daily_limit'));
     }
 
     /**

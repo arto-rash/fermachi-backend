@@ -8,6 +8,7 @@ return [
     'tractor_offer_unavailable' => 'This offer is no longer available.',
     'tractor_busy' => 'This tractor is on another job on those days.',
     'operator_busy' => 'The operator is on another job on those days.',
+    'ai_daily_limit' => 'Today\'s limit is reached. Continue tomorrow.',
     'tractor_job_taken' => 'Someone else has already taken this job.',
     'tractor_no_price' => 'This work has no price yet.',
     'tractor_not_capable' => 'This tractor does not do this work, or the job is outside its radius.',

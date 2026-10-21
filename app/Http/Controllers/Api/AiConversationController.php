@@ -89,12 +89,12 @@ class AiConversationController extends Controller
             'attachment_url' => ['nullable', 'url', 'max:2048'],
         ]);
 
-        // Paywall (#32): after the free monthly quota, an active subscription is
-        // required. 402 tells the client to show the subscribe screen.
+        // FermachiAI is free (21 Oct 2026: the paywall was a leftover idea, AI
+        // PAYWALL (removed)). A quiet daily cap only guards the model bill
+        // against one account running away; it is never offered as an upgrade.
         $user = $request->user();
-        if (! $user->hasActiveAiSubscription()
-            && $user->aiMessagesThisMonth() >= (int) config('marketplace.ai_free_monthly', 10)) {
-            abort(402, 'Free FermachiAI limit reached for this month.');
+        if ($user->aiMessagesToday() >= (int) config('ai.daily_cap', 100)) {
+            abort(429, __('messages.ai_daily_limit'));
         }
 
         // Is this the first message? If so, the job auto-titles the chat.

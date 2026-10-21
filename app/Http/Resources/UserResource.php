@@ -78,16 +78,6 @@ class UserResource extends JsonResource
                 ->unique('id')
                 ->map(fn ($s) => ['slug' => $s->slug, 'name' => $s->name, 'icon' => $s->icon])
                 ->values()),
-            // AI subscription state — only for the user themselves (e.g. /me), so
-            // the monthly-count query and quota never run for embedded other users.
-            'ai_premium_active' => $this->when(
-                $request->user()?->id === $this->id,
-                fn () => $this->hasActiveAiSubscription(),
-            ),
-            'ai_free_remaining' => $this->when(
-                $request->user()?->id === $this->id,
-                fn () => $this->aiFreeRemaining(),
-            ),
             'created_at' => $this->created_at?->toIso8601String(),
             // Set only for soft-deleted accounts (admin views them via withTrashed).
             'deleted_at' => $this->deleted_at?->toIso8601String(),
