@@ -14,6 +14,13 @@ class ConversationResource extends JsonResource
             'booking_id' => $this->booking_id,
             'subject' => $this->subject,
             'last_message_at' => $this->last_message_at?->toIso8601String(),
+            // The list's preview line: the newest message (text, or a photo).
+            'last_message' => $this->whenLoaded('lastMessage', fn () => $this->lastMessage ? [
+                'body' => $this->lastMessage->body,
+                'has_attachment' => filled($this->lastMessage->attachment_url),
+                'sender_id' => $this->lastMessage->sender_id,
+                'created_at' => $this->lastMessage->created_at?->toIso8601String(),
+            ] : null),
             // Present on the list endpoint (computed via withCount); 0 elsewhere.
             'unread_count' => (int) ($this->unread_count ?? 0),
             'participants' => UserResource::collection($this->whenLoaded('participants')),

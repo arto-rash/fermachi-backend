@@ -24,7 +24,7 @@ class ConversationController extends Controller
         $user = $request->user();
 
         $conversations = Conversation::whereHas('participants', fn ($q) => $q->where('users.id', $user->id))
-            ->with('participants.roles')
+            ->with(['participants.roles', 'lastMessage'])
             // Unread = messages from others sent after my last_read_at (never read → all).
             ->withCount(['messages as unread_count' => fn ($q) => $q
                 ->where('sender_id', '!=', $user->id)
