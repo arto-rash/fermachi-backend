@@ -149,6 +149,25 @@ class AdminTractorTest extends TestCase
         $this->patchJson("/api/admin/users/{$u->id}/tractor/owner/approve")->assertUnprocessable();
     }
 
+    public function test_the_review_shows_each_tractor_as_entered(): void
+    {
+        $u = $this->member(['is_tractor_owner' => true, 'owner_status' => 'pending']);
+        OwnerProfile::create(['user_id' => $u->id, 'kind' => 'person', 'fin' => '5HK2L7P', 'drives_self' => false]);
+        Equipment::factory()->create([
+            'user_id' => $u->id, 'category_id' => Category::where('slug', 'tractor')->value('id'),
+            'name' => 'Zomliyon 90 pro', 'make' => 'Zomlyon', 'model' => '90', 'year' => 2026, 'horsepower' => 90,
+            'plate_number' => '10-AB-123', 'photos' => ['https://example.test/t.jpg'],
+        ]);
+
+        Sanctum::actingAs($this->admin);
+        $this->getJson("/api/admin/users/{$u->id}/tractor")->assertOk()
+            ->assertJsonPath('data.owner.tractors', 1)
+            ->assertJsonPath('data.owner.tractor_list.0.make', 'Zomlyon')
+            ->assertJsonPath('data.owner.tractor_list.0.model', '90')
+            ->assertJsonPath('data.owner.tractor_list.0.plate_number', '10-AB-123')
+            ->assertJsonPath('data.owner.tractor_list.0.photo_url', 'https://example.test/t.jpg');
+    }
+
     public function test_documents_open_only_for_admins_through_an_expiring_link(): void
     {
         Storage::fake('local');

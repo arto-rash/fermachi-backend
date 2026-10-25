@@ -189,6 +189,24 @@ class AdminTractorController extends Controller
                 'has_id_document' => Documents::exists($u->ownerProfile?->id_document_path),
                 'drives_self' => (bool) $u->ownerProfile?->drives_self,
                 'tractors' => Equipment::where('user_id', $u->id)->whereHas('category', fn ($c) => $c->where('slug', 'tractor'))->count(),
+                // What the admin checks before approving: each tractor as entered.
+                'tractor_list' => Equipment::where('user_id', $u->id)
+                    ->whereHas('category', fn ($c) => $c->where('slug', 'tractor'))
+                    ->orderBy('id')
+                    ->get()
+                    ->map(fn (Equipment $e) => [
+                        'id' => $e->id,
+                        'name' => $e->name,
+                        'make' => $e->make,
+                        'model' => $e->model,
+                        'year' => $e->year,
+                        'horsepower' => $e->horsepower,
+                        'plate_number' => $e->plate_number,
+                        'serial_number' => $e->serial_number,
+                        'photo_url' => collect($e->photos ?? [])->first(),
+                        'notes' => $e->notes,
+                    ])
+                    ->values(),
                 'reviewed_at' => $u->owner_reviewed_at?->toIso8601String(),
                 'rejection_reason' => $u->owner_rejection_reason,
                 'submitted_at' => $u->ownerProfile?->updated_at?->toIso8601String(),
