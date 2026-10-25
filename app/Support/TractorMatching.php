@@ -45,6 +45,7 @@ class TractorMatching
 
         return Equipment::query()
             ->active()
+            ->approved()
             ->whereHas('category', fn ($c) => $c->where('slug', 'tractor'))
             ->whereNotNull('base_lat')
             ->where('user_id', '!=', $job->customer_id)
@@ -103,9 +104,10 @@ class TractorMatching
      * and point to WhatsApp. `distance_km` is from their nearest tractor base,
      * else their home; `reach_km` is their widest tractor radius.
      *
-     * @param  Collection<int, Equipment>  $tractors  the user's active tractors with a base
+     * @param  Collection<int, Equipment>  $tractors  the user's active, approved tractors with a base
+     * @param  bool|null  $hasUnapproved  whether they have a tractor still waiting for an admin (null: look it up)
      */
-    public static function describeForTaker(Booking $job, User $user, Collection $tractors): void
+    public static function describeForTaker(Booking $job, User $user, Collection $tractors, ?bool $hasUnapproved = null): void
     {
         $job->setAttribute('reach_km', $tractors->isNotEmpty() ? (int) $tractors->max('service_radius_km') : null);
         if ($user->isApprovedOwner() && self::decorateForOwner($job, $user)) {
@@ -126,15 +128,16 @@ class TractorMatching
         $job->setAttribute('can_take', false);
         $job->setAttribute('cannot_take_reason', match (true) {
             ! $user->isApprovedOwner() => 'not_approved',
-            $tractors->isEmpty() => 'no_tractor',
+            // None approved: none at all, or the admin hasn't approved one yet.
+            $tractors->isEmpty() => ($hasUnapproved ?? self::hasUnapprovedTractor($user)) ? 'tractor_pending' : 'no_tractor',
             $inReach->isEmpty() => 'too_far',
             default => 'work_not_done',
         });
     }
 
     /**
-     * The user's active tractors with a base, for describeForTaker and
-     * missedWorks.
+     * The user's active, approved tractors with a base, for describeForTaker
+     * and missedWorks.
      *
      * @return Collection<int, Equipment>
      */
@@ -142,10 +145,17 @@ class TractorMatching
     {
         return Equipment::query()
             ->active()
+            ->approved()
             ->where('user_id', $user->id)
             ->whereHas('category', fn ($c) => $c->where('slug', 'tractor'))
             ->whereNotNull('base_lat')
             ->get(['id', 'base_lat', 'base_lng', 'service_radius_km']);
+    }
+
+    /** An active tractor of theirs is waiting for (or was refused by) an admin. */
+    public static function hasUnapprovedTractor(User $user): bool
+    {
+        return Equipment::query()->active()->unapprovedTractor()->where('user_id', $user->id)->exists();
     }
 
     /**

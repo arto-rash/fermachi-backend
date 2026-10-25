@@ -55,4 +55,11 @@ return [
     'weather_wind' => 'Külək :wind km/s. Çiləmə üçün əlverişsizdir.',
     'weather_heat' => 'Gündüz :max° gözlənilir. Suvarmanı planlaşdırın.',
     'weather_calm' => 'Sahə işləri üçün əlverişli hava.',
+    'texpasport_required' => 'Traktorun texpasportunu əlavə et.',
+    'card_soon' => 'Kartla ödəniş tezliklə.',
+    'bank_transfer_pending' => 'Bank köçürməniz yoxlanılır. Təsdiqlənəndə iş hazır olacaq.',
+    'payment_not_pending' => 'Bu ödəniş gözləyən bank köçürməsi deyil.',
+    'admin_status_tractor_only' => 'Statusu yalnız traktor işlərində dəyişmək olar.',
+    'admin_status_same' => 'İş artıq bu statusdadır.',
+    'admin_status_needs_taker' => 'Bu status üçün işi kimsə götürməlidir.',
 ];

@@ -37,7 +37,7 @@ class TractorPlanning
     /** @return array<string, mixed> */
     public function build(): array
     {
-        $tractors = Equipment::query()->active()
+        $tractors = Equipment::query()->active()->approved()
             ->where('user_id', $this->owner->id)
             ->whereHas('category', fn ($c) => $c->where('slug', 'tractor'))
             ->with('functions')

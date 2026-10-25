@@ -59,7 +59,13 @@ class EquipmentController extends Controller
     {
         $equipment = DB::transaction(function () use ($request) {
             $data = $request->validated();
-            $equipment = $request->user()->equipment()->create($this->attributes($data, $request));
+            $equipment = $request->user()->equipment()->make($this->attributes($data, $request));
+            // Every tractor waits for an admin (FLOWS.md "Traktor işi" →
+            // Tractor approval); other types aren't reviewed.
+            $equipment->forceFill([
+                'texpasport_path' => $data['texpasport'] ?? null,
+                'approval_status' => StoreEquipmentRequest::isTractorType($equipment->category_id) ? Equipment::PENDING : Equipment::APPROVED,
+            ])->save();
             $this->syncFunctions($equipment, $data);
 
             return $equipment;
@@ -83,7 +89,19 @@ class EquipmentController extends Controller
 
         DB::transaction(function () use ($request, $equipment) {
             $data = $request->validated();
-            $equipment->update(Arr::except($data, ['function_ids', 'services']));
+            $equipment->fill(Arr::except($data, ['function_ids', 'services', 'texpasport']));
+            if (! empty($data['texpasport'])) {
+                $equipment->forceFill(['texpasport_path' => $data['texpasport']]);
+            }
+            // A new make, model, plate or texpasport is a different tractor
+            // as far as the admin's check goes: back to review.
+            $tractor = StoreEquipmentRequest::isTractorType($equipment->category_id);
+            if ($tractor && ($equipment->isDirty(Equipment::REVIEWED_FIELDS) || $equipment->isDirty('category_id'))) {
+                $equipment->forceFill(['approval_status' => Equipment::PENDING, 'approval_reason' => null, 'reviewed_at' => null]);
+            } elseif (! $tractor && $equipment->approval_status !== Equipment::APPROVED) {
+                $equipment->forceFill(['approval_status' => Equipment::APPROVED, 'approval_reason' => null]);
+            }
+            $equipment->save();
             $this->syncFunctions($equipment, $data);
         });
 
@@ -101,7 +119,7 @@ class EquipmentController extends Controller
     /** New machines work from their owner's home until a base is set. */
     protected function attributes(array $data, Request $request): array
     {
-        $attrs = Arr::except($data, ['function_ids', 'services']);
+        $attrs = Arr::except($data, ['function_ids', 'services', 'texpasport']);
         if (! isset($attrs['base_lat']) && $request->user()->home_lat !== null) {
             $attrs['base_lat'] = $request->user()->home_lat;
             $attrs['base_lng'] = $request->user()->home_lng;

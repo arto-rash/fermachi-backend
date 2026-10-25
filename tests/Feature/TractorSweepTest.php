@@ -38,7 +38,7 @@ class TractorSweepTest extends TestCase
         parent::setUp();
         $this->seed(RoleSeeder::class);
         $this->seed(CatalogSeeder::class);
-        config(['marketplace.tractor.enabled' => true]);
+        config(['marketplace.tractor.enabled' => true, 'marketplace.tractor.card_payments' => true]);
         Notification::fake();
 
         $type = Category::where('slug', 'tractor')->value('id');

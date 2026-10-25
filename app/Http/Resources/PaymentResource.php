@@ -2,6 +2,8 @@
 
 namespace App\Http\Resources;
 
+use App\Http\Controllers\Api\SiteSettingsController;
+use App\Models\Payment;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -23,6 +25,9 @@ class PaymentResource extends JsonResource
             'payee' => $this->whenLoaded('payee', fn () => $this->payee ? ['id' => $this->payee->id, 'name' => $this->payee->name] : null),
             'amount' => (float) $this->amount,
             'commission_amount' => $this->commission_amount !== null ? (float) $this->commission_amount : null,
+            // Cash tractor jobs: the farmer paid the owner, so the owner owes
+            // us commission_amount.
+            'commission_owed' => (bool) $this->commission_owed,
             'payout_amount' => $this->payout_amount !== null ? (float) $this->payout_amount : null,
             // Tractor jobs: the operator's share of the escrow.
             'operator_payout_amount' => $this->operator_payout_amount !== null ? (float) $this->operator_payout_amount : null,
@@ -37,6 +42,8 @@ class PaymentResource extends JsonResource
             // Redirect-based providers (United Payment): the hosted page the buyer
             // must be sent to. Present while a payment is `processing`.
             'checkout_url' => is_array($this->metadata) ? ($this->metadata['checkout_url'] ?? null) : null,
+            // A bank transfer: where the farmer sends it (admin contact settings).
+            'bank_details' => $this->provider === Payment::PROVIDER_BANK ? SiteSettingsController::bankDetails() : null,
             'processed_at' => $this->processed_at?->toIso8601String(),
             'created_at' => $this->created_at?->toIso8601String(),
             'refunded_at' => $this->refunded_at?->toIso8601String(),

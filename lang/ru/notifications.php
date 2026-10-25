@@ -6,6 +6,8 @@ return [
         'owner_rejected' => ['title' => 'Аккаунт владельца трактора не подтверждён', 'body' => 'Причина: :reason. Исправьте и отправьте снова.'],
         'operator_approved' => ['title' => 'Аккаунт владельца трактора подтверждён', 'body' => 'Добавьте трактор и принимайте работы рядом.'],
         'operator_rejected' => ['title' => 'Аккаунт тракториста не подтверждён', 'body' => 'Причина: :reason. Исправьте и отправьте снова.'],
+        'equipment_approved' => ['title' => 'Трактор подтверждён', 'body' => ':name теперь может брать работы.'],
+        'equipment_rejected' => ['title' => 'Трактор не подтверждён', 'body' => ':name. Причина: :reason. Исправьте и отправьте снова.'],
     ],
     'tractor' => [
         'tractor_job_nearby' => ['title' => 'Работа для трактора рядом', 'body' => ':service, :ha га. Кто первым примет, тот и берёт.'],
@@ -38,6 +40,17 @@ return [
         'tractor_needs_operator' => ['title' => 'Нужен тракторист', 'body' => ':service, :ha га скоро: пригласите тракториста.'],
         'tractor_invite_expired' => ['title' => 'Приглашение истекло', 'body' => ':service, :ha га: тракторист не ответил. Пригласите другого.'],
         'tractor_starts_tomorrow' => ['title' => 'Работа завтра', 'body' => ':service, :ha га: начинается завтра.'],
+        'admin_status_changed' => ['title' => 'Статус заказа изменён', 'body' => ':service, :ha га: :status. Примечание: :note'],
+        'tractor_completed_cash' => ['title' => 'Работа завершена', 'body' => ':service, :ha га: заплатите владельцу :billed ₼ наличными. Оставьте отзыв.'],
+        'tractor_cash_due' => ['title' => 'Работа завершена', 'body' => ':service, :ha га: получите у фермера :billed ₼ наличными. Комиссия Fermachi :commission ₼.'],
+    ],
+    // Stage names for admin_status_changed.
+    'tractor_stage' => [
+        'open' => 'Открыт',
+        'ready' => 'Готов',
+        'in_progress' => 'В работе',
+        'completed' => 'Завершён',
+        'cancelled' => 'Отменён',
     ],
     'open_request' => [
         'title' => 'Новая заявка рядом',

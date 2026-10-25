@@ -34,14 +34,15 @@ class AdminTractorController extends Controller
 {
     use Paginates;
 
-    /** Owners and operators waiting for review, longest-waiting first. */
+    /** Owners, operators and tractors waiting for review, longest-waiting first. */
     public function approvals(Request $request): JsonResponse
     {
-        $request->validate(['type' => ['nullable', Rule::in(['owner', 'operator'])]]);
+        $request->validate(['type' => ['nullable', Rule::in(['owner', 'operator', 'tractor'])]]);
         $query = AdminInbox::pendingApprovals()->with(['ownerProfile', 'operatorProfile.machineTypes']);
         match ($request->string('type')->toString()) {
             'owner' => $query->where('owner_status', ApprovalState::Pending->value),
             'operator' => $query->where('operator_status', ApprovalState::Pending->value),
+            'tractor' => $query->whereHas('equipment', fn ($e) => AdminInbox::pendingTractors($e)),
             default => null,
         };
         $page = $query->paginate($this->perPage($request));
@@ -177,8 +178,34 @@ class AdminTractorController extends Controller
      */
     public static function approvalRow(Request $request, User $u): array
     {
+        // What the admin checks: each tractor as entered.
+        $tractorList = Equipment::where('user_id', $u->id)
+            ->whereHas('category', fn ($c) => $c->where('slug', 'tractor'))
+            ->orderBy('id')
+            ->get()
+            ->map(fn (Equipment $e) => [
+                'id' => $e->id,
+                'name' => $e->name,
+                'make' => $e->make,
+                'model' => $e->model,
+                'year' => $e->year,
+                'horsepower' => $e->horsepower,
+                'plate_number' => $e->plate_number,
+                'serial_number' => $e->serial_number,
+                'photo_url' => collect($e->photos ?? [])->first(),
+                'notes' => $e->notes,
+                'is_active' => (bool) $e->is_active,
+                // The admin's check of this tractor (Tractor approval).
+                'approval_status' => $e->approval_status,
+                'approval_reason' => $e->approval_reason,
+                'has_texpasport' => Documents::exists($e->texpasport_path),
+            ])
+            ->values();
+
         return [
             'user' => UserResource::make($u)->resolve($request),
+            // Also outside `owner`: an operator-only account can own a tractor.
+            'tractor_list' => $tractorList,
             'tractor_strikes' => (int) $u->tractor_strikes,
             'owner' => $u->is_tractor_owner ? [
                 'status' => $u->owner_status?->value ?? 'none',
@@ -189,24 +216,8 @@ class AdminTractorController extends Controller
                 'has_id_document' => Documents::exists($u->ownerProfile?->id_document_path),
                 'drives_self' => (bool) $u->ownerProfile?->drives_self,
                 'tractors' => Equipment::where('user_id', $u->id)->whereHas('category', fn ($c) => $c->where('slug', 'tractor'))->count(),
-                // What the admin checks before approving: each tractor as entered.
-                'tractor_list' => Equipment::where('user_id', $u->id)
-                    ->whereHas('category', fn ($c) => $c->where('slug', 'tractor'))
-                    ->orderBy('id')
-                    ->get()
-                    ->map(fn (Equipment $e) => [
-                        'id' => $e->id,
-                        'name' => $e->name,
-                        'make' => $e->make,
-                        'model' => $e->model,
-                        'year' => $e->year,
-                        'horsepower' => $e->horsepower,
-                        'plate_number' => $e->plate_number,
-                        'serial_number' => $e->serial_number,
-                        'photo_url' => collect($e->photos ?? [])->first(),
-                        'notes' => $e->notes,
-                    ])
-                    ->values(),
+                'tractors_pending' => AdminInbox::pendingTractors(Equipment::where('user_id', $u->id))->count(),
+                'tractor_list' => $tractorList,
                 'reviewed_at' => $u->owner_reviewed_at?->toIso8601String(),
                 'rejection_reason' => $u->owner_rejection_reason,
                 'submitted_at' => $u->ownerProfile?->updated_at?->toIso8601String(),

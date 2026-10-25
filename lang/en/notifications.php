@@ -8,6 +8,8 @@ return [
         'owner_rejected' => ['title' => 'Your tractor account was not approved', 'body' => 'Reason: :reason. Fix it and send again.'],
         'operator_approved' => ['title' => 'Your tractor account is approved', 'body' => 'Add your tractor and take jobs near you.'],
         'operator_rejected' => ['title' => 'Your driver account was not approved', 'body' => 'Reason: :reason. Fix it and send again.'],
+        'equipment_approved' => ['title' => 'Your tractor is approved', 'body' => ':name can take jobs now.'],
+        'equipment_rejected' => ['title' => 'Your tractor was not approved', 'body' => ':name. Reason: :reason. Fix it and send again.'],
     ],
     'tractor' => [
         'tractor_job_nearby' => ['title' => 'Tractor job nearby', 'body' => ':service, :ha ha. The first to take it gets it.'],
@@ -40,6 +42,17 @@ return [
         'tractor_needs_operator' => ['title' => 'Driver needed', 'body' => ':service, :ha ha is coming up: invite an driver.'],
         'tractor_invite_expired' => ['title' => 'Invite expired', 'body' => ':service, :ha ha: the driver did not reply. Invite someone else.'],
         'tractor_starts_tomorrow' => ['title' => 'Work tomorrow', 'body' => ':service, :ha ha: starts tomorrow.'],
+        'admin_status_changed' => ['title' => 'Order status changed', 'body' => ':service, :ha ha: :status. Note: :note'],
+        'tractor_completed_cash' => ['title' => 'Job completed', 'body' => ':service, :ha ha: pay the owner :billed ₼ in cash. Leave a review.'],
+        'tractor_cash_due' => ['title' => 'Job completed', 'body' => ':service, :ha ha: collect :billed ₼ in cash from the farmer. Fermachi commission :commission ₼.'],
+    ],
+    // Stage names for admin_status_changed.
+    'tractor_stage' => [
+        'open' => 'Open',
+        'ready' => 'Ready',
+        'in_progress' => 'In progress',
+        'completed' => 'Completed',
+        'cancelled' => 'Cancelled',
     ],
     'open_request' => [
         'title' => 'New request nearby',

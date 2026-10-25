@@ -25,7 +25,19 @@ class Equipment extends Model
     // GPS telematics isn't wired yet, so a new machine tracks as "coming soon".
     protected $attributes = [
         'tracking_status' => 'coming_soon',
+        'approval_status' => self::PENDING,
     ];
+
+    // An admin checks every tractor (FLOWS.md "Traktor işi" → Tractor
+    // approval). Set with forceFill only: never mass-assignable.
+    public const PENDING = 'pending';
+
+    public const APPROVED = 'approved';
+
+    public const REJECTED = 'rejected';
+
+    /** Changing any of these sends an approved tractor back for review. */
+    public const REVIEWED_FIELDS = ['make', 'model', 'plate_number', 'texpasport_path'];
 
     protected $fillable = [
         'user_id',
@@ -62,6 +74,7 @@ class Equipment extends Model
             'base_lat' => 'decimal:7',
             'base_lng' => 'decimal:7',
             'ha_per_day' => 'decimal:2',
+            'reviewed_at' => 'datetime',
         ];
     }
 
@@ -87,5 +100,32 @@ class Equipment extends Model
     public function scopeActive(Builder $q): Builder
     {
         return $q->where('is_active', true);
+    }
+
+    /**
+     * Approved by an admin. Only tractors are reviewed, so any other type
+     * passes as it is.
+     */
+    public function scopeApproved(Builder $q): Builder
+    {
+        return $q->where(fn (Builder $w) => $w->where('equipment.approval_status', self::APPROVED)
+            ->orWhereDoesntHave('category', fn ($c) => $c->where('slug', 'tractor')));
+    }
+
+    /** A tractor still waiting for an admin (or rejected). */
+    public function scopeUnapprovedTractor(Builder $q): Builder
+    {
+        return $q->where('equipment.approval_status', '!=', self::APPROVED)
+            ->whereHas('category', fn ($c) => $c->where('slug', 'tractor'));
+    }
+
+    public function isTractor(): bool
+    {
+        return $this->category?->slug === 'tractor';
+    }
+
+    public function isApproved(): bool
+    {
+        return $this->approval_status === self::APPROVED || ! $this->isTractor();
     }
 }

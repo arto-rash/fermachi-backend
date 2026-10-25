@@ -95,6 +95,7 @@ class SweepTractorJobs extends Command
                     if ($now->gte($starts)) {
                         $this->cancel($job, 'no_operator');
                         $this->refund($job, $gateway);
+                        $life->voidPendingTransfers($job);
                         $life->closeLeftovers($job);
                         $life->notify([$job->customer, $job->provider], 'tractor_no_operator_cancelled', $job);
                         $this->count('no_operator_cancelled');
@@ -111,6 +112,11 @@ class SweepTractorJobs extends Command
                 }
 
                 if ($job->status === BookingStatus::Accepted) {
+                    // A declared bank transfer counts as paid here: the
+                    // farmer did their part, an admin confirms it later.
+                    if ($job->hasPendingBankTransfer()) {
+                        return;
+                    }
                     // Still unpaid the day before (or, taken at short notice,
                     // past its payment deadline): the slot goes back.
                     $cutoff = $starts->copy()->subDay();

@@ -55,4 +55,11 @@ return [
     'weather_wind' => 'Wind :wind km/h. Not a day for spraying.',
     'weather_heat' => 'Up to :max° today. Worth planning irrigation.',
     'weather_calm' => 'Good conditions for field work.',
+    'texpasport_required' => 'Add the tractor\'s registration certificate.',
+    'card_soon' => 'Card payment is coming soon.',
+    'bank_transfer_pending' => 'Your bank transfer is being checked. The job is ready once it is confirmed.',
+    'payment_not_pending' => 'This payment is not a pending bank transfer.',
+    'admin_status_tractor_only' => 'Only a tractor job\'s status can be changed.',
+    'admin_status_same' => 'The job already has this status.',
+    'admin_status_needs_taker' => 'Someone must take the job for this status.',
 ];

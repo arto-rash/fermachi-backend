@@ -3,36 +3,50 @@
 namespace App\Http\Controllers\Api;
 
 use App\Enums\AdminAction;
+use App\Enums\ApprovalState;
 use App\Enums\ApprovalStatus;
 use App\Enums\AuctionStatus;
 use App\Enums\BookingStatus;
+use App\Enums\ListingType;
 use App\Enums\PaymentStatus;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\BookingResource;
+use App\Http\Resources\EquipmentResource;
 use App\Http\Resources\FarmResource;
-use App\Http\Resources\ListingResource;
 use App\Http\Resources\JobOfferResource;
+use App\Http\Resources\ListingResource;
 use App\Http\Resources\OperatorInviteResource;
 use App\Http\Resources\PaymentResource;
 use App\Http\Resources\UserResource;
 use App\Models\Booking;
+use App\Models\Category;
 use App\Models\Listing;
+use App\Models\OwnerProfile;
 use App\Models\Payment;
 use App\Models\Sector;
 use App\Models\User;
 use App\Notifications\ListingApprovedNotification;
 use App\Notifications\ListingPhotosRemovedNotification;
 use App\Notifications\ListingRejectedNotification;
+use App\Rules\AzerbaijaniMobile;
+use App\Rules\Fin;
+use App\Rules\Voen;
 use App\Services\Auction\AuctionEngine;
 use App\Services\Auction\AuctionRejected;
 use App\Support\AdminAudit;
 use App\Support\AdminInbox;
+use App\Support\AzPhone;
+use App\Support\Cities;
+use App\Support\RegionMove;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -89,7 +103,7 @@ class AdminController extends Controller
      */
     public function showUser(User $user): JsonResponse
     {
-        $user->load('roles', 'farms.sectors');
+        $user->load('roles', 'farms.sectors', 'ownerProfile', 'operatorProfile.machineTypes', 'equipment.category', 'equipment.functions');
 
         $customerStatuses = Booking::where('customer_id', $user->id);
         $providerStatuses = Booking::where('provider_id', $user->id);
@@ -108,6 +122,8 @@ class AdminController extends Controller
             // member farms grain without ever showing which fields, where, or
             // how big. Already eager-loaded above, so this costs no query.
             'farms' => FarmResource::collection($user->farms),
+            // Their machines, for the admin to check or correct.
+            'equipment' => EquipmentResource::collection($user->equipment->sortBy('id')->values()),
             'stats' => [
                 'farms' => $user->farms->count(),
                 'listings' => Listing::where('provider_id', $user->id)->count(),
@@ -127,6 +143,129 @@ class AdminController extends Controller
             ],
             'recent_bookings' => BookingResource::collection($recent),
         ]);
+    }
+
+    /**
+     * Correct an account (FLOWS.md "Admin" → editing): the basics, the
+     * account types, and the owner and operator details (created if
+     * missing). Turning a tractor side on sends it for review unless it was
+     * decided before. One log entry with every change from → to.
+     */
+    public function updateUser(Request $request, User $user): JsonResponse
+    {
+        if ($request->has('phone')) {
+            $request->merge(['phone' => AzPhone::normalize($request->input('phone')) ?? $request->input('phone')]);
+        }
+        $data = $request->validate([
+            'name' => ['sometimes', 'required', 'string', 'max:120'],
+            'phone' => ['sometimes', 'required', 'string', new AzerbaijaniMobile, Rule::unique('users', 'phone')->ignore($user->id)],
+            'email' => ['sometimes', 'nullable', 'email:rfc', 'max:160', Rule::unique('users', 'email')->ignore($user->id)],
+            'region' => ['sometimes', 'nullable', 'string', 'max:120'],
+            'is_farmer' => ['sometimes', 'boolean'],
+            'is_tractor_owner' => ['sometimes', 'boolean'],
+            'is_operator' => ['sometimes', 'boolean'],
+            'owner' => ['sometimes', 'array'],
+            'owner.kind' => ['sometimes', Rule::in([OwnerProfile::COMPANY, OwnerProfile::PERSON])],
+            'owner.business_name' => ['sometimes', 'nullable', 'string', 'max:160'],
+            'owner.voen' => ['sometimes', 'nullable', new Voen],
+            'owner.fin' => ['sometimes', 'nullable', new Fin],
+            'owner.drives_self' => ['sometimes', 'boolean'],
+            'operator' => ['sometimes', 'array'],
+            'operator.licence_number' => ['sometimes', 'nullable', 'string', 'max:64'],
+            'operator.experience_years' => ['sometimes', 'nullable', 'integer', 'between:0,60'],
+            'operator.radius_km' => ['sometimes', 'nullable', 'integer', 'between:1,500'],
+            'operator.min_rate_per_ha' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100000'],
+            'operator.machine_type_ids' => ['sometimes', 'array'],
+            'operator.machine_type_ids.*' => ['integer', 'exists:categories,id'],
+        ], [
+            'email.unique' => __('auth.email_taken'),
+            'phone.unique' => __('auth.phone_taken'),
+        ]);
+
+        // An account always has at least one type.
+        $flags = ['is_farmer', 'is_seller', 'is_tractor_owner', 'is_operator'];
+        if (! collect($flags)->contains(fn ($f) => (bool) ($data[$f] ?? $user->{$f}))) {
+            throw ValidationException::withMessages(['is_farmer' => [__('messages.account_type_required')]]);
+        }
+
+        $changes = DB::transaction(function () use ($user, $data) {
+            $user->load(['ownerProfile', 'operatorProfile.machineTypes']);
+            $account = Arr::only($data, ['name', 'phone', 'email', 'region', 'is_farmer', 'is_tractor_owner', 'is_operator']);
+            if (array_key_exists('region', $account)) {
+                $account['region'] = Cities::resolve($account['region'], $user->home_lat, $user->home_lng);
+                $account += RegionMove::apply($user, $user->region, $account['region']);
+            }
+            $user->fill($account);
+            // A side switched on for the first time goes to the approvals queue.
+            foreach (['is_tractor_owner' => 'owner_status', 'is_operator' => 'operator_status'] as $flag => $status) {
+                if ($user->{$flag} && in_array($user->{$status}, [null, ApprovalState::None], true)) {
+                    $user->forceFill([$status => ApprovalState::Pending]);
+                }
+            }
+            $changes = $this->diff($user);
+            $user->save();
+
+            if (isset($data['owner'])) {
+                $profile = $user->ownerProfile ?? $user->ownerProfile()->make(['kind' => OwnerProfile::PERSON, 'drives_self' => false]);
+                $owner = $data['owner'];
+                if (isset($owner['fin'])) {
+                    $owner['fin'] = strtoupper(trim($owner['fin']));
+                }
+                $profile->fill($owner);
+                $changes += collect($this->diff($profile))->mapWithKeys(fn ($c, $k) => ["owner.$k" => $c])->all();
+                $profile->save();
+            }
+            if (isset($data['operator'])) {
+                $profile = $user->operatorProfile ?? $user->operatorProfile()->make([
+                    'home_lat' => $user->home_lat, 'home_lng' => $user->home_lng,
+                ]);
+                $profile->fill(Arr::except($data['operator'], ['machine_type_ids']));
+                $changes += collect($this->diff($profile))->mapWithKeys(fn ($c, $k) => ["operator.$k" => $c])->all();
+                $profile->save();
+                if (array_key_exists('machine_type_ids', $data['operator'])) {
+                    $before = $profile->machineTypes()->pluck('categories.id')->sort()->values()->all();
+                    // Only machine types (rental categories) count.
+                    $profile->machineTypes()->sync(Category::whereIn('id', $data['operator']['machine_type_ids'])->where('type', ListingType::Rental->value)->pluck('id'));
+                    $after = $profile->machineTypes()->pluck('categories.id')->sort()->values()->all();
+                    if ($before !== $after) {
+                        $changes['operator.machine_type_ids'] = ['from' => $before, 'to' => $after];
+                    }
+                }
+            }
+
+            return $changes;
+        });
+
+        if ($changes !== []) {
+            AdminAudit::record($request->user(), AdminAction::UserUpdated, AdminAudit::USER, $user->id, $user->name, ['changes' => $changes]);
+        }
+
+        return $this->showUser($user->fresh());
+    }
+
+    /**
+     * A model's unsaved changes as from → to, numbers as numbers.
+     *
+     * @return array<string, array{from: mixed, to: mixed}>
+     */
+    private function diff(Model $m): array
+    {
+        $plain = fn ($v) => match (true) {
+            $v instanceof \BackedEnum => $v->value,
+            $v instanceof \DateTimeInterface => $v->format(DATE_ATOM),
+            is_string($v) && is_numeric($v) && ! preg_match('/^\+|^0\d/', $v) => (float) $v,
+            default => $v,
+        };
+        $out = [];
+        foreach (array_keys($m->getDirty()) as $k) {
+            $from = $plain($m->getOriginal($k));
+            $to = $plain($m->getAttribute($k));
+            if (json_encode($from) !== json_encode($to)) {
+                $out[$k] = ['from' => $from, 'to' => $to];
+            }
+        }
+
+        return $out;
     }
 
     public function suspendUser(Request $request, User $user): UserResource
@@ -478,7 +617,7 @@ class AdminController extends Controller
         // refresh-heavy admin page doesn't hammer Postgres on every load.
         // Bump the version whenever a figure below changes meaning, or the old
         // value keeps being served for another five minutes and reads as a bug.
-        $stats = Cache::remember('admin.stats.v6', now()->addMinutes(5), fn () => [
+        $stats = Cache::remember('admin.stats.v7', now()->addMinutes(5), fn () => [
             // Live accounts only. Counting suspended and deleted ones alongside
             // them made "İstifadəçilər" a number nobody could act on.
             'users' => [
@@ -525,6 +664,8 @@ class AdminController extends Controller
                 // Released to providers vs currently held in escrow.
                 'completed_total' => (float) Payment::where('status', PaymentStatus::Completed->value)->sum('amount'),
                 'pending_total' => (float) Payment::where('status', PaymentStatus::Held->value)->sum('amount'),
+                // Cash tractor jobs done: the commission owners owe us.
+                'commission_owed_total' => (float) Payment::where('commission_owed', true)->where('status', PaymentStatus::Completed->value)->sum('commission_amount'),
             ],
             // Farming-sector distribution (which type of farming is most/least
             // used), by number of farms in each sector. Ordered most-used first.

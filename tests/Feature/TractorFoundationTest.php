@@ -174,6 +174,7 @@ class TractorFoundationTest extends TestCase
 
         $id = $this->postJson('/api/equipment', [
             'name' => 'MTZ-82', 'category_id' => $tractor, 'make' => 'Belarus', 'model' => '82.1',
+            'texpasport' => 'docs/'.$this->member->id.'/texpasport.pdf',
             'year' => 2019, 'horsepower' => 81, 'plate_number' => '10-AB-123', 'service_radius_km' => 35,
             'services' => [
                 ['category_id' => $sum, 'price_per_ha' => 70, 'ha_per_day' => 8],
@@ -187,7 +188,11 @@ class TractorFoundationTest extends TestCase
             ->assertJsonPath('data.base_lat', 40.68)
             ->assertJsonCount(1, 'data.services')
             ->assertJsonPath('data.services.0.price_per_ha', 70)
+            // A new tractor waits for an admin's check.
+            ->assertJsonPath('data.approval_status', 'pending')
             ->json('data.id');
+        $this->assertFalse($this->member->fresh()->hasEquipmentForCategory(Category::find($sum)));
+        Equipment::find($id)->forceFill(['approval_status' => Equipment::APPROVED])->save();
 
         // A machine set up for şum covers a plowing request, and vice versa.
         $user = $this->member->fresh();

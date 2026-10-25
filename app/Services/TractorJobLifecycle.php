@@ -7,6 +7,7 @@ use App\Enums\PaymentStatus;
 use App\Models\Booking;
 use App\Models\JobOffer;
 use App\Models\OperatorInvite;
+use App\Models\Payment;
 use App\Models\User;
 use App\Notifications\TractorJobNotification;
 use App\Services\Payment\PaymentGateway;
@@ -39,7 +40,9 @@ class TractorJobLifecycle
 
     /**
      * Both sides are done: bill min(actual, paid) hectares, refund the rest,
-     * split the bill (operator pay, commission, owner) and release it.
+     * split the bill (operator pay, commission, owner) and release it. A cash
+     * job runs the same bookkeeping (OfflinePaymentGateway): the "refund"
+     * lowers what the farmer hands over, and the commission stays owed.
      */
     public function settle(Booking $job): void
     {
@@ -78,6 +81,17 @@ class TractorJobLifecycle
         });
 
         $job->refresh()->load(['customer', 'provider', 'operator', 'category']);
+        // Cash: nothing went through us. The farmer pays the owner the bill,
+        // and the owner owes our commission.
+        if ($escrow?->provider === Payment::PROVIDER_CASH) {
+            $job->customer?->notify(new TractorJobNotification('tractor_completed_cash', $job, ['billed' => $this->money($job->final_price)]));
+            $job->provider?->notify(new TractorJobNotification('tractor_cash_due', $job, [
+                'billed' => $this->money($job->final_price),
+                'commission' => $this->money($escrow->commission_amount),
+            ]));
+
+            return;
+        }
         $refunded = (float) ($escrow?->refunded_amount ?? 0);
         $job->customer?->notify(new TractorJobNotification($refunded > 0 ? 'tractor_completed_refund' : 'tractor_completed', $job, [
             'billed' => $this->money($job->final_price),
@@ -104,6 +118,7 @@ class TractorJobLifecycle
             foreach ($job->payments()->where('status', PaymentStatus::Held->value)->get() as $p) {
                 $this->gateway->refund($p);
             }
+            $this->voidPendingTransfers($job, 'owner_withdrew');
             $job->acceptedOffer?->update(['status' => JobOffer::WITHDRAWN, 'responded_at' => now()]);
             $this->closeInvites($job);
             $job->update([
@@ -140,6 +155,18 @@ class TractorJobLifecycle
         $owners = TractorMatching::ownersFor($job)->reject(fn (User $u) => $u->id === $owner->id);
         if ($owners->isNotEmpty()) {
             Notification::send($owners, new TractorJobNotification('tractor_job_nearby', $job));
+        }
+    }
+
+    /**
+     * A declared bank transfer on a job that ended or reopened can't fund it
+     * any more: it's closed (failed, `metadata.voided`). If the money did
+     * arrive, an admin returns it by hand.
+     */
+    public function voidPendingTransfers(Booking $job, string $why = 'cancelled'): void
+    {
+        foreach ($job->payments()->where('provider', Payment::PROVIDER_BANK)->where('status', PaymentStatus::Pending->value)->get() as $p) {
+            $p->forceFill(['status' => PaymentStatus::Failed->value, 'metadata' => [...($p->metadata ?? []), 'voided' => $why]])->save();
         }
     }
 

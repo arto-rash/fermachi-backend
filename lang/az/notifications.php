@@ -6,6 +6,8 @@ return [
         'owner_rejected' => ['title' => 'Traktor hesabın təsdiqlənmədi', 'body' => 'Səbəb: :reason. Düzəlt və yenidən göndər.'],
         'operator_approved' => ['title' => 'Traktor hesabın təsdiqləndi', 'body' => 'Traktorunu əlavə et və yaxındakı işləri qəbul et.'],
         'operator_rejected' => ['title' => 'Sürücü hesabın təsdiqlənmədi', 'body' => 'Səbəb: :reason. Düzəlt və yenidən göndər.'],
+        'equipment_approved' => ['title' => 'Traktorun təsdiqləndi', 'body' => ':name artıq iş götürə bilər.'],
+        'equipment_rejected' => ['title' => 'Traktorun təsdiqlənmədi', 'body' => ':name. Səbəb: :reason. Düzəlt və yenidən göndər.'],
     ],
     'tractor' => [
         'tractor_job_nearby' => ['title' => 'Yaxınlıqda iş var', 'body' => ':service, :ha ha. İlk qəbul edən götürür.'],
@@ -38,6 +40,17 @@ return [
         'tractor_needs_operator' => ['title' => 'Sürücü lazımdır', 'body' => ':service, :ha ha: iş yaxındır, sürücü seç.'],
         'tractor_invite_expired' => ['title' => 'Dəvətin vaxtı keçdi', 'body' => ':service, :ha ha: sürücü cavab vermədi. Başqasını seç.'],
         'tractor_starts_tomorrow' => ['title' => 'Sabah iş var', 'body' => ':service, :ha ha: sabah başlayır.'],
+        'admin_status_changed' => ['title' => 'Sifarişin statusu dəyişdi', 'body' => ':service, :ha ha: :status. Qeyd: :note'],
+        'tractor_completed_cash' => ['title' => 'İş tamamlandı', 'body' => ':service, :ha ha: traktor sahibinə :billed ₼ nağd ödə. Rəy yaz.'],
+        'tractor_cash_due' => ['title' => 'İş tamamlandı', 'body' => ':service, :ha ha: fermerdən :billed ₼ nağd al. Fermachi komissiyası :commission ₼.'],
+    ],
+    // Stage names for admin_status_changed.
+    'tractor_stage' => [
+        'open' => 'Açıq',
+        'ready' => 'Hazır',
+        'in_progress' => 'İcrada',
+        'completed' => 'Tamamlandı',
+        'cancelled' => 'Ləğv edildi',
     ],
     'open_request' => [
         'title' => 'Yaxınlıqda yeni sorğu',

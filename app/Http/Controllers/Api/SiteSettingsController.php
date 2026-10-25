@@ -31,7 +31,22 @@ class SiteSettingsController extends Controller
         'whatsapp' => '+994 99 805 55 10',
         'address' => 'Bakı, Azərbaycan',
         'socials' => [],
+        // Our account for tractor-job bank transfers, shown to farmers.
+        'bank_name' => null,
+        'bank_iban' => null,
+        'bank_recipient' => null,
+        'bank_voen' => null,
     ];
+
+    private const BANK_FIELDS = ['bank_name', 'bank_iban', 'bank_recipient', 'bank_voen'];
+
+    /** @return array{bank_name: ?string, bank_iban: ?string, bank_recipient: ?string, bank_voen: ?string} */
+    public static function bankDetails(): array
+    {
+        $contact = (array) Setting::getValue('contact', []);
+
+        return collect(self::BANK_FIELDS)->mapWithKeys(fn ($k) => [$k => $contact[$k] ?? null])->all();
+    }
 
     /** Public: the contact block for the support/contact screens. */
     public function contact(): JsonResponse
@@ -59,7 +74,13 @@ class SiteSettingsController extends Controller
             // no-op (filtered out below), not a validation error. TrimStrings
             // has already emptied a whitespace-only URL by the time we see it.
             'socials.*.url' => ['nullable', 'string', 'max:300'],
+            // Bank details: left out = kept as they are.
+            'bank_name' => ['sometimes', 'nullable', 'string', 'max:120'],
+            'bank_iban' => ['sometimes', 'nullable', 'string', 'max:42'],
+            'bank_recipient' => ['sometimes', 'nullable', 'string', 'max:160'],
+            'bank_voen' => ['sometimes', 'nullable', 'string', 'max:20'],
         ]);
+        $before = $this->currentContact();
 
         $contact = [
             'phone' => $this->clean($data['phone'] ?? null),
@@ -76,8 +97,12 @@ class SiteSettingsController extends Controller
                 fn ($s) => $s['url'] !== '',
             )),
         ];
+        foreach (self::BANK_FIELDS as $k) {
+            $v = array_key_exists($k, $data) ? $this->clean($data[$k]) : ($before[$k] ?? null);
+            // An IBAN is read and typed in groups; store it without spaces.
+            $contact[$k] = $k === 'bank_iban' && $v !== null ? strtoupper(preg_replace('/\s+/', '', $v)) : $v;
+        }
 
-        $before = $this->currentContact();
         Setting::putValue('contact', $contact);
 
         $changed = array_values(array_filter(array_keys($contact), fn ($k) => ($before[$k] ?? null) != $contact[$k]));

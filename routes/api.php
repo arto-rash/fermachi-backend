@@ -1,8 +1,10 @@
 <?php
 
 use App\Http\Controllers\Api\AdminBannerController;
+use App\Http\Controllers\Api\AdminBookingController;
 use App\Http\Controllers\Api\AdminController;
 use App\Http\Controllers\Api\AdminConversationController;
+use App\Http\Controllers\Api\AdminEquipmentController;
 use App\Http\Controllers\Api\AdminInboxController;
 use App\Http\Controllers\Api\AdminListingController;
 use App\Http\Controllers\Api\AdminStatsController;
@@ -299,6 +301,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('users', [AdminController::class, 'users']);
         // withTrashed: admins can open, manage and restore soft-deleted accounts.
         Route::get('users/{user}', [AdminController::class, 'showUser'])->withTrashed();
+        // Correct an account: name, phone, email, rayon, types, owner and operator details.
+        Route::patch('users/{user}', [AdminController::class, 'updateUser']);
         Route::patch('users/{user}/suspend', [AdminController::class, 'suspendUser'])->withTrashed();
         Route::patch('users/{user}/reactivate', [AdminController::class, 'reactivateUser'])->withTrashed();
         Route::patch('users/{user}/restore', [AdminController::class, 'restoreUser'])->withTrashed();
@@ -308,12 +312,21 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('users/{user}/documents/{kind}', [AdminTractorController::class, 'document']);
         Route::patch('users/{user}/tractor/{side}/{decision}', [AdminTractorController::class, 'decide'])
             ->whereIn('side', ['owner', 'operator'])->whereIn('decision', ['approve', 'reject']);
+        // One tractor: its texpasport, the approval, an admin's correction.
+        Route::get('equipment/{equipment}/texpasport', [AdminEquipmentController::class, 'texpasport']);
+        Route::patch('equipment/{equipment}/{decision}', [AdminEquipmentController::class, 'decide'])
+            ->whereIn('decision', ['approve', 'reject']);
+        Route::put('equipment/{equipment}', [AdminEquipmentController::class, 'adminUpdate']);
         Route::get('tractor/services', [AdminTractorController::class, 'services']);
         Route::patch('tractor/services/{service}', [AdminTractorController::class, 'updateService']);
         Route::put('tractor/settings', [AdminTractorController::class, 'updateSettings']);
         Route::get('bookings', [AdminController::class, 'bookings']);
         Route::get('bookings/{booking}', [AdminController::class, 'showBooking']);
+        // Move a tractor job to any stage, with a note; both sides are told.
+        Route::patch('bookings/{booking}/status', [AdminBookingController::class, 'status']);
         Route::get('payments', [AdminController::class, 'payments']);
+        // A bank transfer reached our account: the job is funded.
+        Route::patch('payments/{payment}/received', [AdminBookingController::class, 'paymentReceived']);
         Route::get('stats', [AdminController::class, 'stats']);
         Route::get('stats/traffic', [AdminStatsController::class, 'traffic']);
         if (config('marketplace.market_enabled')) { // MARKET (disabled) unless MARKET_ENABLED=true

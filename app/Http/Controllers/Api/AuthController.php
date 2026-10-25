@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Services\Sms\OtpService;
 use App\Support\AzPhone;
 use App\Support\Cities;
+use App\Support\RegionMove;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -181,6 +182,9 @@ class AuthController extends Controller
 
         if (array_key_exists('region', $data)) {
             $data['region'] = Cities::resolve($data['region'], $data['home_lat'] ?? $user->home_lat, $data['home_lng'] ?? $user->home_lng);
+            // Nearby follows the rayon: home and the tractors based there move
+            // to the new centre. A located point sent with it wins for home.
+            $data = RegionMove::apply($user, $user->region, $data['region'], isset($data['home_lat'], $data['home_lng'])) + $data;
         }
 
         $user->update($data);

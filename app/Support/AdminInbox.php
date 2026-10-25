@@ -12,7 +12,9 @@ use App\Enums\PaymentStatus;
 use App\Models\Auction;
 use App\Models\AuctionEvent;
 use App\Models\Booking;
+use App\Models\Equipment;
 use App\Models\Listing;
+use App\Models\Payment;
 use App\Models\SupportThread;
 use App\Models\User;
 use Closure;
@@ -58,17 +60,27 @@ class AdminInbox
     }
 
     /**
-     * Owners (company + VÖEN) and operators (licence) waiting for an admin,
-     * longest-waiting first. One row per person, even when both are pending.
+     * Owners (company + VÖEN), operators (licence) and tractors (texpasport)
+     * waiting for an admin, longest-waiting first. One row per person, even
+     * when several of theirs are pending.
      */
     public static function pendingApprovals(): Builder
     {
         return User::query()
             ->where(fn ($q) => $q
                 ->where(fn ($o) => $o->where('is_tractor_owner', true)->where('owner_status', ApprovalState::Pending->value))
-                ->orWhere(fn ($o) => $o->where('is_operator', true)->where('operator_status', ApprovalState::Pending->value)))
+                ->orWhere(fn ($o) => $o->where('is_operator', true)->where('operator_status', ApprovalState::Pending->value))
+                ->orWhereHas('equipment', fn ($e) => self::pendingTractors($e)))
             ->orderBy('updated_at')
             ->orderBy('id');
+    }
+
+    /** Active tractors waiting for an admin's check. */
+    public static function pendingTractors(Builder $q): Builder
+    {
+        return $q->where('is_active', true)
+            ->where('approval_status', Equipment::PENDING)
+            ->whereHas('category', fn ($c) => $c->where('slug', 'tractor'));
     }
 
     /** Bookings matching any attention rule. */
@@ -182,6 +194,13 @@ class AdminInbox
                     ->where('status', PaymentStatus::Failed->value)
                     ->where('created_at', '>=', now()->subDays((int) $cfg['failed_payment_days'])))
                 ->whereDoesntHave('payments', $funded),
+
+            // A farmer says they sent a bank transfer: check our account and
+            // mark it received (PATCH admin/payments/{id}/received).
+            'bank_transfer_pending' => fn (Builder $q) => $q
+                ->where('kind', BookingKind::TractorJob->value)
+                ->where('status', BookingStatus::Accepted->value)
+                ->whereHas('payments', fn ($p) => $p->where('provider', Payment::PROVIDER_BANK)->where('status', PaymentStatus::Pending->value)),
 
             // Tractor jobs (FLOWS.md "Traktor işi"): days from the start and
             // still no operator, past the payment date, or nobody offered.

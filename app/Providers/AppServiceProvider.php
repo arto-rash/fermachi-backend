@@ -13,7 +13,9 @@ use App\Policies\BookingPolicy;
 use App\Policies\ConversationPolicy;
 use App\Policies\FarmPolicy;
 use App\Policies\ListingPolicy;
+use App\Services\Payment\OfflinePaymentGateway;
 use App\Services\Payment\PaymentGateway;
+use App\Services\Payment\RoutingPaymentGateway;
 use App\Services\Payment\StubPaymentGateway;
 use App\Services\Payment\United\UnitedPaymentClient;
 use App\Services\Payment\UnitedPaymentGateway;
@@ -23,10 +25,10 @@ use App\Services\Sms\ArraySmsDriver;
 use App\Services\Sms\AtlSmsDriver;
 use App\Services\Sms\LogSmsDriver;
 use App\Services\Sms\SmsDriver;
+use App\Services\Tapagro\TapagroClient;
 use App\Services\Weather\NullWeatherProvider;
 use App\Services\Weather\OpenWeatherProvider;
 use App\Services\Weather\WeatherProvider;
-use App\Services\Tapagro\TapagroClient;
 use Illuminate\Notifications\Events\NotificationSent;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -48,10 +50,13 @@ class AppServiceProvider extends ServiceProvider
         });
 
         $this->app->bind(PaymentGateway::class, function ($app) {
-            return match (config('app.payment_provider', env('PAYMENT_PROVIDER', 'stub'))) {
+            $online = match (config('app.payment_provider', env('PAYMENT_PROVIDER', 'stub'))) {
                 'united' => new UnitedPaymentGateway($app->make(UnitedPaymentClient::class)),
                 default => new StubPaymentGateway,
             };
+
+            // Cash and bank transfers are bookkeeping, never the card rail.
+            return new RoutingPaymentGateway($online, new OfflinePaymentGateway);
         });
 
         $this->app->singleton(TapagroClient::class, function () {

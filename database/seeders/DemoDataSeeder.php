@@ -287,6 +287,10 @@ class DemoDataSeeder extends Seeder
             'serial_number' => 'DJI-T40-1188',
         ]);
         $demoDrone->functions()->sync($svc(['spraying']));
+        // Demo machines are already checked by an admin (Tractor approval).
+        foreach ([$ownerTractor, $uzv3Tractor, $demoDrone] as $e) {
+            $e->forceFill(['approval_status' => 'approved', 'reviewed_at' => now()])->save();
+        }
 
         // --- A wider population of dual-capability members ------------------
         $members = User::factory()->count(6)->create()->each(function (User $u) use ($tractorCat, $svc) {
@@ -300,6 +304,7 @@ class DemoDataSeeder extends Seeder
                 'category_id' => $tractorCat->id,
                 'name' => 'Traktor',
             ]);
+            $tractor->forceFill(['approval_status' => 'approved', 'reviewed_at' => now()])->save();
             $tractor->functions()->sync($svc(['plowing', 'harrowing']));
         });
 

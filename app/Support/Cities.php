@@ -30,6 +30,14 @@ class Cities
         return $slug !== null ? (self::all()[$slug] ?? null) : null;
     }
 
+    /** @return array{0: float, 1: float}|null the place's centre as [lat, lng] */
+    public static function center(?string $slug): ?array
+    {
+        $city = self::find($slug);
+
+        return $city !== null ? [(float) $city['lat'], (float) $city['lng']] : null;
+    }
+
     public static function name(?string $slug, ?string $locale = null): ?string
     {
         $city = self::find($slug);

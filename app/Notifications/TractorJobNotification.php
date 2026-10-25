@@ -7,7 +7,8 @@ use App\Models\Booking;
 /**
  * Every tractor-job event (FLOWS.md "Traktor işi") is one notification with a
  * type: a new job nearby, an offer received or accepted, dates proposed… The
- * strings live under notifications.tractor.<type>.
+ * strings live under notifications.tractor.<type>. admin_status_changed also
+ * carries `to` (the stage) and the admin's `note`.
  */
 class TractorJobNotification extends BaseNotification
 {
@@ -28,6 +29,10 @@ class TractorJobNotification extends BaseNotification
             'service' => $this->booking->category?->name,
             'ha' => $this->booking->estimated_hectares !== null ? rtrim(rtrim(number_format((float) $this->booking->estimated_hectares, 2, '.', ''), '0'), '.') : '',
         ];
+        // An admin moved the job (admin_status_changed): the stage by name.
+        if (isset($this->params['to'])) {
+            $params['status'] = $this->lang("tractor_stage.{$this->params['to']}", $notifiable);
+        }
 
         return [
             'type' => $this->type,
@@ -35,6 +40,6 @@ class TractorJobNotification extends BaseNotification
             'body' => $this->lang("tractor.{$this->type}.body", $notifiable, $params),
             'booking_id' => $this->booking->id,
             'reference' => $this->booking->reference,
-        ];
+        ] + array_intersect_key($this->params, ['to' => true, 'note' => true]);
     }
 }

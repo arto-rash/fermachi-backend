@@ -121,8 +121,8 @@ class TractorJobController extends Controller
     /**
      * Every open job (not my own), for the tractor side, near or far. Each
      * says whether I can take it (`can_take`, with the tractors that fit) or
-     * why not (`cannot_take_reason`: not_approved, no_tractor, too_far,
-     * work_not_done). Takeable first, then nearest. `meta.missed_works`: the
+     * why not (`cannot_take_reason`: not_approved, no_tractor,
+     * tractor_pending, too_far, work_not_done). Takeable first, then nearest. `meta.missed_works`: the
      * works of jobs in a tractor's reach that none of mine does.
      */
     public function nearby(Request $request): AnonymousResourceCollection
@@ -149,7 +149,8 @@ class TractorJobController extends Controller
             ->limit(500)
             ->get();
         $tractors = TractorMatching::baseTractors($user);
-        $open->each(fn (Booking $job) => TractorMatching::describeForTaker($job, $user, $tractors));
+        $unapproved = $tractors->isEmpty() && TractorMatching::hasUnapprovedTractor($user);
+        $open->each(fn (Booking $job) => TractorMatching::describeForTaker($job, $user, $tractors, $unapproved));
 
         $sorted = $open->sortBy(fn (Booking $job) => [$job->can_take ? 0 : 1, $job->distance_km ?? INF])->values();
 

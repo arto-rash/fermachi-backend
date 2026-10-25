@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Support\Documents;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -47,6 +48,12 @@ class EquipmentResource extends JsonResource
             'last_lng' => $this->last_lng !== null ? (float) $this->last_lng : null,
             'last_location_at' => $this->last_location_at?->toIso8601String(),
             'is_active' => $this->is_active,
+            // The admin's check (tractors only; other types are approved).
+            // pending | approved | rejected, with the reason on a rejection.
+            'has_texpasport' => Documents::exists($this->texpasport_path),
+            'approval_status' => $this->approval_status,
+            'approval_reason' => $this->approval_reason,
+            'reviewed_at' => $this->reviewed_at?->toIso8601String(),
             'notes' => $this->notes,
             'created_at' => $this->created_at?->toIso8601String(),
         ];

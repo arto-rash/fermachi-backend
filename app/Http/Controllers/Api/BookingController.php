@@ -17,15 +17,13 @@ use App\Http\Requests\StoreReviewRequest;
 use App\Http\Resources\BookingResource;
 use App\Http\Resources\ReviewResource;
 use App\Models\Booking;
-use App\Models\JobOffer;
-use App\Support\TractorMatching;
 use App\Models\Category;
 use App\Models\Farm;
+use App\Models\JobOffer;
 use App\Models\Listing;
 use App\Models\User;
 use App\Notifications\BookingAcceptedNotification;
 use App\Notifications\BookingCancelledNotification;
-use App\Notifications\TractorJobNotification;
 use App\Notifications\BookingCompletedNotification;
 use App\Notifications\BookingRequestedNotification;
 use App\Notifications\BookingWithdrawnNotification;
@@ -33,15 +31,17 @@ use App\Notifications\NearbyRequestNotification;
 use App\Notifications\PriceAgreedNotification;
 use App\Notifications\PriceProposedNotification;
 use App\Notifications\RequestClaimedNotification;
+use App\Notifications\TractorJobNotification;
 use App\Services\Payment\PaymentGateway;
 use App\Services\TractorJobLifecycle;
+use App\Support\BookingConversation;
+use App\Support\TractorMatching;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
-use App\Support\BookingConversation;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Validation\ValidationException;
 
 /**
  * @group Bookings
@@ -642,6 +642,8 @@ class BookingController extends Controller
         $booking->load(self::RELATIONS);
         if ($booking->isTractorJob()) {
             // Offers and invites close with it; whoever works it is told.
+            $this->tractor->voidPendingTransfers($booking);
+            $booking->load('payments');
             $this->tractor->closeLeftovers($booking);
             $this->tractor->notify([$booking->provider, $booking->operator], 'tractor_cancelled', $booking);
 

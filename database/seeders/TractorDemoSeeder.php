@@ -85,6 +85,10 @@ class TractorDemoSeeder extends Seeder
         ]);
         $mtz->update(['photos' => [$seed('tractor-2.jpg')]]);
         $this->works($mtz, ['primary-ploughing' => [62, 20], 'chisel' => [20, 30]]);
+        // Both checked by an admin (Tractor approval), so they can take jobs.
+        foreach ([$jd, $mtz] as $t) {
+            $t->forceFill(['approval_status' => Equipment::APPROVED, 'reviewed_at' => now()])->save();
+        }
         $owner2->forceFill(['tractor_strikes' => 1])->save();
 
         // ---- Operators: one approved, one waiting; and an owner waiting.
@@ -104,6 +108,12 @@ class TractorDemoSeeder extends Seeder
         ])->save();
         OwnerProfile::updateOrCreate(['user_id' => $ownerApplicant->id], ['kind' => OwnerProfile::PERSON, 'fin' => '5HK2L7P', 'drives_self' => true]);
         $this->operatorProfile($ownerApplicant, 12, 'AZ-660033', 40.9800, 47.8500);
+        // Their tractor waits for the admin too.
+        $applicantTractor = Equipment::firstOrCreate(
+            ['user_id' => $ownerApplicant->id, 'name' => 'T-40 AM'],
+            ['category_id' => $tractorType, 'make' => 'T-40', 'model' => 'AM', 'plate_number' => '10-CC-040', 'base_lat' => 40.9800, 'base_lng' => 47.8500],
+        );
+        $applicantTractor->forceFill(['approval_status' => Equipment::PENDING])->save();
 
         if (Booking::where('kind', BookingKind::TractorJob->value)->where('customer_id', $farmer->id)->exists()) {
             $this->command?->info('Tractor demo jobs already there.');

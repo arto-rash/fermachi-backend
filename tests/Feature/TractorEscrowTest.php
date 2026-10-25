@@ -43,7 +43,8 @@ class TractorEscrowTest extends TestCase
         parent::setUp();
         $this->seed(RoleSeeder::class);
         $this->seed(CatalogSeeder::class);
-        config(['marketplace.tractor.enabled' => true]);
+        // The card escrow flow; cash and bank transfer: TractorPaymentMethodsTest.
+        config(['marketplace.tractor.enabled' => true, 'marketplace.tractor.card_payments' => true]);
         Notification::fake();
 
         $type = Category::where('slug', 'tractor')->value('id');
@@ -105,14 +106,12 @@ class TractorEscrowTest extends TestCase
         $this->patchJson("/api/bookings/{$job->id}/confirm-done")->assertOk();
     }
 
-    public function test_a_job_is_paid_by_card_only(): void
+    public function test_a_card_pays_when_switched_on_and_mobile_money_never(): void
     {
         $job = $this->job();
         Sanctum::actingAs($this->farmer);
-        foreach (['cash', 'mobile_money', 'bank_transfer'] as $method) {
-            $this->postJson("/api/bookings/{$job->id}/payments", ['amount' => 800, 'method' => $method])
-                ->assertUnprocessable();
-        }
+        $this->postJson("/api/bookings/{$job->id}/payments", ['amount' => 800, 'method' => 'mobile_money'])
+            ->assertUnprocessable();
         $this->assertSame(0, Payment::where('booking_id', $job->id)->count());
         $this->pay($job);
         $this->getJson("/api/bookings/{$job->id}")->assertJsonPath('data.stage', 'ready');

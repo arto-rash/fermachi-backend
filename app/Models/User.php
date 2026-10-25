@@ -212,6 +212,7 @@ class User extends Authenticatable
     {
         return $this->equipment()
             ->active()
+            ->approved()
             ->where(function ($q) use ($category) {
                 if ($category->type === ListingType::Service) {
                     // A machine that ploughs (the root) also does şum (a child),

@@ -407,7 +407,12 @@ class Booking extends Model
 
         return match ($this->status) {
             BookingStatus::Pending => 'open',
-            BookingStatus::Accepted => $this->operator_id === null ? 'needs_operator' : 'awaiting_funding',
+            BookingStatus::Accepted => match (true) {
+                $this->operator_id === null => 'needs_operator',
+                // The farmer sent a bank transfer; an admin confirms it.
+                $this->hasPendingBankTransfer() => 'awaiting_bank',
+                default => 'awaiting_funding',
+            },
             // Funded but the operator left: the owner must find another.
             BookingStatus::Scheduled => $this->operator_id === null ? 'needs_operator' : 'ready',
             BookingStatus::InProgress => $this->provider_done_at ? 'awaiting_confirmation' : 'in_progress',
@@ -476,6 +481,14 @@ class Booking extends Model
         }
 
         return $targets;
+    }
+
+    /** A bank transfer the farmer declared that an admin hasn't confirmed. */
+    public function hasPendingBankTransfer(): bool
+    {
+        return $this->relationLoaded('payments')
+            ? $this->payments->contains(fn (Payment $p) => $p->isPendingBankTransfer())
+            : $this->payments()->where('provider', Payment::PROVIDER_BANK)->where('status', PaymentStatus::Pending->value)->exists();
     }
 
     public function isFundedTractorJob(): bool

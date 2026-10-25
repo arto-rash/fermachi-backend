@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Category;
+use App\Support\Documents;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -18,6 +20,32 @@ class StoreEquipmentRequest extends FormRequest
     }
 
     public function rules(): array
+    {
+        $creating = $this->isMethod('post');
+
+        return self::fieldRules() + [
+            // The tractor's registration document, uploaded first through
+            // uploads/document (private disk). Required for a new tractor;
+            // changing it sends the tractor back for review.
+            'texpasport' => [
+                $creating && self::isTractorType($this->input('category_id')) ? 'required' : 'nullable',
+                'string', 'max:512', 'starts_with:'.Documents::prefixFor($this->user()),
+            ],
+        ];
+    }
+
+    public static function isTractorType(mixed $categoryId): bool
+    {
+        return is_numeric($categoryId) && Category::whereKey((int) $categoryId)->value('slug') === 'tractor';
+    }
+
+    /**
+     * Everything but the texpasport, shared with the admin edit
+     * (AdminEquipmentController), which can't change the document.
+     *
+     * @return array<string, mixed>
+     */
+    public static function fieldRules(): array
     {
         return [
             'name' => ['required', 'string', 'max:120'],
@@ -50,5 +78,11 @@ class StoreEquipmentRequest extends FormRequest
             'services.*.price_per_ha' => ['nullable', 'numeric', 'min:0', 'max:100000'],
             'services.*.ha_per_day' => ['nullable', 'numeric', 'min:0', 'max:1000'],
         ];
+    }
+
+    /** @return array<string, string> */
+    public function messages(): array
+    {
+        return ['texpasport.required' => __('messages.texpasport_required')];
     }
 }

@@ -110,6 +110,10 @@ class BookingResource extends JsonResource
 
         return [
             'stage' => $this->tractorStage(),
+            // How the farmer pays: cash | bank_transfer | card, null before.
+            'payment_method' => $this->relationLoaded('payments')
+                ? $this->payments->sortByDesc('id')->first(fn ($p) => ($p->status->value ?? $p->status) !== 'failed')?->method?->value
+                : null,
             'window_start' => $this->window_start?->toDateString(),
             'window_end' => $this->window_end?->toDateString(),
             'price_min_per_ha' => $this->price_min_per_ha !== null ? (float) $this->price_min_per_ha : null,

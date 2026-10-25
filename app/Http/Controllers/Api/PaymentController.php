@@ -28,10 +28,19 @@ class PaymentController extends Controller
     {
         $this->authorize('pay', $booking);
 
-        // Tractor jobs are held in escrow until the farmer confirms the work,
-        // and only a card payment can actually be held: no cash, bank or mobile.
-        if ($booking->isTractorJob() && $request->input('method') !== PaymentMethod::Card->value) {
-            abort(422, __('messages.card_only'));
+        // Tractor jobs (FLOWS.md "Traktor işi" → Money): cash or a bank
+        // transfer to us; a card ("Tezliklə") only when switched on.
+        $method = $request->input('method');
+        $offline = null;
+        if ($booking->isTractorJob()) {
+            $card = $method === PaymentMethod::Card->value && config('marketplace.tractor.card_payments');
+            $offline = match ($method) {
+                PaymentMethod::Cash->value => Payment::PROVIDER_CASH,
+                PaymentMethod::BankTransfer->value => Payment::PROVIDER_BANK,
+                default => null,
+            };
+            abort_if(! $card && $offline === null, 422, __('messages.card_soon'));
+            abort_if($booking->payments()->where('provider', Payment::PROVIDER_BANK)->where('status', PaymentStatus::Pending->value)->exists(), 422, __('messages.bank_transfer_pending'));
         }
 
         // The amount is not negotiable at payment time: it must equal what is
@@ -48,10 +57,24 @@ class PaymentController extends Controller
             'payee_id' => $booking->provider_id,
             'amount' => $request->input('amount'),
             'currency' => $request->input('currency', $booking->currency ?? 'AZN'),
-            'method' => $request->input('method'),
-            'provider' => config('app.payment_provider', env('PAYMENT_PROVIDER', 'stub')),
+            'method' => $method,
+            'provider' => $offline ?? config('app.payment_provider', env('PAYMENT_PROVIDER', 'stub')),
             'provider_reference' => $request->input('provider_reference'),
+            'status' => PaymentStatus::Pending->value,
+            'metadata' => $booking->isTractorJob() ? ['purpose' => $booking->status === BookingStatus::Cancelled ? 'cancellation_fee' : 'booking_payment'] : null,
         ]);
+
+        // A bank transfer waits for an admin to see it on our account
+        // (PATCH admin/payments/{id}/received); until then the job shows
+        // `awaiting_bank`.
+        if ($offline === Payment::PROVIDER_BANK) {
+            return PaymentResource::make($payment)->response()->setStatusCode(201);
+        }
+        // Cash: no prepay. The job is ready now, the farmer pays the owner
+        // after the work, and the owner owes us the commission.
+        if ($offline === Payment::PROVIDER_CASH) {
+            $payment->forceFill(['commission_owed' => true]);
+        }
 
         try {
             $payment = $this->gateway->charge($payment);

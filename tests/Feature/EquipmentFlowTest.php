@@ -65,6 +65,7 @@ class EquipmentFlowTest extends TestCase
             'name' => 'MTZ Belarus 1221.3',
             'serial_number' => 'MTZ-1221-0007',
             'category_id' => $this->tractor->id,
+            'texpasport' => 'docs/'.$user->id.'/texpasport.pdf',
             'function_ids' => [$this->plowing->id],
         ])->assertCreated();
 
@@ -87,6 +88,7 @@ class EquipmentFlowTest extends TestCase
         $res = $this->postJson('/api/equipment', [
             'name' => 'Tractor',
             'category_id' => $this->tractor->id,
+            'texpasport' => 'docs/'.$user->id.'/texpasport.pdf',
             'function_ids' => [$this->plowing->id, $this->drone->id],
         ])->assertCreated();
 
@@ -106,6 +108,7 @@ class EquipmentFlowTest extends TestCase
         $res = $this->postJson('/api/equipment', [
             'name' => 'Tractor',
             'category_id' => $this->tractor->id,
+            'texpasport' => 'docs/'.$user->id.'/texpasport.pdf',
             'function_ids' => [$this->plowing->id, $agronomy->id],
         ])->assertCreated();
 
@@ -124,7 +127,7 @@ class EquipmentFlowTest extends TestCase
         $this->patchJson("/api/bookings/$bookingId/claim")->assertForbidden();
 
         // Register a tractor → now allowed.
-        $stranger->equipment()->create(['category_id' => $this->tractor->id, 'name' => 'Tractor']);
+        $stranger->equipment()->forceCreate(['approval_status' => 'approved', 'category_id' => $this->tractor->id, 'name' => 'Tractor']);
 
         $this->patchJson("/api/bookings/$bookingId/claim")
             ->assertOk()
@@ -145,14 +148,14 @@ class EquipmentFlowTest extends TestCase
         // A tractor that does NOT list plowing can't take a plowing job.
         $noPlow = User::factory()->create();
         $noPlow->assignRole(UserRole::Member->value);
-        $noPlow->equipment()->create(['category_id' => $this->tractor->id, 'name' => 'Tractor']);
+        $noPlow->equipment()->forceCreate(['approval_status' => 'approved', 'category_id' => $this->tractor->id, 'name' => 'Tractor']);
         Sanctum::actingAs($noPlow);
         $this->patchJson("/api/bookings/$bookingId/claim")->assertForbidden();
 
         // A tractor that lists plowing as a function can.
         $canPlow = User::factory()->create();
         $canPlow->assignRole(UserRole::Member->value);
-        $eq = $canPlow->equipment()->create(['category_id' => $this->tractor->id, 'name' => 'Tractor']);
+        $eq = $canPlow->equipment()->forceCreate(['approval_status' => 'approved', 'category_id' => $this->tractor->id, 'name' => 'Tractor']);
         $eq->functions()->sync([$this->plowing->id]);
         Sanctum::actingAs($canPlow);
         $this->patchJson("/api/bookings/$bookingId/claim")->assertOk();
@@ -163,7 +166,7 @@ class EquipmentFlowTest extends TestCase
         // A nearby tractor owner — should hear about a tractor request.
         $tractorOwner = User::factory()->create(['home_lat' => 40.41, 'home_lng' => 49.87]);
         $tractorOwner->assignRole(UserRole::Member->value);
-        $tractorOwner->equipment()->create(['category_id' => $this->tractor->id, 'name' => 'Tractor']);
+        $tractorOwner->equipment()->forceCreate(['approval_status' => 'approved', 'category_id' => $this->tractor->id, 'name' => 'Tractor']);
 
         // A nearby drone owner — should NOT hear about a tractor request.
         $droneOwner = User::factory()->create(['home_lat' => 40.41, 'home_lng' => 49.87]);
@@ -180,7 +183,7 @@ class EquipmentFlowTest extends TestCase
     {
         $owner = User::factory()->create();
         $owner->assignRole(UserRole::Member->value);
-        $equipment = $owner->equipment()->create(['category_id' => $this->tractor->id, 'name' => 'Tractor']);
+        $equipment = $owner->equipment()->forceCreate(['approval_status' => 'approved', 'category_id' => $this->tractor->id, 'name' => 'Tractor']);
 
         $other = User::factory()->create();
         $other->assignRole(UserRole::Member->value);

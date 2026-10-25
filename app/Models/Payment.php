@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
+use Database\Factories\PaymentFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -11,8 +12,13 @@ use Illuminate\Support\Str;
 
 class Payment extends Model
 {
-    /** @use HasFactory<\Database\Factories\PaymentFactory> */
+    /** @use HasFactory<PaymentFactory> */
     use HasFactory;
+
+    /** Tractor jobs paid off the card rail (OfflinePaymentGateway). */
+    public const PROVIDER_CASH = 'cash';
+
+    public const PROVIDER_BANK = 'bank';
 
     protected $fillable = [
         'booking_id',
@@ -40,6 +46,7 @@ class Payment extends Model
         return [
             'amount' => 'decimal:2',
             'commission_amount' => 'decimal:2',
+            'commission_owed' => 'boolean',
             'payout_amount' => 'decimal:2',
             'operator_payout_amount' => 'decimal:2',
             'refunded_amount' => 'decimal:2',
@@ -56,6 +63,17 @@ class Payment extends Model
         static::creating(function (self $payment) {
             $payment->reference ??= 'PMT-'.strtoupper(Str::random(12));
         });
+    }
+
+    public function isOffline(): bool
+    {
+        return in_array($this->provider, [self::PROVIDER_CASH, self::PROVIDER_BANK], true);
+    }
+
+    /** A bank transfer the farmer says they sent, not yet seen on our account. */
+    public function isPendingBankTransfer(): bool
+    {
+        return $this->provider === self::PROVIDER_BANK && $this->status === PaymentStatus::Pending;
     }
 
     public function booking(): BelongsTo

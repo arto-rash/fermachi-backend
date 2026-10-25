@@ -89,6 +89,9 @@ return [
         'enabled' => (bool) env('MARKET_TRACTOR_ENABLED', false),
         // Taken from the provider side; the farmer pays the agreed price.
         'commission_rate' => (float) env('MARKET_TRACTOR_COMMISSION_RATE', 0.10),
+        // Cash and bank transfer only for now; card ("Tezliklə") comes back
+        // when this is on.
+        'card_payments' => (bool) env('MARKET_TRACTOR_CARD_PAYMENTS', false),
         'default_radius_km' => (int) env('MARKET_TRACTOR_DEFAULT_RADIUS_KM', 50),
         'max_months_ahead' => 12,
         'max_window_days' => 60,
