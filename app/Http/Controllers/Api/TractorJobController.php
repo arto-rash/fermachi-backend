@@ -164,7 +164,9 @@ class TractorJobController extends Controller
      * must still be open and a tractor of mine must fit it and be free for the
      * days the area needs, starting inside the window (the run may end after
      * it). The job takes the farmer's price and I drive it, so the next step
-     * is the farmer's payment.
+     * is the farmer's payment. With a company's tractor (Şirkət operatorları)
+     * the company is the provider and gets the money; I'm its driver, paid
+     * nothing through the job, and must be free on those days.
      */
     public function take(Request $request, Booking $booking): BookingResource
     {
@@ -202,10 +204,15 @@ class TractorJobController extends Controller
             $needed = TractorMatching::daysNeeded((float) $job->estimated_hectares, $tractor->ha_per_day);
             $to = CarbonImmutable::parse($job->window_end->toDateString(), self::TZ)->addDays($needed - 1);
             $busy = TractorAvailability::tractorDays($tractor->id, $from, $to)['busy'];
-            [$start, $end] = TractorMatching::firstFreeRun($from, $to, $busy, $needed);
+            // A company's driver must be free those days too.
+            $crew = $tractor->user_id !== $user->id;
+            $driving = $crew ? TractorAvailability::operatorBusy($user->id, $from, $to) : [];
+            [$start, $end] = TractorMatching::firstFreeRun($from, $to, [...$busy, ...$driving], $needed);
             if ($start === null || $start > $job->window_end->toDateString()
                 || CarbonImmutable::parse($start)->diffInDays(CarbonImmutable::parse($end)) + 1 < $needed) {
-                throw ValidationException::withMessages(['code' => ['tractor_busy'], 'equipment_id' => [__('messages.tractor_busy')]]);
+                throw $driving !== []
+                    ? ValidationException::withMessages(['code' => ['operator_busy'], 'equipment_id' => [__('messages.tractor_operator_busy')]])
+                    : ValidationException::withMessages(['code' => ['tractor_busy'], 'equipment_id' => [__('messages.tractor_busy')]]);
             }
 
             $startDay = CarbonImmutable::parse($start, self::TZ);
@@ -216,7 +223,7 @@ class TractorJobController extends Controller
             }
             $job->update([
                 'status' => BookingStatus::Accepted->value,
-                'provider_id' => $user->id,
+                'provider_id' => $tractor->user_id,
                 'equipment_id' => $tractor->id,
                 'price_per_ha' => $price,
                 'start_date' => $start,
@@ -225,7 +232,8 @@ class TractorJobController extends Controller
                 'price_agreed_at' => now(),
                 'scheduled_for' => $startDay->setTime(8, 0)->utc(),
                 'funding_due_at' => $due->utc(),
-                // The taker drives (no separate driver step).
+                // The taker drives (no separate driver step); a company's
+                // driver gets nothing through the job, the company gets it all.
                 'operator_id' => $user->id,
                 'operator_rate_per_ha' => 0,
                 'operator_assigned_at' => now(),
@@ -235,8 +243,11 @@ class TractorJobController extends Controller
         });
 
         BookingConversation::ensure($taken);
-        $taken->load('customer', 'category');
+        $taken->load('customer', 'provider', 'category');
         $taken->customer?->notify(new TractorJobNotification('tractor_job_taken', $taken, ['name' => $user->name]));
+        if ($taken->provider_id !== $user->id) {
+            $taken->provider?->notify(new TractorJobNotification('tractor_job_taken_by_crew', $taken, ['name' => $user->name]));
+        }
 
         return BookingResource::make($this->loadJob($taken, $user));
     }

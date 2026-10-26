@@ -8,11 +8,13 @@ return [
         'operator_rejected' => ['title' => 'Аккаунт тракториста не подтверждён', 'body' => 'Причина: :reason. Исправьте и отправьте снова.'],
         'equipment_approved' => ['title' => 'Трактор подтверждён', 'body' => ':name теперь может брать работы.'],
         'equipment_rejected' => ['title' => 'Трактор не подтверждён', 'body' => ':name. Причина: :reason. Исправьте и отправьте снова.'],
+        'crew_added' => ['title' => ':company добавила вас оператором', 'body' => 'Её тракторы в разделе «Мои тракторы». Принимайте работы рядом.'],
     ],
     'tractor' => [
         'tractor_job_nearby' => ['title' => 'Работа для трактора рядом', 'body' => ':service, :ha га. Кто первым примет, тот и берёт.'],
         'tractor_offer_received' => ['title' => 'Новое предложение', 'body' => 'Предложение по :service, :ha га: :price ₼/га.'],
         'tractor_job_taken' => ['title' => 'Трактор найден', 'body' => 'Заказ :service, :ha га принят: :name. Оплатите, чтобы подтвердить.'],
+        'tractor_job_taken_by_crew' => ['title' => 'Оператор взял работу', 'body' => ':name взял работу: :service, :ha га.'],
         'tractor_offer_accepted' => ['title' => 'Ваше предложение принято', 'body' => ':service, :ha га. Теперь найдите тракториста.'],
         'tractor_offer_accepted_self' => ['title' => 'Ваше предложение принято', 'body' => ':service, :ha га. Работу выполняете сами.'],
         'tractor_offer_declined' => ['title' => 'Предложение не принято', 'body' => 'Фермер выбрал другое предложение по :service, :ha га.'],

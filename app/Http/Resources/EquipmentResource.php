@@ -10,9 +10,21 @@ class EquipmentResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
+        $mine = $request->user()?->id === $this->user_id;
+
         return [
             'id' => $this->id,
             'name' => $this->name,
+            // A company's tractor I'm assigned to drive is not mine: no edit,
+            // and `owner` names the company (Şirkət operatorları).
+            'is_mine' => $mine,
+            'owner' => $this->when(! $mine && $this->relationLoaded('user') && $this->user, fn () => [
+                'id' => $this->user->id,
+                'name' => $this->user->companyName(),
+            ]),
+            // The owner's view: who may drive it.
+            'operators' => $this->when($mine && $this->relationLoaded('operators'), fn () => $this->operators
+                ->sortBy('name')->map(fn ($u) => ['id' => $u->id, 'name' => $u->name])->values()),
             'serial_number' => $this->serial_number,
             // Equipment type: a rental category, or a free-text "Other" label.
             'category_id' => $this->category_id,

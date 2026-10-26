@@ -7,6 +7,7 @@ use App\Enums\ListingType;
 use App\Enums\UserRole;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -123,6 +124,29 @@ class User extends Authenticatable
     public function ownerProfile(): HasOne
     {
         return $this->hasOne(OwnerProfile::class);
+    }
+
+    /** Tractors a company assigned me to drive (equipment_operators). */
+    public function assignedEquipment(): BelongsToMany
+    {
+        return $this->belongsToMany(Equipment::class, 'equipment_operators', 'operator_id', 'equipment_id')->withTimestamps();
+    }
+
+    /**
+     * An approved tractor owner registered as a company: may assign drivers
+     * to its tractors (FLOWS.md "Traktor işi" → Şirkət operatorları).
+     */
+    public function isCompanyOwner(): bool
+    {
+        return $this->is_tractor_owner
+            && $this->owner_status === ApprovalState::Approved
+            && $this->ownerProfile?->kind === OwnerProfile::COMPANY;
+    }
+
+    /** The name a company goes by: its business name, else the account's. */
+    public function companyName(): string
+    {
+        return (string) ($this->ownerProfile?->business_name ?: $this->name);
     }
 
     /**

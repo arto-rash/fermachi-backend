@@ -11,8 +11,6 @@ use App\Http\Controllers\Api\AdminStatsController;
 use App\Http\Controllers\Api\AdminTractorController;
 use App\Http\Controllers\Api\AiConversationController;
 use App\Http\Controllers\Api\AiSubscriptionController;
-// use App\Http\Controllers\Api\AuctionController; // HƏRRAC (disabled)
-// use App\Http\Controllers\Api\AuctionEventController; // HƏRRAC (disabled)
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BannerController;
 use App\Http\Controllers\Api\BillingController;
@@ -20,6 +18,7 @@ use App\Http\Controllers\Api\BookingController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\CityController;
 use App\Http\Controllers\Api\ConversationController;
+use App\Http\Controllers\Api\CrewController;
 use App\Http\Controllers\Api\EquipmentController;
 use App\Http\Controllers\Api\FarmController;
 use App\Http\Controllers\Api\LegalController;
@@ -148,6 +147,14 @@ Route::middleware('auth:sanctum')->group(function () {
     // Equipment / machinery (user-owned). Owning matching equipment gates
     // claiming a category's job and targets nearby open-request notifications.
     Route::apiResource('equipment', EquipmentController::class)->parameters(['equipment' => 'equipment']);
+    // A company's drivers (FLOWS.md "Traktor işi" → Şirkət operatorları).
+    Route::delete('equipment/{equipment}/assignment', [EquipmentController::class, 'leave']);
+    Route::get('crew', [CrewController::class, 'index']);
+    // Name only, throttled: no walking phone numbers for accounts.
+    Route::get('crew/lookup', [CrewController::class, 'lookup'])->middleware('throttle:30,1');
+    Route::post('crew', [CrewController::class, 'store']);
+    Route::put('crew/{operator}', [CrewController::class, 'update']);
+    Route::delete('crew/{operator}', [CrewController::class, 'destroy']);
 
     // Open requests posted by customers, discoverable + claimable by providers
     if (config('marketplace.market_enabled')) { // MARKET (disabled) unless MARKET_ENABLED=true

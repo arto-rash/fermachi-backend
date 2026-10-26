@@ -10,11 +10,13 @@ return [
         'operator_rejected' => ['title' => 'Your driver account was not approved', 'body' => 'Reason: :reason. Fix it and send again.'],
         'equipment_approved' => ['title' => 'Your tractor is approved', 'body' => ':name can take jobs now.'],
         'equipment_rejected' => ['title' => 'Your tractor was not approved', 'body' => ':name. Reason: :reason. Fix it and send again.'],
+        'crew_added' => ['title' => ':company added you as an operator', 'body' => 'Their tractors are in My tractors. Take jobs near you.'],
     ],
     'tractor' => [
         'tractor_job_nearby' => ['title' => 'Tractor job nearby', 'body' => ':service, :ha ha. The first to take it gets it.'],
         'tractor_offer_received' => ['title' => 'New offer', 'body' => 'Offer on :service, :ha ha: :price ₼/ha.'],
         'tractor_job_taken' => ['title' => 'A tractor is coming', 'body' => ':name took :service, :ha ha. Pay now to confirm.'],
+        'tractor_job_taken_by_crew' => ['title' => 'Your operator took a job', 'body' => ':name took the job: :service, :ha ha.'],
         'tractor_offer_accepted' => ['title' => 'Your offer was accepted', 'body' => ':service, :ha ha. Now find an driver.'],
         'tractor_offer_accepted_self' => ['title' => 'Your offer was accepted', 'body' => ':service, :ha ha. You do the work yourself.'],
         'tractor_offer_declined' => ['title' => 'Offer not accepted', 'body' => 'The farmer chose another offer for :service, :ha ha.'],

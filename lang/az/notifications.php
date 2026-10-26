@@ -8,11 +8,13 @@ return [
         'operator_rejected' => ['title' => 'Sürücü hesabın təsdiqlənmədi', 'body' => 'Səbəb: :reason. Düzəlt və yenidən göndər.'],
         'equipment_approved' => ['title' => 'Traktorun təsdiqləndi', 'body' => ':name artıq iş götürə bilər.'],
         'equipment_rejected' => ['title' => 'Traktorun təsdiqlənmədi', 'body' => ':name. Səbəb: :reason. Düzəlt və yenidən göndər.'],
+        'crew_added' => ['title' => ':company səni operator etdi', 'body' => 'Şirkətin traktorları Traktorlarım bölməsindədir. Yaxındakı işləri qəbul et.'],
     ],
     'tractor' => [
         'tractor_job_nearby' => ['title' => 'Yaxınlıqda iş var', 'body' => ':service, :ha ha. İlk qəbul edən götürür.'],
         'tractor_offer_received' => ['title' => 'Yeni təklif', 'body' => ':service, :ha ha: :price ₼/ha.'],
         'tractor_job_taken' => ['title' => 'Traktor tapıldı', 'body' => ':name işi götürdü: :service, :ha ha. İndi ödə.'],
+        'tractor_job_taken_by_crew' => ['title' => 'Operator iş götürdü', 'body' => ':name işi götürdü: :service, :ha ha.'],
         'tractor_offer_accepted' => ['title' => 'Təklifin qəbul edildi', 'body' => ':service, :ha ha. İndi sürücü seç.'],
         'tractor_offer_accepted_self' => ['title' => 'Təklifin qəbul edildi', 'body' => ':service, :ha ha. İşi özün görürsən.'],
         'tractor_offer_declined' => ['title' => 'Təklif seçilmədi', 'body' => ':service, :ha ha: fermer başqa təklif seçdi.'],

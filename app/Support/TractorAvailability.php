@@ -28,6 +28,20 @@ class TractorAvailability
         return ! self::overlapping('operator_id', $operatorId, $start, $end, $ignoreBookingId)->exists();
     }
 
+    /**
+     * The days an operator already drives inside [start, end], as ranges.
+     *
+     * @return list<array{start: string, end: string}>
+     */
+    public static function operatorBusy(int $operatorId, CarbonInterface $start, CarbonInterface $end): array
+    {
+        return self::overlapping('operator_id', $operatorId, $start, $end, null)
+            ->get(['start_date', 'end_date'])
+            ->map(fn ($b) => ['start' => $b->start_date->toDateString(), 'end' => $b->end_date->toDateString()])
+            ->values()
+            ->all();
+    }
+
     private static function overlapping(string $column, int $id, CarbonInterface $start, CarbonInterface $end, ?int $ignore)
     {
         return Booking::query()

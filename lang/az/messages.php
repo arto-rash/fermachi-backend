@@ -62,4 +62,12 @@ return [
     'admin_status_tractor_only' => 'Statusu yalnız traktor işlərində dəyişmək olar.',
     'admin_status_same' => 'İş artıq bu statusdadır.',
     'admin_status_needs_taker' => 'Bu status üçün işi kimsə götürməlidir.',
+    'tractor_operator_busy' => 'Həmin günlərdə başqa işin var.',
+    'crew_company_only' => 'Operator təyin etmək yalnız şirkətlər üçündür.',
+    'crew_self' => 'Özünü operator kimi əlavə edə bilməzsən.',
+    'crew_unavailable' => 'Bu nömrəni operator kimi əlavə etmək olmur.',
+    'crew_name_required' => 'Bu nömrədə hesab yoxdur. Adı yaz.',
+    'crew_tractors_required' => 'Ən azı bir traktor seç.',
+    'crew_tractor_not_yours' => 'Yalnız öz traktorlarını təyin edə bilərsən.',
+    'crew_sms' => ':company sizi Fermachi-də operator kimi əlavə etdi. Daxil olun: fermachi.com, "Şifrəni unutmusunuz?"',
 ];

@@ -12,9 +12,11 @@ class EquipmentPolicy
         return $user->isAdmin() ? true : null;
     }
 
+    /** The owner, or a driver its company assigned to it. */
     public function view(User $user, Equipment $equipment): bool
     {
-        return $equipment->user_id === $user->id;
+        return $equipment->user_id === $user->id
+            || $equipment->operators()->whereKey($user->id)->exists();
     }
 
     public function update(User $user, Equipment $equipment): bool

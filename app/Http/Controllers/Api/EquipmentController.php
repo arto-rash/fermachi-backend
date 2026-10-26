@@ -48,12 +48,22 @@ class EquipmentController extends Controller
         'irrigation' => [],
     ];
 
+    /** My machines, then the company tractors I'm assigned to drive. */
     public function index(Request $request): AnonymousResourceCollection
     {
+        $user = $request->user();
+
         return EquipmentResource::collection(
-            $request->user()->equipment()->with(['category', 'functions'])->latest()->paginate($this->perPage($request, 50))
+            Equipment::query()->usableBy($user)
+                ->with(self::RELATIONS)
+                ->orderByRaw('(equipment.user_id = ?) desc', [$user->id])
+                ->latest()
+                ->paginate($this->perPage($request, 50))
         );
     }
+
+    /** What EquipmentResource shows: works, the company behind an assigned tractor, an owner's operators. */
+    private const RELATIONS = ['category', 'functions', 'user.ownerProfile', 'operators'];
 
     public function store(StoreEquipmentRequest $request): JsonResponse
     {
@@ -71,7 +81,7 @@ class EquipmentController extends Controller
             return $equipment;
         });
 
-        return EquipmentResource::make($equipment->load(['category', 'functions']))
+        return EquipmentResource::make($equipment->load(self::RELATIONS))
             ->response()
             ->setStatusCode(201);
     }
@@ -80,7 +90,7 @@ class EquipmentController extends Controller
     {
         $this->authorize('view', $equipment);
 
-        return EquipmentResource::make($equipment->load(['category', 'functions']));
+        return EquipmentResource::make($equipment->load(self::RELATIONS));
     }
 
     public function update(StoreEquipmentRequest $request, Equipment $equipment): EquipmentResource
@@ -105,7 +115,18 @@ class EquipmentController extends Controller
             $this->syncFunctions($equipment, $data);
         });
 
-        return EquipmentResource::make($equipment->load(['category', 'functions']));
+        return EquipmentResource::make($equipment->load(self::RELATIONS));
+    }
+
+    /**
+     * Leave a company's tractor I was assigned to ("Tərk et"). Jobs already
+     * taken with it stay mine to finish.
+     */
+    public function leave(Request $request, Equipment $equipment): JsonResponse
+    {
+        abort_unless($equipment->operators()->detach($request->user()->id) > 0, 404);
+
+        return response()->json(null, 204);
     }
 
     public function destroy(Request $request, Equipment $equipment): JsonResponse

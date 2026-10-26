@@ -32,7 +32,8 @@ class TractorMatching
 
     /**
      * Active tractors (with owner) that can do this job, each with its
-     * `distance_km` and its `rate` for the work, nearest first.
+     * `distance_km` and its `rate` for the work, nearest first. With a user:
+     * the ones they may take it with, their own or a company's they drive.
      *
      * @return Collection<int, Equipment>
      */
@@ -49,7 +50,7 @@ class TractorMatching
             ->whereHas('category', fn ($c) => $c->where('slug', 'tractor'))
             ->whereNotNull('base_lat')
             ->where('user_id', '!=', $job->customer_id)
-            ->when($owner, fn ($q) => $q->where('user_id', $owner->id))
+            ->when($owner, fn ($q) => $q->usableBy($owner))
             // The tractor side, approved on either form (User::isApprovedOwner).
             ->whereHas('user', fn ($u) => $u->where('is_active', true)
                 ->where(fn ($q) => $q->where('is_tractor_owner', true)->orWhere('is_operator', true))
@@ -136,8 +137,8 @@ class TractorMatching
     }
 
     /**
-     * The user's active, approved tractors with a base, for describeForTaker
-     * and missedWorks.
+     * The active, approved tractors with a base the user may take jobs with
+     * (owned or assigned), for describeForTaker and missedWorks.
      *
      * @return Collection<int, Equipment>
      */
@@ -146,30 +147,36 @@ class TractorMatching
         return Equipment::query()
             ->active()
             ->approved()
-            ->where('user_id', $user->id)
+            ->usableBy($user)
             ->whereHas('category', fn ($c) => $c->where('slug', 'tractor'))
             ->whereNotNull('base_lat')
             ->get(['id', 'base_lat', 'base_lng', 'service_radius_km']);
     }
 
-    /** An active tractor of theirs is waiting for (or was refused by) an admin. */
+    /**
+     * An active tractor of theirs (or one a company assigned them) is waiting
+     * for, or was refused by, an admin.
+     */
     public static function hasUnapprovedTractor(User $user): bool
     {
-        return Equipment::query()->active()->unapprovedTractor()->where('user_id', $user->id)->exists();
+        return Equipment::query()->active()->unapprovedTractor()->usableBy($user)->exists();
     }
 
     /**
-     * Owners to tell about a new job: one per owner (their nearest tractor),
-     * nearest first, capped.
+     * People to tell about a new job: each fitting tractor's owner and the
+     * approved operators assigned to it, nearest tractor first, each person
+     * once, capped.
      *
      * @return Collection<int, User>
      */
     public static function ownersFor(Booking $job): Collection
     {
         return self::tractorsFor($job)
-            ->unique('user_id')
+            ->load(['operators' => fn ($o) => $o->where('is_active', true)])
+            ->flatMap(fn (Equipment $e) => [$e->user, ...$e->operators->filter(fn (User $u) => $u->isApprovedOwner())])
+            ->reject(fn (User $u) => $u->id === $job->customer_id)
+            ->unique('id')
             ->take((int) config('marketplace.tractor.notify_max_recipients'))
-            ->map(fn (Equipment $e) => $e->user)
             ->values();
     }
 

@@ -97,6 +97,22 @@ class Equipment extends Model
             ->withPivot(['price_per_ha', 'ha_per_day']);
     }
 
+    /**
+     * The company's drivers who may take jobs with this tractor (FLOWS.md
+     * "Traktor işi" → Şirkət operatorları).
+     */
+    public function operators(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'equipment_operators', 'equipment_id', 'operator_id')->withTimestamps();
+    }
+
+    /** Owned by the user, or assigned to them by its company. */
+    public function scopeUsableBy(Builder $q, User $user): Builder
+    {
+        return $q->where(fn (Builder $w) => $w->where('equipment.user_id', $user->id)
+            ->orWhereHas('operators', fn ($o) => $o->where('users.id', $user->id)));
+    }
+
     public function scopeActive(Builder $q): Builder
     {
         return $q->where('is_active', true);

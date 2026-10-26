@@ -61,7 +61,7 @@ class TractorDemoSeeder extends Seeder
         $tractorType = $this->cat['tractor'];
 
         // ---- Owners and their tractors (near Üzv 2's farm in Şəki).
-        $this->approveOwner($owner, 'Üzv 3 Aqro MMC', '1401234567');
+        $this->approveOwner($owner, 'Aqro Texnika MMC', '1401234567');
         $this->approveOwner($owner2, 'Mavi Nəhəng MMC', '1407654321');
         $jd = Equipment::where('user_id', $owner->id)->where('name', 'John Deere 6155M')->first()
             ?? Equipment::create(['user_id' => $owner->id, 'category_id' => $tractorType, 'name' => 'John Deere 6155M']);
