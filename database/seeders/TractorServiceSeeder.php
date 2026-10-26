@@ -29,15 +29,19 @@ class TractorServiceSeeder extends Seeder
             ['second-ploughing', '2-ci şum', 60, 35, 8],
             ['chisel', 'Çizel', 26, 15, 4],
             ['ripper', 'Riper', 50, 45, 8],
+            ['disc-ripper', 'Disk riper (Tiger)', 75, 45, 8],
         ],
         'harrowing' => [
             ['harrow', 'Mala', 31, 25, 6],
             ['rotary-harrow', 'Rotor mala', 40, 25, 6],
             ['tandem-disc', 'Tandem disk', 30, 15, 5],
+            ['heavy-disc-harrow', 'Ağır disk mala (Joker)', 55, 30, 6],
+            ['crust-harrow', 'Qaysaq mala', 16, 8, 3],
         ],
         'planting' => [
             ['cotton-sowing', 'Pambıq səpini', 22, 12, 5],
             ['cotton-resowing', 'Təkrar pambıq səpini', 22, 12, 5],
+            ['fertilizer-sowing', 'Pambıq səpini gübrə ilə', 22, 12, 5],
         ],
         'spraying' => [
             ['crop-spraying', 'Dərman səpini', 18, 5, 3],
@@ -49,6 +53,12 @@ class TractorServiceSeeder extends Seeder
             ['ridging', 'Tirə vurma', 25, 15, null],
             ['furrowing', 'Şırım açma', 18, 10, 4],
             ['residue-mulching', 'Çöp doğrama', 25, 10, 4],
+            ['fertilizer-cultivation', 'Kultivasiya gübrə ilə', 23, 10, 5],
+            ['water-pump', 'Su nasosu', 60, 15, 4],
+        ],
+        'harvesting' => [
+            ['cotton-picking', '1-ci pambıq yığımı', 180, 40, 15],
+            ['cotton-repicking', '2-ci pambıq yığımı', 140, 35, 12],
         ],
     ];
 
@@ -73,6 +83,14 @@ class TractorServiceSeeder extends Seeder
         'ridging' => [4, 5],
         'furrowing' => [4, 5, 6],
         'residue-mulching' => [7, 8, 9, 10],
+        'disc-ripper' => [8, 9, 10],
+        'heavy-disc-harrow' => [3, 4, 9, 10, 11],
+        'crust-harrow' => [4, 5],
+        'fertilizer-sowing' => [4, 5],
+        'fertilizer-cultivation' => [4, 5, 6, 7],
+        'water-pump' => [5, 6, 7, 8],
+        'cotton-picking' => [9, 10],
+        'cotton-repicking' => [10, 11],
     ];
 
     /** Every tractor-work slug, flat. */
