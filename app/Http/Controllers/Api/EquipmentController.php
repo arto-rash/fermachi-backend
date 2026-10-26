@@ -42,7 +42,7 @@ class EquipmentController extends Controller
             'crop-spraying', 'fertilizer-spreading',
             'cultivation', 'rotary-cultivator', 'ridging', 'furrowing', 'residue-mulching',
             'disc-ripper', 'heavy-disc-harrow', 'crust-harrow', 'fertilizer-sowing',
-            'fertilizer-cultivation', 'water-pump', 'cotton-picking', 'cotton-repicking',
+            'fertilizer-cultivation', 'water-pump', 'cotton-picking', 'cotton-repicking', 'laser-levelling',
         ],
         'harvester' => ['harvesting'],
         'drone' => ['spraying'],

@@ -36,9 +36,9 @@ class TractorFoundationTest extends TestCase
         $this->member->assignRole(UserRole::Member->value);
     }
 
-    public function test_the_twenty_four_works_are_seeded_under_their_roots_with_sheet_prices(): void
+    public function test_the_twenty_five_works_are_seeded_under_their_roots_with_sheet_prices(): void
     {
-        $this->assertSame(24, TractorService::count());
+        $this->assertSame(25, TractorService::count());
         $sum = Category::where('slug', 'primary-ploughing')->firstOrFail();
         $this->assertSame('plowing', $sum->parent->slug);
         $this->assertSame('70.00', $sum->tractorServiceRow()->reference_price_per_ha);
@@ -46,7 +46,7 @@ class TractorFoundationTest extends TestCase
         $this->assertEquals(1.0, Setting::getValue('tractor.fuel_price_per_l'));
 
         $this->getJson('/api/tractor-services')->assertOk()
-            ->assertJsonCount(24, 'data')
+            ->assertJsonCount(25, 'data')
             ->assertJsonPath('data.0.slug', 'primary-ploughing')
             ->assertJsonPath('data.0.reference_price_per_ha', 70)
             ->assertJsonPath('data.0.fuel_l_per_ha', 35)

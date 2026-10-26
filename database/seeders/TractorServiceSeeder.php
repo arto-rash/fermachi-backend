@@ -55,6 +55,8 @@ class TractorServiceSeeder extends Seeder
             ['residue-mulching', 'Çöp doğrama', 25, 10, 4],
             ['fertilizer-cultivation', 'Kultivasiya gübrə ilə', 23, 10, 5],
             ['water-pump', 'Su nasosu', 60, 15, 4],
+            // Tariff "4 AZN per litre"; about 60 l/ha (market 200–300 ₼/ha).
+            ['laser-levelling', 'Lazer mala', 240, 60, 15],
         ],
         'harvesting' => [
             ['cotton-picking', '1-ci pambıq yığımı', 180, 40, 15],
@@ -89,6 +91,7 @@ class TractorServiceSeeder extends Seeder
         'fertilizer-sowing' => [4, 5],
         'fertilizer-cultivation' => [4, 5, 6, 7],
         'water-pump' => [5, 6, 7, 8],
+        'laser-levelling' => [2, 3, 4, 9, 10, 11],
         'cotton-picking' => [9, 10],
         'cotton-repicking' => [10, 11],
     ];
