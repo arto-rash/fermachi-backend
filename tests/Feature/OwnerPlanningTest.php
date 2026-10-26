@@ -97,11 +97,11 @@ class OwnerPlanningTest extends TestCase
     public function test_the_economics_match_the_founders_sheet(): void
     {
         $s = $this->sum($this->plan());
-        $this->assertEquals(67, $s['price_per_ha']);
+        $this->assertEquals(70, $s['price_per_ha']);
         $this->assertEquals(35, $s['fuel_cost_per_ha']);
         $this->assertEquals(8, $s['operator_per_ha']);
-        $this->assertEquals(6.7, $s['commission_per_ha']);
-        $this->assertEquals(17.3, $s['net_per_ha']);
+        $this->assertEquals(7, $s['commission_per_ha']);
+        $this->assertEquals(20, $s['net_per_ha']);
         // Only the works my tractors do.
         $this->assertSame(['primary-ploughing'], array_column($this->plan()['services'], 'slug'));
 

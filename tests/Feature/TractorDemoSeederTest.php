@@ -29,12 +29,12 @@ class TractorDemoSeederTest extends TestCase
             $this->assertArrayHasKey($stage, $stages, "no $stage job");
         }
 
-        // The settled one adds up: 11 ha × 67 = 737 billed of 837.5, 100.5 back, 73.7 + 663.3.
+        // The settled one adds up: 11 ha × 70 = 770 billed of 875, 105 back, 77 + 693.
         $settled = $jobs->first(fn ($b) => $b->tractorStage() === 'completed' && $b->completed_at->isAfter(now()->subMonths(2)));
         $p = Payment::where('booking_id', $settled->id)->sole();
-        $this->assertEquals(100.5, (float) $p->refunded_amount);
+        $this->assertEquals(105, (float) $p->refunded_amount);
         $this->assertEquals(0, (float) $p->operator_payout_amount);
-        $this->assertEquals(737, round((float) $p->commission_amount + (float) $p->payout_amount, 2));
+        $this->assertEquals(770, round((float) $p->commission_amount + (float) $p->payout_amount, 2));
 
         // Who to sign in as.
         $driver = User::where('email', 'uzv4@fermachi.test')->sole();

@@ -140,12 +140,12 @@ class TractorDemoSeeder extends Seeder
         $done = $this->won($base('cultivation', 10, -5, -1), $owner, $jd, -3, -2);
         $this->pay($done, PaymentStatus::Held);
         $done->update(['status' => BookingStatus::InProgress->value, 'started_at' => $this->day(-3)->setTime(8, 0), 'actual_hectares' => 9.5, 'provider_done_at' => $this->day(-2)->setTime(18, 0)]);
-        // Settled: 11 of 12.5 ha worked (737 ₼), the rest refunded, rated.
+        // Settled: 11 of 12.5 ha worked (770 ₼), the rest refunded, rated.
         $settled = $this->won($base('primary-ploughing', 12.5, -25, -15), $owner, $jd, -20, -19);
         $settled->update(['actual_hectares' => 11]);
         $this->pay($settled, PaymentStatus::Completed);
         $settled->update([
-            'status' => BookingStatus::Completed->value, 'final_price' => 737, 'started_at' => $this->day(-20)->setTime(8, 0),
+            'status' => BookingStatus::Completed->value, 'final_price' => 770, 'started_at' => $this->day(-20)->setTime(8, 0),
             'provider_done_at' => $this->day(-19)->setTime(18, 0), 'customer_done_at' => $this->day(-18), 'completed_at' => $this->day(-18),
         ]);
         $this->review($settled, $farmer, $owner, 5, 'customer_to_provider', 'Vaxtında gəldilər, iş təmiz oldu.');
@@ -156,7 +156,7 @@ class TractorDemoSeeder extends Seeder
         $past = $this->won($base('primary-ploughing', 20, -362, -350), $owner, $jd, -360, -359);
         $past->update(['actual_hectares' => 20]);
         $this->pay($past, PaymentStatus::Completed);
-        $past->update(['status' => BookingStatus::Completed->value, 'final_price' => 1340, 'completed_at' => $this->day(-358)]);
+        $past->update(['status' => BookingStatus::Completed->value, 'final_price' => 1400, 'completed_at' => $this->day(-358)]);
 
         foreach ([$owner] as $u) {
             $u->forceFill([

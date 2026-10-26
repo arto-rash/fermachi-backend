@@ -195,10 +195,10 @@ class AdminTractorTest extends TestCase
         Sanctum::actingAs($this->admin);
         $this->getJson('/api/admin/tractor/services')->assertOk()->assertJsonPath('fuel_price_per_l', 1);
 
-        $this->patchJson("/api/admin/tractor/services/{$sum->id}", ['reference_price_per_ha' => 70, 'fuel_l_per_ha' => 35])->assertOk()
-            ->assertJsonPath('data.reference_price_per_ha', 70);
+        $this->patchJson("/api/admin/tractor/services/{$sum->id}", ['reference_price_per_ha' => 72, 'fuel_l_per_ha' => 35])->assertOk()
+            ->assertJsonPath('data.reference_price_per_ha', 72);
         $log = AdminActionLog::where('action', 'tractor_service.updated')->sole();
-        $this->assertEquals(70, $log->meta['changes']['reference_price_per_ha']['to']);
+        $this->assertEquals(72, $log->meta['changes']['reference_price_per_ha']['to']);
         // Unchanged fields don't show up as changes.
         $this->assertArrayNotHasKey('fuel_l_per_ha', $log->meta['changes']);
 

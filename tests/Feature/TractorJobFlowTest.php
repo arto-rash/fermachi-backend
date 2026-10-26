@@ -128,10 +128,10 @@ class TractorJobFlowTest extends TestCase
 
         $this->getJson("/api/bookings/{$id}")->assertOk()
             ->assertJsonPath('data.stage', 'open')
-            ->assertJsonPath('data.reference_price_per_ha', 67)
-            // The price is fixed when ordering: the typical one, 67 × 12.5 ha.
-            ->assertJsonPath('data.offered_price_per_ha', 67)
-            ->assertJsonPath('data.offered_total', 837.5)
+            ->assertJsonPath('data.reference_price_per_ha', 70)
+            // The price is fixed when ordering: the typical one, 70 × 12.5 ha.
+            ->assertJsonPath('data.offered_price_per_ha', 70)
+            ->assertJsonPath('data.offered_total', 875)
             ->assertJsonPath('data.my_role', 'customer');
 
         // A window longer than 60 days, or in the past, is refused.
@@ -281,11 +281,11 @@ class TractorJobFlowTest extends TestCase
         Sanctum::actingAs($this->farmer);
         $this->postJson("/api/tractor-jobs/{$id}/take")->assertForbidden();
 
-        // The farmer's price (67, the typical one), not the tractor's 65; the taker drives.
+        // The farmer's price (70, the typical one), not the tractor's 65; the taker drives.
         $this->take($a, $id)->assertOk()
             ->assertJsonPath('data.stage', 'awaiting_funding')
-            ->assertJsonPath('data.price_per_ha', 67)
-            ->assertJsonPath('data.agreed_price', 837.5)
+            ->assertJsonPath('data.price_per_ha', 70)
+            ->assertJsonPath('data.agreed_price', 875)
             ->assertJsonPath('data.provider.id', $a->id);
 
         $job = Booking::find($id);

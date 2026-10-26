@@ -9,7 +9,8 @@ use Illuminate\Database\Seeder;
 
 /**
  * The tractor works a farmer can book (see FLOWS.md "Traktor işi"), with the
- * founder's reference economics per hectare: price, fuel litres, operator pay.
+ * founder's reference economics per hectare: price (2026–2027 tariffs), fuel
+ * litres, operator pay.
  * Each work is a service category under the root it belongs to, so marketplace
  * filters on the root and equipment that lists the root keep matching.
  *
@@ -24,30 +25,30 @@ class TractorServiceSeeder extends Seeder
     /** root slug => [slug, Azerbaijani name, price AZN/ha, fuel l/ha, operator AZN/ha] */
     public const SERVICES = [
         'plowing' => [
-            ['primary-ploughing', 'Şum', 67, 35, 8],
-            ['second-ploughing', '2-ci şum', 55, 35, 8],
-            ['chisel', 'Çizel', 20, 15, 4],
+            ['primary-ploughing', 'Şum', 70, 35, 8],
+            ['second-ploughing', '2-ci şum', 60, 35, 8],
+            ['chisel', 'Çizel', 26, 15, 4],
             ['ripper', 'Riper', 50, 45, 8],
         ],
         'harrowing' => [
             ['harrow', 'Mala', 31, 25, 6],
-            ['rotary-harrow', 'Rotor mala', 35, 25, 6],
-            ['tandem-disc', 'Tandem disk', 26, 15, 5],
+            ['rotary-harrow', 'Rotor mala', 40, 25, 6],
+            ['tandem-disc', 'Tandem disk', 30, 15, 5],
         ],
         'planting' => [
-            ['cotton-sowing', 'Pambıq səpini', 20, 12, 5],
-            ['cotton-resowing', 'Təkrar pambıq səpini', 20, 12, 5],
+            ['cotton-sowing', 'Pambıq səpini', 22, 12, 5],
+            ['cotton-resowing', 'Təkrar pambıq səpini', 22, 12, 5],
         ],
         'spraying' => [
-            ['crop-spraying', 'Dərman səpini', 15, 5, 3],
-            ['fertilizer-spreading', 'Gübrə səpini', 18, 10, 3],
+            ['crop-spraying', 'Dərman səpini', 18, 5, 3],
+            ['fertilizer-spreading', 'Gübrə səpini', 20, 10, 3],
         ],
         'soil-cultivation' => [
             ['cultivation', 'Kultivasiya', 22, 10, 5],
-            ['rotary-cultivator', 'Rotor kultivator', 47, 20, 5],
-            ['ridging', 'Tirə vurma', 23, 15, null],
-            ['furrowing', 'Şırım açma', 16, 10, 4],
-            ['residue-mulching', 'Çöp doğrama', 22, 10, 4],
+            ['rotary-cultivator', 'Rotor kultivator', 50, 20, 5],
+            ['ridging', 'Tirə vurma', 25, 15, null],
+            ['furrowing', 'Şırım açma', 18, 10, 4],
+            ['residue-mulching', 'Çöp doğrama', 25, 10, 4],
         ],
     ];
 

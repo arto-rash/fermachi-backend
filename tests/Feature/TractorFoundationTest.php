@@ -41,14 +41,14 @@ class TractorFoundationTest extends TestCase
         $this->assertSame(16, TractorService::count());
         $sum = Category::where('slug', 'primary-ploughing')->firstOrFail();
         $this->assertSame('plowing', $sum->parent->slug);
-        $this->assertSame('67.00', $sum->tractorServiceRow()->reference_price_per_ha);
+        $this->assertSame('70.00', $sum->tractorServiceRow()->reference_price_per_ha);
         $this->assertSame('soil-cultivation', Category::where('slug', 'ridging')->firstOrFail()->parent->slug);
         $this->assertEquals(1.0, Setting::getValue('tractor.fuel_price_per_l'));
 
         $this->getJson('/api/tractor-services')->assertOk()
             ->assertJsonCount(16, 'data')
             ->assertJsonPath('data.0.slug', 'primary-ploughing')
-            ->assertJsonPath('data.0.reference_price_per_ha', 67)
+            ->assertJsonPath('data.0.reference_price_per_ha', 70)
             ->assertJsonPath('data.0.fuel_l_per_ha', 35)
             ->assertJsonPath('commission_rate', 0.1);
     }
