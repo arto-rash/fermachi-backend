@@ -153,6 +153,8 @@ class CrewTest extends TestCase
         Sanctum::actingAs($this->company);
         $this->getJson('/api/crew/lookup?phone=+994551234567')->assertOk()->assertExactJson(['exists' => false, 'name' => null]);
         $this->postJson('/api/crew', ['phone' => '+994551234567', 'all' => true])->assertUnprocessable()->assertJsonValidationErrors('name');
+        // A new account needs a full name, like registration.
+        $this->postJson('/api/crew', ['phone' => '+994551234567', 'name' => 'Əli', 'all' => true])->assertUnprocessable()->assertJsonValidationErrors('name');
 
         $id = $this->postJson('/api/crew', ['phone' => '+994551234567', 'name' => 'Əli Məmmədov', 'all' => true])->assertCreated()->json('data.id');
 

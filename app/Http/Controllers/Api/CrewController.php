@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Enums\ApprovalState;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\RegisterRequest;
 use App\Models\Category;
 use App\Models\Equipment;
 use App\Models\OperatorProfile;
@@ -83,6 +84,9 @@ class CrewController extends Controller
         }
         if (! $user && blank($data['name'] ?? null)) {
             throw ValidationException::withMessages(['name' => [__('messages.crew_name_required')]]);
+        }
+        if (! $user) {
+            RegisterRequest::fullName('name', $data['name'], fn ($m) => throw ValidationException::withMessages(['name' => [$m]]));
         }
         $wasCrew = $user !== null && $this->crew($company)->whereKey($user->id)->exists();
 

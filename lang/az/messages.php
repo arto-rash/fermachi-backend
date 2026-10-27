@@ -67,6 +67,8 @@ return [
     'crew_self' => 'Özünü operator kimi əlavə edə bilməzsən.',
     'crew_unavailable' => 'Bu nömrəni operator kimi əlavə etmək olmur.',
     'crew_name_required' => 'Bu nömrədə hesab yoxdur. Adı yaz.',
+    'full_name_required' => 'Ad və soyadınızı yazın.',
+    'licence_number_required' => 'Sürücülük vəsiqəsinin seriya və nömrəsini yazın.',
     'crew_tractors_required' => 'Ən azı bir traktor seç.',
     'crew_tractor_not_yours' => 'Yalnız öz traktorlarını təyin edə bilərsən.',
     'crew_sms' => ':company sizi Fermachi-də operator kimi əlavə etdi. Daxil olun: fermachi.com, "Şifrəni unutmusunuz?"',

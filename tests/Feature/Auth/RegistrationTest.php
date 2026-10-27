@@ -88,6 +88,15 @@ class RegistrationTest extends TestCase
         $this->assertNull(User::where('phone', '+994501234567')->first()->email);
     }
 
+    /** Ops need full names: a first name alone is refused. */
+    public function test_registration_needs_a_first_name_and_a_surname(): void
+    {
+        $this->postJson('/api/auth/register', $this->payload(['name' => 'Aysel']))
+            ->assertUnprocessable()->assertJsonValidationErrors('name');
+        $this->postJson('/api/auth/register', $this->payload(['name' => '  Aysel   ', 'phone' => '+994507654321']))
+            ->assertUnprocessable()->assertJsonValidationErrors('name');
+    }
+
     public function test_an_email_can_still_be_given_at_registration(): void
     {
         $this->postJson('/api/auth/register', $this->payload(['email' => 'member@example.com']))

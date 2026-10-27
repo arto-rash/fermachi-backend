@@ -189,6 +189,24 @@ class AdminTractorTest extends TestCase
         $this->assertSame('user.document_viewed', AdminActionLog::sole()->action->value);
     }
 
+    /** The ID card is the person's: it stays when an owner+driver becomes a driver only. */
+    public function test_the_id_card_stays_visible_when_the_owner_side_is_turned_off(): void
+    {
+        Storage::fake('local');
+        $u = $this->member(['is_tractor_owner' => true, 'owner_status' => 'approved', 'is_operator' => true, 'operator_status' => 'approved']);
+        $path = UploadedFile::fake()->image('id.jpg')->store('docs/'.$u->id, 'local');
+        OwnerProfile::create(['user_id' => $u->id, 'kind' => 'person', 'fin' => '5HK2L7P', 'id_document_path' => $path, 'drives_self' => true]);
+
+        Sanctum::actingAs($this->admin);
+        $this->getJson("/api/admin/users/{$u->id}/tractor")->assertOk()->assertJsonPath('data.has_id_document', true);
+        $this->patchJson("/api/admin/users/{$u->id}", ['is_tractor_owner' => false])->assertOk();
+
+        $this->getJson("/api/admin/users/{$u->id}/tractor")->assertOk()
+            ->assertJsonPath('data.owner', null)
+            ->assertJsonPath('data.has_id_document', true);
+        $this->getJson("/api/admin/users/{$u->id}/documents/id")->assertOk();
+    }
+
     public function test_reference_prices_and_fuel_price_are_edited_and_logged(): void
     {
         $sum = TractorService::whereHas('category', fn ($c) => $c->where('slug', 'primary-ploughing'))->firstOrFail();

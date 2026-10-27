@@ -73,6 +73,7 @@ class TractorAccountController extends Controller
             'id_document' => ['nullable', 'string', 'max:512', $docs],
             'drives_self' => ['required', 'boolean'],
             'licence_document' => ['nullable', 'string', 'max:512', $docs],
+            'licence_number' => ['nullable', 'string', 'max:64'],
         ]);
         $person = $data['kind'] === OwnerProfile::PERSON;
         $existing = $user->ownerProfile;
@@ -85,8 +86,12 @@ class TractorAccountController extends Controller
         if ($data['drives_self'] && ! $licence && ! $user->operatorProfile?->licence_document_path && ! $user->operatorProfile?->licence_photo_url) {
             throw ValidationException::withMessages(['licence_document' => __('messages.licence_required')]);
         }
+        $licenceNumber = trim((string) ($data['licence_number'] ?? '')) ?: null;
+        if ($data['drives_self'] && ! $licenceNumber && ! $user->operatorProfile?->licence_number) {
+            throw ValidationException::withMessages(['licence_number' => __('messages.licence_number_required')]);
+        }
 
-        DB::transaction(function () use ($user, $data, $person, $licence) {
+        DB::transaction(function () use ($user, $data, $person, $licence, $licenceNumber) {
             $user->ownerProfile()->updateOrCreate([], [
                 'kind' => $data['kind'],
                 'business_name' => $person ? null : $data['business_name'],
@@ -108,6 +113,7 @@ class TractorAccountController extends Controller
                 // with tractors as the machine type and the account's home.
                 $profile = $user->operatorProfile()->updateOrCreate([], array_filter([
                     'licence_document_path' => $licence,
+                    'licence_number' => $licenceNumber,
                     'home_lat' => $user->operatorProfile?->home_lat ?? $user->home_lat,
                     'home_lng' => $user->operatorProfile?->home_lng ?? $user->home_lng,
                 ], fn ($v) => $v !== null));
@@ -147,7 +153,8 @@ class TractorAccountController extends Controller
     {
         $data = $request->validate([
             'experience_years' => ['nullable', 'integer', 'between:0,60'],
-            'licence_number' => ['nullable', 'string', 'max:64'],
+            // Ops can't approve without it, and it was always skipped.
+            'licence_number' => ['required', 'string', 'max:64'],
             // New uploads go to the private disk; older profiles kept a URL.
             'licence_document' => ['nullable', 'string', 'max:512', 'starts_with:'.Documents::prefixFor($request->user())],
             'licence_photo_url' => ['nullable', 'string', 'max:2048'],
@@ -160,6 +167,7 @@ class TractorAccountController extends Controller
             'machine_type_ids' => ['required', 'array', 'min:1'],
             'machine_type_ids.*' => ['integer', 'exists:categories,id'],
         ]);
+        $data['licence_number'] = trim($data['licence_number']);
         $user = $request->user();
         if (empty($data['licence_document']) && empty($data['licence_photo_url'])
             && ! $user->operatorProfile?->licence_document_path && ! $user->operatorProfile?->licence_photo_url) {

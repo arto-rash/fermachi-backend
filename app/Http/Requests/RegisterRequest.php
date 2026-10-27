@@ -41,7 +41,8 @@ class RegisterRequest extends FormRequest
         }
 
         return [
-            'name' => ['required', 'string', 'max:120'],
+            // Ad and soyad: ops need full names, and people stop at the first.
+            'name' => ['required', 'string', 'max:120', self::fullName(...)],
             'phone' => $phoneRules,
             'otp_token' => ['required', 'string'],
             // An optional contact detail, not identity: members may add one
@@ -69,6 +70,14 @@ class RegisterRequest extends FormRequest
     }
 
     /** @return array<string, string> */
+    /** A first name and a surname: at least two words. */
+    public static function fullName(string $attribute, mixed $value, \Closure $fail): void
+    {
+        if (! preg_match('/\S+\s+\S+/u', trim((string) $value))) {
+            $fail(__('messages.full_name_required'));
+        }
+    }
+
     public function messages(): array
     {
         // Localized via the X-Locale header (SetLocale middleware).

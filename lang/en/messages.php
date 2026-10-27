@@ -67,6 +67,8 @@ return [
     'crew_self' => 'You cannot add yourself as an operator.',
     'crew_unavailable' => 'This number cannot be added as an operator.',
     'crew_name_required' => 'No account on this number. Enter a name.',
+    'full_name_required' => 'Enter both first name and surname.',
+    'licence_number_required' => 'Enter your driving licence number.',
     'crew_tractors_required' => 'Pick at least one tractor.',
     'crew_tractor_not_yours' => 'You can only assign your own tractors.',
     'crew_sms' => ':company added you as an operator on Fermachi. Sign in at fermachi.com with "Forgot password?"',

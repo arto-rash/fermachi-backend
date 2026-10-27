@@ -206,6 +206,9 @@ class AdminTractorController extends Controller
             'user' => UserResource::make($u)->resolve($request),
             // Also outside `owner`: an operator-only account can own a tractor.
             'tractor_list' => $tractorList,
+            // The ID card is the person's, not the owner side's: it stays
+            // visible when an owner+driver becomes a driver only.
+            'has_id_document' => Documents::exists($u->ownerProfile?->id_document_path),
             'tractor_strikes' => (int) $u->tractor_strikes,
             'owner' => $u->is_tractor_owner ? [
                 'status' => $u->owner_status?->value ?? 'none',

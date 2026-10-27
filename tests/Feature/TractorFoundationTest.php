@@ -127,9 +127,10 @@ class TractorFoundationTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors('licence_document');
 
         $licence = $this->postJson('/api/uploads/document', ['file' => UploadedFile::fake()->image('licence.jpg')])->json('path');
-        $this->putJson('/api/owner-profile', [
-            'kind' => 'company', 'business_name' => 'Kənd', 'voen' => '1234567891', 'drives_self' => true, 'licence_document' => $licence,
-        ])->assertOk()
+        $body = ['kind' => 'company', 'business_name' => 'Kənd', 'voen' => '1234567891', 'drives_self' => true, 'licence_document' => $licence];
+        // The licence number is asked for too: ops can't approve without it.
+        $this->putJson('/api/owner-profile', $body)->assertUnprocessable()->assertJsonValidationErrors('licence_number');
+        $this->putJson('/api/owner-profile', $body + ['licence_number' => ' AB 123456 '])->assertOk()
             ->assertJsonPath('data.owner_status', 'pending')
             ->assertJsonPath('data.is_operator', true)
             ->assertJsonPath('data.operator_status', 'pending')
@@ -137,6 +138,7 @@ class TractorFoundationTest extends TestCase
 
         $profile = $this->member->fresh()->operatorProfile;
         $this->assertSame($licence, $profile->licence_document_path);
+        $this->assertSame('AB 123456', $profile->licence_number);
         $this->assertEquals(40.68, (float) $profile->home_lat);
         $this->assertSame(['tractor'], $profile->machineTypes->pluck('slug')->all());
     }
@@ -148,9 +150,12 @@ class TractorFoundationTest extends TestCase
         $plowing = Category::where('slug', 'plowing')->value('id');
 
         $this->putJson('/api/operator-profile', ['machine_type_ids' => [$tractor]])
+            ->assertUnprocessable()->assertJsonValidationErrors('licence_number');
+        $this->putJson('/api/operator-profile', ['machine_type_ids' => [$tractor], 'licence_number' => 'AB 123456'])
             ->assertUnprocessable()->assertJsonValidationErrors('licence_document');
 
         $this->putJson('/api/operator-profile', [
+            'licence_number' => ' AB 123456 ',
             'licence_photo_url' => 'https://cdn.test/licence.jpg',
             'experience_years' => 6,
             'radius_km' => 40,
@@ -161,7 +166,8 @@ class TractorFoundationTest extends TestCase
             ->assertJsonPath('data.radius_km', 40)
             ->assertJsonPath('user.operator_status', 'pending');
 
-        $this->getJson('/api/operator-profile')->assertOk()->assertJsonPath('data.experience_years', 6);
+        $this->getJson('/api/operator-profile')->assertOk()->assertJsonPath('data.experience_years', 6)
+            ->assertJsonPath('data.licence_number', 'AB 123456');
     }
 
     public function test_tractor_keeps_details_and_per_work_rates(): void
