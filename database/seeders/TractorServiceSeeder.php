@@ -27,7 +27,7 @@ class TractorServiceSeeder extends Seeder
         'plowing' => [
             ['primary-ploughing', 'Şum', 70, 35, 8],
             ['second-ploughing', '2-ci şum', 60, 35, 8],
-            ['chisel', 'Çizel', 26, 15, 4],
+            ['chisel', 'Çizel', 60, 15, 4],
             ['ripper', 'Riper', 50, 45, 8],
             ['disc-ripper', 'Disk riper (Tiger)', 75, 45, 8],
         ],
