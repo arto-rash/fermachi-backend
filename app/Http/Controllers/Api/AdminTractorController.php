@@ -18,6 +18,8 @@ use App\Support\AdminAudit;
 use App\Support\AdminInbox;
 use App\Support\Documents;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -139,7 +141,10 @@ class AdminTractorController extends Controller
             // Months 1–12 it is in season (the home row); empty = never.
             'season_months' => ['sometimes', 'array', 'max:12'],
             'season_months.*' => ['integer', 'between:1,12', 'distinct'],
+            // A new price for the jobs still open too (waiting or under way).
+            'apply_to_open_jobs' => ['sometimes', 'boolean'],
         ]);
+        $applyToOpen = (bool) Arr::pull($data, 'apply_to_open_jobs', false);
         if (array_key_exists('season_months', $data)) {
             $data['season_months'] = collect($data['season_months'])->map(fn ($m) => (int) $m)->unique()->sort()->values()->all();
         }
@@ -150,11 +155,33 @@ class AdminTractorController extends Controller
             // Numbers as numbers in the log ("67 → 70", not "67.00 → 70.00").
             ->map(fn ($v, $k) => ['from' => $this->plain($before[$k]), 'to' => $this->plain($service->{$k})])
             ->all();
-        if ($changes !== []) {
-            AdminAudit::record($request->user(), AdminAction::TractorServiceUpdated, AdminAudit::TRACTOR_SERVICE, $service->id, $service->category?->name, ['changes' => $changes]);
+        $openJobs = $applyToOpen && isset($data['reference_price_per_ha'])
+            ? $this->repriceOpenJobs($service->category_id, (float) $data['reference_price_per_ha'])
+            : 0;
+        if ($changes !== [] || $openJobs > 0) {
+            AdminAudit::record($request->user(), AdminAction::TractorServiceUpdated, AdminAudit::TRACTOR_SERVICE, $service->id, $service->category?->name,
+                ['changes' => $changes] + ($openJobs > 0 ? ['open_jobs_repriced' => $openJobs] : []));
         }
 
-        return TractorServiceResource::make($service->load('category.parent'));
+        return TractorServiceResource::make($service->load('category.parent'))->additional(['open_jobs_updated' => $openJobs]);
+    }
+
+    /**
+     * Move this work's open jobs (waiting for a driver or under way) to a new
+     * per-hectare price; finished and cancelled ones keep theirs. Returns how
+     * many jobs changed.
+     */
+    private function repriceOpenJobs(int $categoryId, float $perHa): int
+    {
+        $open = DB::table('bookings')->where('category_id', $categoryId)->whereIn('status', ['pending', 'accepted', 'scheduled', 'in_progress']);
+        $ids = (clone $open)->where(fn ($q) => $q
+            ->where(fn ($q) => $q->whereNotNull('offered_price_per_ha')->where('offered_price_per_ha', '!=', $perHa))
+            ->orWhere(fn ($q) => $q->whereNotNull('price_per_ha')->where('price_per_ha', '!=', $perHa)))
+            ->pluck('id');
+        (clone $open)->whereNotNull('offered_price_per_ha')->update(['offered_price_per_ha' => $perHa]);
+        (clone $open)->whereNotNull('price_per_ha')->update(['price_per_ha' => $perHa]);
+
+        return $ids->count();
     }
 
     public function updateSettings(Request $request): JsonResponse

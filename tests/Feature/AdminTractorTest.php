@@ -227,6 +227,28 @@ class AdminTractorTest extends TestCase
         $this->getJson('/api/tractor-services')->assertJsonPath('fuel_price_per_l', 1.15);
     }
 
+    public function test_a_new_price_can_move_the_open_jobs_too(): void
+    {
+        $sum = TractorService::whereHas('category', fn ($c) => $c->where('slug', 'primary-ploughing'))->firstOrFail();
+        $job = fn (string $status) => Booking::factory()->create([
+            'category_id' => $sum->category_id, 'status' => $status, 'estimated_hectares' => 10, 'offered_price_per_ha' => 70,
+        ]);
+        [$waiting, $done] = [$job('pending'), $job('completed')];
+        Sanctum::actingAs($this->admin);
+
+        // Without the option only new jobs get the price.
+        $this->patchJson("/api/admin/tractor/services/{$sum->id}", ['reference_price_per_ha' => 75])->assertOk()
+            ->assertJsonPath('open_jobs_updated', 0);
+        $this->assertEquals(70, $waiting->fresh()->offered_price_per_ha);
+
+        $this->patchJson("/api/admin/tractor/services/{$sum->id}", ['reference_price_per_ha' => 80, 'apply_to_open_jobs' => true])->assertOk()
+            ->assertJsonPath('data.reference_price_per_ha', 80)
+            ->assertJsonPath('open_jobs_updated', 1);
+        $this->assertEquals(80, $waiting->fresh()->offered_price_per_ha);
+        $this->assertEquals(70, $done->fresh()->offered_price_per_ha);
+        $this->assertSame(1, AdminActionLog::where('action', 'tractor_service.updated')->latest('id')->first()->meta['open_jobs_repriced']);
+    }
+
     public function test_a_works_photo_and_season_are_edited_by_admins_only(): void
     {
         $sum = TractorService::whereHas('category', fn ($c) => $c->where('slug', 'primary-ploughing'))->firstOrFail();
