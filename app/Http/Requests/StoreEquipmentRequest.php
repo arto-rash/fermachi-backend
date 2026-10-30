@@ -31,6 +31,9 @@ class StoreEquipmentRequest extends FormRequest
                 $creating && self::isTractorType($this->input('category_id')) ? 'required' : 'nullable',
                 'string', 'max:512', 'starts_with:'.Documents::prefixFor($this->user()),
             ],
+            // Its back side. The apps ask for it; not required here yet so
+            // store builds that only send the front keep working.
+            'texpasport_back' => ['nullable', 'string', 'max:512', 'starts_with:'.Documents::prefixFor($this->user())],
         ];
     }
 

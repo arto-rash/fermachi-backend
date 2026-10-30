@@ -120,6 +120,31 @@ class TractorApprovalTest extends TestCase
             ->assertJsonPath('data.has_texpasport', true);
     }
 
+    public function test_the_texpasport_back_side_is_kept_and_the_admin_can_open_it(): void
+    {
+        $tractor = $this->addTractor(['texpasport_back' => $this->texpasport($this->owner)]);
+        $this->assertNotNull($tractor->texpasport_back_path);
+        $this->getJson("/api/equipment/{$tractor->id}")->assertJsonPath('data.has_texpasport_back', true);
+        // Only the owner's own files.
+        $this->putJson("/api/equipment/{$tractor->id}", ['name' => 'MTZ-82', 'category_id' => $this->type, 'texpasport_back' => 'docs/999999/x.pdf'])
+            ->assertUnprocessable()->assertJsonValidationErrors('texpasport_back');
+
+        Sanctum::actingAs($this->admin);
+        $this->getJson('/api/admin/tractor/approvals?type=tractor')->assertJsonPath('data.0.tractor_list.0.has_texpasport_back', true);
+        $url = $this->getJson("/api/admin/equipment/{$tractor->id}/texpasport?side=back")->assertOk()->json('url');
+        $this->assertStringContainsString($tractor->texpasport_back_path, $url);
+        $this->assertSame('texpasport_back', AdminActionLog::sole()->meta['document']);
+    }
+
+    public function test_a_new_back_side_sends_an_approved_tractor_back_for_review(): void
+    {
+        $tractor = $this->addTractor();
+        $tractor->forceFill(['approval_status' => Equipment::APPROVED])->save();
+        Sanctum::actingAs($this->owner);
+        $this->putJson("/api/equipment/{$tractor->id}", ['name' => 'MTZ-82', 'category_id' => $this->type, 'texpasport_back' => $this->texpasport($this->owner)])
+            ->assertOk()->assertJsonPath('data.approval_status', 'pending')->assertJsonPath('data.has_texpasport_back', true);
+    }
+
     public function test_a_pending_tractor_cannot_take_a_job_until_an_admin_approves_it(): void
     {
         $tractor = $this->addTractor();

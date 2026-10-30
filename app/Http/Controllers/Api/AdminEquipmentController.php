@@ -23,17 +23,22 @@ use Illuminate\Support\Facades\DB;
  */
 class AdminEquipmentController extends EquipmentController
 {
-    /** A short-lived link to the tractor's texpasport (private disk); every look is logged. */
+    /**
+     * A short-lived link to the tractor's texpasport (private disk), its
+     * front or (?side=back) its back; every look is logged.
+     */
     public function texpasport(Request $request, Equipment $equipment): JsonResponse
     {
-        abort_unless(Documents::exists($equipment->texpasport_path), 404);
+        $back = $request->query('side') === 'back';
+        $path = $back ? $equipment->texpasport_back_path : $equipment->texpasport_path;
+        abort_unless(Documents::exists($path), 404);
         $owner = $equipment->user;
         AdminAudit::record($request->user(), AdminAction::DocumentViewed, AdminAudit::USER, $owner?->id, $owner?->name, [
-            'document' => 'texpasport',
+            'document' => $back ? 'texpasport_back' : 'texpasport',
             'equipment_id' => $equipment->id,
         ]);
 
-        return response()->json(['url' => Documents::temporaryUrl($equipment->texpasport_path)]);
+        return response()->json(['url' => Documents::temporaryUrl($path)]);
     }
 
     /** Approve or reject (with a reason) a tractor; the owner is told. */

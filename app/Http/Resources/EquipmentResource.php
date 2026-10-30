@@ -63,6 +63,7 @@ class EquipmentResource extends JsonResource
             // The admin's check (tractors only; other types are approved).
             // pending | approved | rejected, with the reason on a rejection.
             'has_texpasport' => Documents::exists($this->texpasport_path),
+            'has_texpasport_back' => Documents::exists($this->texpasport_back_path),
             'approval_status' => $this->approval_status,
             'approval_reason' => $this->approval_reason,
             'reviewed_at' => $this->reviewed_at?->toIso8601String(),

@@ -37,7 +37,7 @@ class Equipment extends Model
     public const REJECTED = 'rejected';
 
     /** Changing any of these sends an approved tractor back for review. */
-    public const REVIEWED_FIELDS = ['make', 'model', 'plate_number', 'texpasport_path'];
+    public const REVIEWED_FIELDS = ['make', 'model', 'plate_number', 'texpasport_path', 'texpasport_back_path'];
 
     protected $fillable = [
         'user_id',

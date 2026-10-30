@@ -76,6 +76,7 @@ class EquipmentController extends Controller
             // Tractor approval); other types aren't reviewed.
             $equipment->forceFill([
                 'texpasport_path' => $data['texpasport'] ?? null,
+                'texpasport_back_path' => $data['texpasport_back'] ?? null,
                 'approval_status' => StoreEquipmentRequest::isTractorType($equipment->category_id) ? Equipment::PENDING : Equipment::APPROVED,
             ])->save();
             $this->syncFunctions($equipment, $data);
@@ -101,9 +102,12 @@ class EquipmentController extends Controller
 
         DB::transaction(function () use ($request, $equipment) {
             $data = $request->validated();
-            $equipment->fill(Arr::except($data, ['function_ids', 'services', 'texpasport']));
+            $equipment->fill(Arr::except($data, ['function_ids', 'services', 'texpasport', 'texpasport_back']));
             if (! empty($data['texpasport'])) {
                 $equipment->forceFill(['texpasport_path' => $data['texpasport']]);
+            }
+            if (! empty($data['texpasport_back'])) {
+                $equipment->forceFill(['texpasport_back_path' => $data['texpasport_back']]);
             }
             // A new make, model, plate or texpasport is a different tractor
             // as far as the admin's check goes: back to review.
@@ -142,7 +146,7 @@ class EquipmentController extends Controller
     /** New machines work from their owner's home until a base is set. */
     protected function attributes(array $data, Request $request): array
     {
-        $attrs = Arr::except($data, ['function_ids', 'services', 'texpasport']);
+        $attrs = Arr::except($data, ['function_ids', 'services', 'texpasport', 'texpasport_back']);
         if (! isset($attrs['base_lat']) && $request->user()->home_lat !== null) {
             $attrs['base_lat'] = $request->user()->home_lat;
             $attrs['base_lng'] = $request->user()->home_lng;

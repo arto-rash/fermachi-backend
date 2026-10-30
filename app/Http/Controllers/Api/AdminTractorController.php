@@ -199,6 +199,7 @@ class AdminTractorController extends Controller
                 'approval_status' => $e->approval_status,
                 'approval_reason' => $e->approval_reason,
                 'has_texpasport' => Documents::exists($e->texpasport_path),
+                'has_texpasport_back' => Documents::exists($e->texpasport_back_path),
             ])
             ->values();
 
