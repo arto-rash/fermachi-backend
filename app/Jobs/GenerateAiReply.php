@@ -5,6 +5,8 @@ namespace App\Jobs;
 use App\Events\AiReplyDelta;
 use App\Events\AiReplyDone;
 use App\Models\AiConversation;
+use App\Models\AiAction;
+use App\Services\Ai\Agent;
 use App\Services\Ai\AiService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -37,7 +39,7 @@ class GenerateAiReply implements ShouldQueue
         $this->onQueue('ai');
     }
 
-    public function handle(AiService $ai): void
+    public function handle(AiService $ai, Agent $agent): void
     {
         $conversation = AiConversation::find($this->conversationId);
 
@@ -48,23 +50,38 @@ class GenerateAiReply implements ShouldQueue
         $userId = $conversation->user_id;
         $buffer = '';
         $streamed = '';
+        $cards = [];
+
+        $onDelta = function (string $delta) use (&$buffer, &$streamed, $userId, $conversation) {
+            $streamed .= $delta;
+            $buffer .= $delta;
+
+            if (mb_strlen($buffer) >= self::FLUSH_CHARS) {
+                broadcast(new AiReplyDelta($userId, $conversation->id, $buffer));
+                $buffer = '';
+            }
+        };
 
         try {
-            $ai->stream($conversation, function (string $delta) use (&$buffer, &$streamed, $userId, $conversation) {
-                $streamed .= $delta;
-                $buffer .= $delta;
-
-                if (mb_strlen($buffer) >= self::FLUSH_CHARS) {
-                    broadcast(new AiReplyDelta($userId, $conversation->id, $buffer));
-                    $buffer = '';
-                }
-            });
+            if (config('ai.agent_enabled')) {
+                $res = $agent->run($conversation, $onDelta, function (string $tool) use (&$buffer, $userId, $conversation) {
+                    if ($buffer !== '') {
+                        broadcast(new AiReplyDelta($userId, $conversation->id, $buffer));
+                        $buffer = '';
+                    }
+                    broadcast(new AiReplyDelta($userId, $conversation->id, $tool, 'status'));
+                });
+                $streamed = $res['text'];
+                $cards = $res['cards'];
+            } else {
+                $ai->stream($conversation, $onDelta);
+            }
 
             if ($buffer !== '') {
                 broadcast(new AiReplyDelta($userId, $conversation->id, $buffer));
             }
 
-            $this->finish($ai, $conversation, $userId, $streamed, null);
+            $this->finish($ai, $conversation, $userId, $streamed, null, $cards);
         } catch (\Throwable $e) {
             report($e);
 
@@ -72,7 +89,7 @@ class GenerateAiReply implements ShouldQueue
                 broadcast(new AiReplyDelta($userId, $conversation->id, $buffer));
             }
 
-            $this->finish($ai, $conversation, $userId, $streamed, 'unavailable');
+            $this->finish($ai, $conversation, $userId, $streamed, 'unavailable', $cards);
         }
     }
 
@@ -80,13 +97,21 @@ class GenerateAiReply implements ShouldQueue
      * Persist the assistant reply (if any), auto-title the first exchange, and
      * close the stream with ai.reply.done.
      */
-    private function finish(AiService $ai, AiConversation $conversation, int $userId, string $text, ?string $error): void
+    private function finish(AiService $ai, AiConversation $conversation, int $userId, string $text, ?string $error, array $cards = []): void
     {
         $messageId = null;
 
-        if ($text !== '') {
-            $messageId = $conversation->messages()->create(['role' => 'assistant', 'content' => $text])->id;
+        if ($text !== '' || $cards !== []) {
+            $messageId = $conversation->messages()->create([
+                'role' => 'assistant',
+                'content' => $text,
+                'meta' => $cards !== [] ? ['cards' => $cards] : null,
+            ])->id;
             $conversation->update(['last_message_at' => now()]);
+            $ids = array_values(array_filter(array_column($cards, 'action_id')));
+            if ($ids !== []) {
+                AiAction::whereIn('id', $ids)->update(['ai_message_id' => $messageId]);
+            }
         }
 
         if ($error === null && $this->isFirst) {

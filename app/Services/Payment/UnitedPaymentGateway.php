@@ -40,14 +40,16 @@ class UnitedPaymentGateway implements PaymentGateway
         $api = rtrim((string) config('app.url'), '/');
         // Where United Payment sends the buyer's browser back. Carries the payment
         // id so the return page can confirm it directly (webhook matches by ref).
-        $ret = fn (string $outcome) => $frontend.'/pay/return?payment='.$payment->id.'&outcome='.$outcome;
+        // Köməkçi Pro (`for=ai`) returns to Köməkçi, not to a booking.
+        $for = ($payment->metadata['purpose'] ?? null) === 'ai_subscription' ? '&for=ai' : '';
+        $ret = fn (string $outcome) => $frontend.'/pay/return?payment='.$payment->id.'&outcome='.$outcome.$for;
 
         $res = $this->client->checkout([
             'amount' => $amount,
             'currency' => $payment->currency ?: 'AZN',
             'clientOrderId' => $ref,
             'language' => strtoupper((string) config('united_payment.language', 'AZ')),
-            'description' => 'Fermachi booking #'.($payment->booking_id ?? '-'),
+            'description' => $payment->metadata['description'] ?? 'Fermachi booking #'.($payment->booking_id ?? '-'),
             'partnerId' => (string) $this->client->partnerId(),
             'memberId' => (string) $payment->payer_id,
             'clientName' => $payer?->name,
@@ -57,7 +59,8 @@ class UnitedPaymentGateway implements PaymentGateway
             'cancelUrl' => $ret('cancelled'),
             'declineUrl' => $ret('declined'),
             'webhookUrl' => $api.'/api/payments/united/webhook',
-            'addCard' => false,
+            // A subscription's first payment saves the card for the renewals.
+            'addCard' => (bool) ($payment->metadata['add_card'] ?? false),
             'applePay' => false,
         ]);
 
@@ -93,8 +96,12 @@ class UnitedPaymentGateway implements PaymentGateway
             return $payment;
         }
 
-        $res = $this->client->statusByTrxId($payment->provider_reference);
+        $res = $this->client->statusDetailedByTrxId($payment->provider_reference);
         $verdict = $this->classify($res);
+        // Approved only when United also says the money moved.
+        if ($verdict === 'approved' && ($res['isSuccess'] ?? null) !== true) {
+            $verdict = 'pending';
+        }
 
         if ($verdict === 'approved') {
             $payment->forceFill([
@@ -146,14 +153,16 @@ class UnitedPaymentGateway implements PaymentGateway
     /**
      * Classify a United Payment status/refund response into approved | declined |
      * pending. The API uses a few different vocabularies across endpoints
-     * ("APPROVED", "00", "Pending", "DECLINED"…); unknown values are treated as
+     * ("APPROVED", "Pending", "DECLINED"…); unknown values are treated as
      * still-pending and logged, so a genuine payment is never wrongly failed.
+     * "00" is NOT an approval: the plain status call returns it for a pending
+     * order too.
      */
     private function classify(array $res): string
     {
         $s = strtolower(trim((string) ($res['status'] ?? $res['statusCode'] ?? $res['transactionStatus'] ?? '')));
 
-        if (in_array($s, ['approved', 'completed', 'success', 'successful', 'paid', '00'], true)) {
+        if (in_array($s, ['approved', 'completed', 'success', 'successful', 'paid'], true)) {
             return 'approved';
         }
         if (in_array($s, ['declined', 'failed', 'error', 'cancelled', 'canceled', 'expired', 'reversed'], true)) {

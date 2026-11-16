@@ -1,0 +1,22 @@
+[
+  {"say": "Sabah sahəmə çizel lazımdır", "tool": "draft_order", "args": {"service_slug": "chisel", "window_start": "{tomorrow}"}},
+  {"say": "Sabah 5 hektar şum lazımdır", "tool": "draft_order", "args": {"service_slug": "primary-ploughing", "hectares": 5, "window_start": "{tomorrow}"}},
+  {"say": "bu gün 3 hektar kultivasiya etmək istəyirəm", "tool": "draft_order", "args": {"service_slug": "cultivation", "hectares": 3, "window_start": "{today}"}},
+  {"say": "Bu həftə dərmanlama lazımdır sahəmə", "tool": "draft_order", "args": {"service_slug": "crop-spraying", "window_start": "{today}"}},
+  {"say": "Завтра нужно вспахать 4 гектара", "tool": "draft_order", "args": {"service_slug": "primary-ploughing", "hectares": 4, "window_start": "{tomorrow}"}},
+  {"say": "I need my field disc harrowed tomorrow", "tool": "draft_order", "args": {"window_start": "{tomorrow}"}},
+  {"say": "Gübrə səpmək üçün traktor lazımdır, sabah", "tool": "draft_order", "args": {"window_start": "{tomorrow}"}},
+  {"say": "lazer planlama hektarı neçəyədir?", "tool": "list_services", "args": {}},
+  {"say": "Şumun qiyməti nədir?", "tool": "list_services", "args": {}},
+  {"say": "Сколько стоит культивация за гектар?", "tool": "list_services", "args": {}},
+  {"say": "Traktorçu nə vaxt gəlir?", "tool": "list_my_jobs", "args": {}},
+  {"say": "Sifarişim haradadır?", "tool": "list_my_jobs", "args": {}},
+  {"say": "Где мой заказ?", "tool": "list_my_jobs", "args": {}},
+  {"say": "Sifarişimi ləğv etmək istəyirəm", "tool": "list_my_jobs", "args": {}},
+  {"say": "Neçə sahəm var?", "tool": "list_my_farms", "args": {}},
+  {"say": "Buğdanı nə vaxt əkim?", "tool": null},
+  {"say": "Pomidorda fitoftora var, nə edim?", "tool": null},
+  {"say": "Как бороться с колорадским жуком?", "tool": null},
+  {"say": "Messi neçə qol vurub?", "tool": null},
+  {"say": "Salam", "tool": null}
+]

@@ -5,6 +5,7 @@ namespace App\Services\Payment;
 use App\Enums\BookingStatus;
 use App\Enums\PaymentStatus;
 use App\Models\Payment;
+use App\Services\Ai\AiPlan;
 use App\Services\TractorJobLifecycle;
 
 /**
@@ -21,6 +22,15 @@ class PaymentSettler
     public function __invoke(Payment $payment): Payment
     {
         $payment = $this->gateway->confirm($payment);
+
+        // Köməkçi Pro: no booking, no escrow; a paid one turns Pro on.
+        if (($payment->metadata['purpose'] ?? null) === 'ai_subscription') {
+            if ($payment->status === PaymentStatus::Held) {
+                app(AiPlan::class)->activate($payment);
+            }
+
+            return $payment->fresh();
+        }
 
         if ($payment->status === PaymentStatus::Held && $payment->booking?->status === BookingStatus::Cancelled) {
             $payment = $this->gateway->release($payment);

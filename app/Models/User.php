@@ -48,6 +48,7 @@ class User extends Authenticatable
         'is_operator',
         'terms_accepted_at',
         'ai_premium_until',
+        'ai_trial_started_at',
     ];
 
     protected $hidden = [
@@ -77,6 +78,7 @@ class User extends Authenticatable
             'suspended_at' => 'datetime',
             'rating_avg' => 'decimal:2',
             'ai_premium_until' => 'datetime',
+            'ai_trial_started_at' => 'datetime',
         ];
     }
 
@@ -213,6 +215,11 @@ class User extends Authenticatable
     public function auctionBids(): HasMany
     {
         return $this->hasMany(AuctionBidder::class);
+    }
+
+    public function aiSubscription(): HasOne
+    {
+        return $this->hasOne(AiSubscription::class);
     }
 
     public function aiConversations(): HasMany

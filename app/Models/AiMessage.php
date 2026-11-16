@@ -16,7 +16,19 @@ class AiMessage extends Model
         'role',
         'content',
         'attachment_url',
+        'meta',
     ];
+
+    protected function casts(): array
+    {
+        return ['meta' => 'array'];
+    }
+
+    /** @return list<array<string, mixed>> */
+    public function cards(): array
+    {
+        return array_values((array) ($this->meta['cards'] ?? []));
+    }
 
     public function conversation(): BelongsTo
     {

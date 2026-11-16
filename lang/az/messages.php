@@ -72,4 +72,8 @@ return [
     'crew_tractors_required' => 'Ən azı bir traktor seç.',
     'crew_tractor_not_yours' => 'Yalnız öz traktorlarını təyin edə bilərsən.',
     'crew_sms' => ':company sizi Fermachi-də operator kimi əlavə etdi. Daxil olun: fermachi.com, "Şifrəni unutmusunuz?"',
+    'ai_action_expired' => 'Bu kartın vaxtı keçib. Köməkçidən yenisini istəyin.',
+    'ai_voice_failed' => 'Səsi tanımaq alınmadı. Yenə cəhd edin və ya yazın.',
+    'ai_trial_used' => 'Pulsuz həftədən artıq istifadə olunub.',
+    'ai_pro_required' => 'Köməkçi üçün Pro lazımdır.',
 ];

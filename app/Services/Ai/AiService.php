@@ -86,7 +86,8 @@ class AiService
             $lines = $farms->map(function ($f) {
                 $sectors = $f->sectors->pluck('name')->filter()->implode(', ');
                 $parts = array_filter([
-                    $f->name,
+                    // Köməkçi orders for a farm by its id.
+                    config('ai.agent_enabled') ? "{$f->name} (farm_id {$f->id})" : $f->name,
                     $f->region ? 'region '.(Cities::name($f->region, 'az') ?? $f->region) : null,
                     $f->size_hectares ? rtrim(rtrim((string) $f->size_hectares, '0'), '.').' ha' : null,
                     $sectors !== '' ? "farming: {$sectors}" : null,
@@ -305,13 +306,20 @@ class AiService
                     return [
                         'role' => $m->role,
                         'content' => [
-                            ['type' => 'text', 'text' => $m->content],
+                            ['type' => 'text', 'text' => (string) $m->content],
                             ['type' => 'image_url', 'image_url' => ['url' => $m->attachment_url]],
                         ],
                     ];
                 }
 
-                return ['role' => $m->role, 'content' => $m->content];
+                // The model sees what its cards said, so "confirm it" or
+                // "change the date" next turn refers to something real.
+                $content = (string) $m->content;
+                if ($m->role === 'assistant' && $m->cards()) {
+                    $content .= "\n\n[Cards shown under this reply: ".json_encode($this->cardNotes($m->cards()), JSON_UNESCAPED_UNICODE).']';
+                }
+
+                return ['role' => $m->role, 'content' => $content];
             })
             ->values()
             ->all();
@@ -327,10 +335,63 @@ class AiService
             }
         }
 
-        return array_merge(
-            [['role' => 'system', 'content' => $this->systemPrompt($conversation->user, $lastUserText)]],
-            $history,
-        );
+        $system = $this->systemPrompt($conversation->user, $lastUserText);
+        if (config('ai.agent_enabled')) {
+            $system .= $this->agentPrompt();
+        }
+
+        return array_merge([['role' => 'system', 'content' => $system]], $history);
+    }
+
+    /** A card as the model needs to remember it (no ids it could misuse). */
+    private function cardNotes(array $cards): array
+    {
+        return array_map(fn ($c) => array_filter([
+            'type' => $c['type'] ?? null,
+            'job_id' => $c['id'] ?? null,
+            'service' => $c['service']['slug'] ?? null,
+            'farm' => $c['farm']['name'] ?? null,
+            'hectares' => $c['hectares'] ?? null,
+            'window' => isset($c['window_start']) ? $c['window_start'].'..'.($c['window_end'] ?? '') : null,
+            'total' => $c['total'] ?? null,
+            'stage' => $c['stage'] ?? null,
+            'options' => $c['options'] ?? null,
+        ], fn ($v) => $v !== null), $cards);
+    }
+
+    /**
+     * Köməkçi: the tools and the one rule that matters most, that nothing is
+     * ordered or cancelled until the user taps the card's button.
+     */
+    protected function agentPrompt(): string
+    {
+        $now = now('Asia/Baku');
+
+        return "\n\nYOU ARE KÖMƏKÇİ, Fermachi's assistant, and you can act through tools.\n"
+            .'Today is '.$now->toDateString().' ('.$now->englishDayOfWeek.') in Baku. Resolve "bu gün", "sabah", '
+            ."\"bu həftə\", \"сегодня\", \"завтра\" and weekdays to real dates from this.\n"
+            ."TOOLS:\n"
+            ."- To order tractor work: call list_services (for the slug and price) and list_my_farms, then draft_order. "
+            .'If the user has exactly one farm, use it; if several and they did not say which, ask. If they have none, '
+            ."draft without farm_id (the card lets them pick the place on the map). One day means window_start = window_end; "
+            ."\"this week\" means today to Sunday. Ask only for what you cannot infer: the work, WHEN (never assume today: if the "
+            ."user gave no day, ask with buttons like bu gün / sabah / bu həftə), or the size when there is no farm.\n"
+            ."- \"Where is my tractor / when does it come / my order\": list_my_jobs, then ALWAYS get_job for the one meant "
+            ."(the newest unfinished one if the user did not say), so the user sees its status card; then one short sentence.\n"
+            ."- To cancel: draft_cancel. Mention any fee from the card.\n"            ."- Whenever you ask the user to choose or answer briefly (which farm, which work, which day, how many hectares, "
+            ."yes/no), call offer_choices with the answers as buttons and ask in one short sentence. Never list the options in text.\n"
+            ."RULES:\n"
+            ."- NEVER say an order was placed or a job cancelled. You only prepare it: say the card is ready and the user "
+            ."should check it and tap Təsdiqlə (or the same word in their language). It happens only when they tap.\n"
+            ."- Never invent prices, dates, jobs, operators or arrival times. Use only tool results. There is no live "
+            ."location of the tractor: say when the job is planned (start_date or the window), never \"on the way\" or minutes away.\n"
+            ."- When a card is shown, write ONE short sentence IN THE USER'S LANGUAGE (az: \"Hazırdır, yoxla və Təsdiqlə.\", "
+            ."ru: \"Готово, проверьте и нажмите Подтвердить.\", en: \"Ready, check it and tap Confirm.\") and nothing else: "
+            ."no prices, sizes or dates (the card shows them), no links, no lists.\n"
+            .'- Stages: open = waiting for a tractor owner to take it; needs_operator = taken, driver not set; awaiting_funding '
+            .'= the farmer must choose how to pay; awaiting_bank = bank transfer being checked; ready = all set, waiting for '
+            ."the day; in_progress = working; awaiting_confirmation = owner says done, farmer confirms; completed; cancelled.\n"
+            .'- Prices are AZN per hectare. Write money like "300 ₼".';
     }
 
     /**
@@ -352,25 +413,44 @@ class AiService
 
     /**
      * Streaming completion – invokes $onDelta($chunk) per token and returns the full text.
-     * Properly flushes the trailing SSE buffer so the reply never cuts off (the bug in the demo).
      */
     public function stream(AiConversation $conversation, callable $onDelta): string
     {
-        $response = $this->http()
-            ->withOptions(['stream' => true])
-            ->post('/chat/completions', [
-                'model' => config('ai.model'),
-                'temperature' => config('ai.temperature'),
-                'max_tokens' => config('ai.max_tokens'),
-                'stream' => true,
-                'messages' => $this->buildMessages($conversation),
-            ]);
+        return $this->streamMessages($this->buildMessages($conversation), $onDelta)['text'];
+    }
+
+    /**
+     * One streamed model round. Text arrives through $onDelta; tool calls
+     * (when $tools are offered) are assembled from their streamed fragments.
+     * Properly flushes the trailing SSE buffer so a reply never cuts off.
+     *
+     * @return array{text: string, tool_calls: list<array{id: string, name: string, arguments: string}>, finish_reason: ?string}
+     */
+    public function streamMessages(array $messages, callable $onDelta, ?array $tools = null): array
+    {
+        $payload = [
+            'model' => config('ai.model'),
+            'temperature' => config('ai.temperature'),
+            'max_tokens' => config('ai.max_tokens'),
+            'stream' => true,
+            'messages' => $messages,
+        ];
+        if ($tools) {
+            $payload['tools'] = $tools;
+        }
+
+        $response = $this->http()->withOptions(['stream' => true])->post('/chat/completions', $payload);
+        if ($response->failed()) {
+            throw new \RuntimeException('AI provider returned HTTP '.$response->status());
+        }
 
         $body = $response->toPsrResponse()->getBody();
         $buffer = '';
         $full = '';
+        $calls = [];
+        $finish = null;
 
-        $consume = function (string $line) use (&$full, $onDelta): bool {
+        $consume = function (string $line) use (&$full, &$calls, &$finish, $onDelta): bool {
             $line = trim($line);
             if ($line === '' || ! str_starts_with($line, 'data:')) {
                 return false;
@@ -379,31 +459,81 @@ class AiService
             if ($data === '[DONE]') {
                 return true; // stop
             }
-            $delta = data_get(json_decode($data, true), 'choices.0.delta.content');
+            $json = json_decode($data, true);
+            $delta = data_get($json, 'choices.0.delta.content');
             if ($delta !== null && $delta !== '') {
                 $full .= $delta;
                 $onDelta($delta);
             }
+            foreach ((array) data_get($json, 'choices.0.delta.tool_calls', []) as $tc) {
+                $i = (int) ($tc['index'] ?? 0);
+                $calls[$i] ??= ['id' => '', 'name' => '', 'arguments' => ''];
+                $calls[$i]['id'] .= (string) ($tc['id'] ?? '');
+                $calls[$i]['name'] .= (string) data_get($tc, 'function.name', '');
+                $calls[$i]['arguments'] .= (string) data_get($tc, 'function.arguments', '');
+            }
+            $finish = data_get($json, 'choices.0.finish_reason') ?? $finish;
 
             return false;
         };
 
-        while (! $body->eof()) {
+        $done = false;
+        while (! $done && ! $body->eof()) {
             $buffer .= $body->read(2048);
             while (($nl = strpos($buffer, "\n")) !== false) {
                 $line = substr($buffer, 0, $nl);
                 $buffer = substr($buffer, $nl + 1);
                 if ($consume($line)) {
-                    return $full;
+                    $done = true;
+                    break;
                 }
             }
         }
+        if (! $done) {
+            // Flush any remaining buffered line (no trailing newline).
+            $consume($buffer);
+        }
 
-        // Flush any remaining buffered line (no trailing newline) – this is the
-        // fix for replies that otherwise get truncated at the very end.
-        $consume($buffer);
+        ksort($calls);
+        $calls = array_values(array_map(
+            fn ($c, $i) => ['id' => $c['id'] !== '' ? $c['id'] : 'call_'.$i, 'name' => $c['name'], 'arguments' => $c['arguments']],
+            $calls, array_keys($calls),
+        ));
 
-        return $full;
+        return ['text' => $full, 'tool_calls' => array_values(array_filter($calls, fn ($c) => $c['name'] !== '')), 'finish_reason' => $finish];
+    }
+
+    /**
+     * A voice note to text, in the language spoken (az, ru or en). The audio
+     * is a WAV recorded by the client; it goes to the model and is not kept.
+     */
+    public function transcribe(string $wavBytes, ?string $hint = null): string
+    {
+        // The browser's live guess (often close, sometimes wrong words): the
+        // model hears the audio and fixes it, it does not just copy it.
+        $hintPart = $hint !== null && trim($hint) !== ''
+            ? [['type' => 'text', 'text' => 'A rough live transcript from the phone, which may have wrong words: "'
+                .mb_substr(trim($hint), 0, 500).'". Listen to the audio and write what was really said.']]
+            : [];
+        $res = $this->http()->post('/chat/completions', [
+            'model' => config('ai.transcribe_model'),
+            'temperature' => 0,
+            'max_tokens' => 400,
+            'messages' => [
+                ['role' => 'system', 'content' => 'You are a speech-to-text engine. Write down the words exactly as spoken, '
+                    .'in the SAME language they were spoken in. Never translate: Russian speech stays Russian (Cyrillic), English stays '
+                    .'English, Azerbaijani stays Azerbaijani with its own letters (ə, ğ, ı, ö, ş, ç, ü). The speaker is a farmer '
+                    .'talking about tractor work (şum, çizel, kultivasiya, səpin, dərmanlama, hektar, traktor, traktorçu, sahə). '
+                    .'Do not answer or summarise. '
+                    .'Reply with ONLY the transcript. If there is no speech, reply with nothing.'],
+                ['role' => 'user', 'content' => array_merge($hintPart, [
+                    ['type' => 'input_audio', 'input_audio' => ['data' => base64_encode($wavBytes), 'format' => 'wav']],
+                ])],
+            ],
+        ]);
+        $res->throw();
+
+        return trim((string) data_get($res->json(), 'choices.0.message.content', ''));
     }
 
     /**
@@ -418,9 +548,10 @@ class AiService
                 'temperature' => 0.2,
                 'max_tokens' => 24,
                 'messages' => [
-                    ['role' => 'system', 'content' => 'Generate a very short title (3 to 5 words, max 6) '
-                        .'that summarizes the topic of the user\'s message. Reply with ONLY the title – no '
-                        .'quotes, no surrounding or trailing punctuation. Use the same language as the message.'],
+                    ['role' => 'system', 'content' => 'Write a chat title of 2 to 5 words for the user\'s message, IN THE '
+                        .'LANGUAGE OF THE MESSAGE (Azerbaijani stays Azerbaijani, Russian stays Russian). Never translate it, '
+                        .'never describe it ("Azerbaijani message", "User asks"). Reply with ONLY the title, no quotes or punctuation. '
+                        .'Example: "Sabah 5 hektar şum lazımdır" -> Sabah şum sifarişi'],
                     ['role' => 'user', 'content' => $message],
                 ],
             ]);
@@ -428,6 +559,10 @@ class AiService
 
             $title = trim((string) data_get($res->json(), 'choices.0.message.content', ''));
             $title = trim($title, " \t\n\r\0\x0B\"'.,:;");
+            // A described or translated title is worse than none (the fallback is the message itself).
+            if (preg_match('/\b(message|user|asks|сообщение)\b/iu', $title) || str_contains($title, ':')) {
+                return null;
+            }
 
             return $title !== '' ? Str::limit($title, 60, '') : null;
         } catch (\Throwable $e) {

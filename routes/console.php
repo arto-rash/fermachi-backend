@@ -39,6 +39,8 @@ Artisan::command('bookings:expire-pending', function () {
 Schedule::command('bookings:expire-pending')->hourly();
 // Tractor jobs: reminders, lapsed invites, unfunded / operator-less cancels.
 Schedule::command('tractor-jobs:sweep')->hourly()->withoutOverlapping();
+// Köməkçi Pro: monthly renewals from the saved card, trial reminders.
+Schedule::command('ai:plan-sweep')->hourly()->withoutOverlapping();
 
 // Auctions (Hərrac): the minute tick is what actually closes a lot (a delayed
 // job closes on the second when the queue is healthy); the hourly sweep handles

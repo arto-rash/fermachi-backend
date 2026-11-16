@@ -74,12 +74,50 @@ class UnitedPaymentClient
         );
     }
 
+    /**
+     * The status to settle on. The plain status call answers `status: "00"`
+     * for a pending order and an approved one alike (the outcome is only in
+     * `orderStatus`); the detailed one gives `status` (Pending | APPROVED |
+     * DECLINED…) plus `isSuccess`, checked against the test VPOS on 13 Nov 2026.
+     */
+    public function statusDetailedByTrxId(int|string $transactionId): array
+    {
+        return $this->result(
+            $this->post('/transactions/transaction-status-by-trx-id-detailed', ['transactionId' => $transactionId]),
+            'transaction-status-detailed',
+        );
+    }
+
     public function refund(int|string $transactionId, float $amount): array
     {
         return $this->result(
             $this->post('/transactions/refund', ['transactionId' => $transactionId, 'amount' => (string) $amount]),
             'refund',
         );
+    }
+
+    /**
+     * Cards saved for a member (a checkout with addCard: true saves one).
+     *
+     * @return list<array{cardUID: string, maskedPan: ?string, brand: ?string}>
+     */
+    public function customerCards(int|string $memberId): array
+    {
+        $res = $this->result($this->post('/KapitalBank/GetCustomerCards', ['memberId' => (string) $memberId]), 'customer-cards');
+
+        return array_values(array_filter($res, fn ($c) => is_array($c) && ! empty($c['cardUID'])));
+    }
+
+    /** Charge a saved card with no customer present (subscription renewals). */
+    public function purchaseWithSavedCard(string $cardUid, float $amount, string $clientOrderId, int|string $memberId, string $description): array
+    {
+        return $this->result($this->post('/transactions/purchase-with-saved-card-recurring', [
+            'cardUid' => $cardUid,
+            'amount' => $amount,
+            'clientOrderId' => $clientOrderId,
+            'memberId' => (string) $memberId,
+            'description' => $description,
+        ]), 'purchase-saved-card');
     }
 
     // --- Apple / Google Pay (token payments, non-decrypted) ---------------

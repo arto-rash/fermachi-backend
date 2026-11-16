@@ -9,8 +9,9 @@ use App\Http\Controllers\Api\AdminInboxController;
 use App\Http\Controllers\Api\AdminListingController;
 use App\Http\Controllers\Api\AdminStatsController;
 use App\Http\Controllers\Api\AdminTractorController;
+use App\Http\Controllers\Api\AiActionController;
 use App\Http\Controllers\Api\AiConversationController;
-use App\Http\Controllers\Api\AiSubscriptionController;
+use App\Http\Controllers\Api\AiPlanController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BannerController;
 use App\Http\Controllers\Api\BillingController;
@@ -269,11 +270,19 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // FermachiAI — saved AI chats per user
     Route::get('ai/usage', [AiConversationController::class, 'usage']);
-    // AI PAYWALL (removed): FermachiAI is free since 21 Oct 2026.
-    // Route::post('ai/subscribe', [AiSubscriptionController::class, 'subscribe']);
+    // Köməkçi Pro: free week once, then a monthly card subscription.
+    Route::get('ai/plan', [AiPlanController::class, 'show']);
+    Route::post('ai/plan/trial', [AiPlanController::class, 'trial']);
+    Route::post('ai/plan/subscribe', [AiPlanController::class, 'subscribe'])->middleware('verified');
+    Route::post('ai/plan/cancel', [AiPlanController::class, 'cancel']);
+    Route::post('ai/plan/resume', [AiPlanController::class, 'resume']);
 
     // Billing — read-only charge history (#6).
     Route::get('billing', [BillingController::class, 'index']);
+    // Köməkçi: run an order or cancellation the assistant prepared (a card's
+    // Təsdiqlə). Ordering needs a confirmed phone, as on the order form.
+    Route::post('ai/actions/{id}/confirm', [AiActionController::class, 'confirm'])->middleware('verified')->whereUuid('id');
+    Route::post('ai/transcribe', [AiConversationController::class, 'transcribe']);
     Route::get('ai/conversations', [AiConversationController::class, 'index']);
     Route::post('ai/conversations', [AiConversationController::class, 'store']);
     Route::get('ai/conversations/{conversation}', [AiConversationController::class, 'show']);

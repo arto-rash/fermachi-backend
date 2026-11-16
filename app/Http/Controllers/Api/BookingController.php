@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Actions\Bookings\CancelBooking;
 use App\Enums\BookingKind;
 use App\Enums\BookingStatus;
 use App\Enums\ListingStatus;
@@ -603,57 +604,11 @@ class BookingController extends Controller
         $booking->customer?->notify(new BookingCompletedNotification($booking));
     }
 
-    public function cancel(Request $request, Booking $booking): BookingResource
+    public function cancel(Request $request, Booking $booking, CancelBooking $cancel): BookingResource
     {
         $this->authorize('cancel', $booking);
 
-        // Late cancellation of a committed job costs a fee (% of the agreed
-        // price). Pending requests and early cancellations are free.
-        $fee = null;
-        if ($booking->status !== BookingStatus::Pending && $booking->agreed_price !== null) {
-            $deadline = $booking->cancellationDeadline();
-            if ($deadline !== null && now()->gt($deadline)) {
-                $percent = $booking->isTractorJob()
-                    ? (float) config('marketplace.tractor.late_cancel_fee_percent', 15)
-                    : (float) config('marketplace.late_cancel_fee_percent', 15);
-                $fee = round((float) $booking->agreed_price * $percent / 100, 2);
-            }
-        }
-
-        $booking->update([
-            'status' => BookingStatus::Cancelled->value,
-            'cancelled_at' => now(),
-            'cancellation_reason' => $request->input('reason'),
-            'cancellation_fee' => $fee,
-        ]);
-
-        if (! $booking->isOrder()
-            && $booking->listing
-            && $booking->listing->status === ListingStatus::Busy) {
-            $booking->listing->update(['status' => ListingStatus::Available->value]);
-        }
-
-        // Refund any escrow held for this booking — the buyer gets their money
-        // back. A late-cancellation fee (if owed) is settled separately.
-        foreach ($booking->payments()->where('status', PaymentStatus::Held->value)->get() as $payment) {
-            $this->gateway->refund($payment);
-        }
-
-        $booking->load(self::RELATIONS);
-        if ($booking->isTractorJob()) {
-            // Offers and invites close with it; whoever works it is told.
-            $this->tractor->voidPendingTransfers($booking);
-            $booking->load('payments');
-            $this->tractor->closeLeftovers($booking);
-            $this->tractor->notify([$booking->provider, $booking->operator], 'tractor_cancelled', $booking);
-
-            return BookingResource::make($booking);
-        }
-        if ($booking->provider_id) {
-            $booking->provider?->notify(new BookingCancelledNotification($booking));
-        }
-
-        return BookingResource::make($booking);
+        return BookingResource::make($cancel->handle($booking, $request->input('reason'), self::RELATIONS));
     }
 
     public function review(StoreReviewRequest $request, Booking $booking): JsonResponse

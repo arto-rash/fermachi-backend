@@ -27,7 +27,8 @@ class AiChatTest extends TestCase
     {
         parent::setUp();
         $this->seed(RoleSeeder::class);
-        $this->user = User::factory()->create();
+        // Köməkçi needs the free week or Pro; these tests are about the chat.
+        $this->user = User::factory()->create(['ai_premium_until' => now()->addDays(7), 'ai_trial_started_at' => now()]);
         $this->user->assignRole(UserRole::Member->value);
     }
 
@@ -225,7 +226,7 @@ class AiChatTest extends TestCase
             ->assertJsonPath('limit', 10);
     }
 
-    public function test_ai_is_free_with_only_a_quiet_daily_cap(): void
+    public function test_a_daily_cap_guards_the_model_bill(): void
     {
         $this->fakeAi();
         Queue::fake();
@@ -233,17 +234,15 @@ class AiChatTest extends TestCase
         Sanctum::actingAs($this->user);
 
         $conv = AiConversation::create(['user_id' => $this->user->id]);
-        // Last month's messages don't count; there is no monthly quota or paywall.
+        // Earlier days' messages don't count.
         for ($i = 0; $i < 20; $i++) {
             $conv->messages()->create(['role' => 'user', 'content' => "old{$i}"])->forceFill(['created_at' => now()->subDays(2)])->save();
         }
-        $this->getJson('/api/auth/me')->assertOk()->assertJsonMissingPath('data.ai_free_remaining')->assertJsonMissingPath('data.ai_premium_active');
-        $this->postJson('/api/ai/subscribe')->assertNotFound();
 
         for ($i = 0; $i < 3; $i++) {
             $this->postJson("/api/ai/conversations/{$conv->id}/messages", ['content' => "q{$i}"])->assertStatus(202);
         }
-        // Past the daily cap: 429 with a plain message, no offer.
+        // Past the daily cap: 429 with a plain message.
         $this->postJson("/api/ai/conversations/{$conv->id}/messages", ['content' => 'one more'])
             ->assertStatus(429)
             ->assertJsonPath('message', __('messages.ai_daily_limit'));

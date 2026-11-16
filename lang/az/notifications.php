@@ -183,4 +183,11 @@ return [
         'title' => 'Lotu dərhal aldınız',
         'body' => '":title" :price :currency-ə sizindir. :days gün ərzində ödəyin.',
     ],
+    'ai' => [
+        'ai_trial_ending' => ['title' => 'Pulsuz həftə sabah bitir', 'body' => 'Köməkçi ilə davam etmək üçün Pro-ya keç. İlk ay :price ₼.'],
+        'ai_trial_ended' => ['title' => 'Pulsuz həftə bitdi', 'body' => 'Köməkçi Pro ilə davam et. İlk ay :price ₼.'],
+        'ai_pro_renewed' => ['title' => 'Köməkçi Pro yeniləndi', 'body' => 'Kartından :amount ₼ çıxıldı. Növbəti ay aktivdir.'],
+        'ai_pro_payment_failed' => ['title' => 'Ödəniş alınmadı', 'body' => 'Kartdan :amount ₼ çıxmadı. Pro bir neçə gün açıqdır, kartı yoxla.'],
+        'ai_pro_ended' => ['title' => 'Köməkçi Pro bitdi', 'body' => 'Yenidən qoşulmaq üçün Köməkçini aç.'],
+    ],
 ];

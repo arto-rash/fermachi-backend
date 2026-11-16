@@ -23,6 +23,9 @@ class AiReplyDelta implements ShouldBroadcastNow
         public int $userId,
         public int $conversationId,
         public string $content,
+        // 'delta' = reply text; 'status' = the tool Köməkçi is running now
+        // (content is its name), shown as "checking your jobs…".
+        public string $type = 'delta',
     ) {}
 
     /** @return array<int, Channel> */
@@ -41,7 +44,7 @@ class AiReplyDelta implements ShouldBroadcastNow
     {
         return [
             'conversation_id' => $this->conversationId,
-            'type' => 'delta',
+            'type' => $this->type,
             'content' => $this->content,
         ];
     }

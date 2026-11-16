@@ -60,18 +60,42 @@ class UnitedPaymentTest extends TestCase
         ]);
     }
 
-    /** Fake the United Payment API. `$status` is what a status/refund check returns. */
+    /**
+     * Fake the United Payment API with the shapes the test VPOS really returns
+     * (13 Nov 2026). `$status` is the detailed status (APPROVED | Pending |
+     * DECLINED) and the refund outcome. The plain status call answers "00"
+     * whatever the outcome, so it is faked that way to prove it is never used.
+     */
     private function fakeUnited(string $status = 'APPROVED'): void
     {
+        $ok = $status === 'APPROVED';
         Http::fake([
             '*/auth/' => Http::response(['token' => 'fake.jwt.token'], 200),
             '*/transactions/checkout' => Http::response([
                 'clientOrderId' => 'ref', 'status' => 'Pending', 'transactionType' => 'Purchase',
                 'transactionId' => 107770, 'url' => 'https://txpgtst.kapitalbank.az/flex?id=22601&password=h1',
             ], 200),
-            '*/transaction-status-by-trx-id' => Http::response(['status' => $status, 'transactionId' => 107770], 200),
+            '*/transaction-status-by-trx-id-detailed' => Http::response([
+                'bankOrderId' => '297693', 'status' => $status, 'isReversed' => false, 'refundAmount' => 0,
+                'isSuccess' => $ok, 'transactionId' => 107770, 'amount' => 300,
+            ], 200),
+            '*/transaction-status-by-trx-id' => Http::response(['bankOrderId' => '297693', 'status' => '00', 'orderStatus' => $status], 200),
             '*/transactions/refund' => Http::response(['status' => $status, 'transaction' => 123, 'message' => 'Successful'], 200),
         ]);
+    }
+
+    public function test_an_unpaid_checkout_stays_processing(): void
+    {
+        // What United answered for a checkout nobody had paid yet.
+        $this->fakeUnited('Pending');
+        [, $paymentId] = $this->fundViaUnited();
+
+        Sanctum::actingAs($this->customer);
+        $this->postJson("/api/payments/$paymentId/confirm")
+            ->assertOk()
+            ->assertJsonPath('data.status', PaymentStatus::Processing->value);
+        $this->postJson('/api/payments/united/webhook', ['transactionId' => 107770])->assertOk();
+        $this->assertSame(PaymentStatus::Processing->value, Payment::find($paymentId)->status->value);
     }
 
     /** Accept at the listed price (300), then start funding via United Payment. */

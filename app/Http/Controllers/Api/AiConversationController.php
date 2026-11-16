@@ -7,9 +7,11 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\AiConversationResource;
 use App\Jobs\GenerateAiReply;
 use App\Models\AiConversation;
+use App\Services\Ai\AiPlan;
 use App\Services\Ai\AiService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Str;
 
@@ -89,11 +91,11 @@ class AiConversationController extends Controller
             'attachment_url' => ['nullable', 'url', 'max:2048'],
         ]);
 
-        // FermachiAI is free (21 Oct 2026: the paywall was a leftover idea, AI
-        // PAYWALL (removed)). A quiet daily cap only guards the model bill
-        // against one account running away; it is never offered as an upgrade.
+        // Köməkçi needs the free week or Pro (402: the client shows the Pro
+        // screen). A daily cap guards the model bill against one account.
         $user = $request->user();
-        if ($user->aiMessagesToday() >= (int) config('ai.daily_cap', 100)) {
+        abort_if(app(AiPlan::class)->access($user) === 'none', 402, __('messages.ai_pro_required'));
+        if ($user->aiMessagesToday() >= (int) config('ai.daily_cap', 50)) {
             abort(429, __('messages.ai_daily_limit'));
         }
 
@@ -116,6 +118,36 @@ class AiConversationController extends Controller
         return response()->json([
             'conversation' => AiConversationResource::make($conversation->fresh()->loadCount('messages')),
         ], 202);
+    }
+
+    /**
+     * Hold-to-talk: a short WAV voice note becomes text, which the client
+     * sends as a normal message. The audio is not stored.
+     */
+    public function transcribe(Request $request): JsonResponse
+    {
+        $request->validate([
+            // ~60 s of 16 kHz mono 16-bit WAV is about 1.9 MB.
+            'audio' => ['required', 'file', 'max:3072', 'mimetypes:audio/wav,audio/x-wav,audio/wave,audio/vnd.wave'],
+            // What the browser heard live, to be corrected against the audio.
+            'hint' => ['nullable', 'string', 'max:1000'],
+        ]);
+        $user = $request->user();
+        abort_if(app(AiPlan::class)->access($user) === 'none', 402, __('messages.ai_pro_required'));
+        $key = 'ai-transcribe:'.$user->id.':'.now()->toDateString();
+        if ((int) Cache::get($key, 0) >= (int) config('ai.transcribe_daily_cap', 60)) {
+            abort(429, __('messages.ai_daily_limit'));
+        }
+        Cache::put($key, (int) Cache::get($key, 0) + 1, now()->endOfDay());
+
+        try {
+            $text = $this->ai->transcribe((string) file_get_contents($request->file('audio')->getRealPath()), $request->input('hint'));
+        } catch (\Throwable $e) {
+            report($e);
+            abort(503, __('messages.ai_voice_failed'));
+        }
+
+        return response()->json(['text' => $text]);
     }
 
     protected function authorizeOwner(Request $request, AiConversation $conversation): void
