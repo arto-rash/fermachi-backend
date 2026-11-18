@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AdminAiController;
 use App\Http\Controllers\Api\AdminBannerController;
 use App\Http\Controllers\Api\AdminBookingController;
 use App\Http\Controllers\Api\AdminController;
@@ -343,6 +344,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('payments', [AdminController::class, 'payments']);
         // A bank transfer reached our account: the job is funded.
         Route::patch('payments/{payment}/received', [AdminBookingController::class, 'paymentReceived']);
+        // Köməkçi: who uses it, free weeks, Pro and its payments.
+        Route::get('ai/summary', [AdminAiController::class, 'summary']);
+        Route::get('ai/users', [AdminAiController::class, 'users']);
         Route::get('stats', [AdminController::class, 'stats']);
         Route::get('stats/traffic', [AdminStatsController::class, 'traffic']);
         if (config('marketplace.market_enabled')) { // MARKET (disabled) unless MARKET_ENABLED=true

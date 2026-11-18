@@ -43,7 +43,7 @@ class ListingPremiumController extends Controller
             'payout_amount' => 0,
             'currency' => $currency,
             'method' => PaymentMethod::Card->value,
-            'provider' => config('app.payment_provider', env('PAYMENT_PROVIDER', 'stub')),
+            'provider' => config('app.payment_provider'),
             'provider_reference' => 'stub_'.Str::random(16),
             'status' => PaymentStatus::Completed->value,
             'processed_at' => now(),

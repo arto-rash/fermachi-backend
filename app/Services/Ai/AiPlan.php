@@ -180,7 +180,7 @@ class AiPlan
         $providerRef = null;
         $response = null;
 
-        if ($sub->card_uid && config('app.payment_provider', env('PAYMENT_PROVIDER', 'stub')) === 'united') {
+        if ($sub->card_uid && config('app.payment_provider') === 'united') {
             try {
                 $response = app(UnitedPaymentClient::class)->purchaseWithSavedCard($sub->card_uid, $amount, $ref, $user->id, 'Köməkçi Pro');
                 $approved = strtolower((string) ($response['status'] ?? '')) === 'approved';
@@ -229,7 +229,7 @@ class AiPlan
     /** The card United saved for this member at checkout, newest last. */
     private function savedCard(User $user): ?array
     {
-        if (config('app.payment_provider', env('PAYMENT_PROVIDER', 'stub')) !== 'united') {
+        if (config('app.payment_provider') !== 'united') {
             return ['cardUID' => 'stub-card-'.$user->id, 'maskedPan' => '416973******6542'];
         }
         try {

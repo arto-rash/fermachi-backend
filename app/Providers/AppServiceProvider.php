@@ -50,7 +50,7 @@ class AppServiceProvider extends ServiceProvider
         });
 
         $this->app->bind(PaymentGateway::class, function ($app) {
-            $online = match (config('app.payment_provider', env('PAYMENT_PROVIDER', 'stub'))) {
+            $online = match (config('app.payment_provider')) {
                 'united' => new UnitedPaymentGateway($app->make(UnitedPaymentClient::class)),
                 default => new StubPaymentGateway,
             };

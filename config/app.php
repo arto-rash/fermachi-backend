@@ -29,6 +29,14 @@ return [
     'env' => env('APP_ENV', 'production'),
 
     /*
+    | Card payments: 'united' (United Payment) or 'stub' (approves without
+    | charging; local and tests only). Read it as config('app.payment_provider'):
+    | env() returns null once the config is cached (production), which used to
+    | fall back to the stub silently.
+    */
+    'payment_provider' => env('PAYMENT_PROVIDER', 'stub'),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Debug Mode
     |--------------------------------------------------------------------------

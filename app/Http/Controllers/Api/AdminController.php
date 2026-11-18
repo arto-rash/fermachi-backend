@@ -553,6 +553,12 @@ class AdminController extends Controller
                 $query->where($field, $request->string($field)->toString());
             }
         }
+        // Köməkçi Pro payments carry metadata.purpose; everything else is a job's.
+        if ($request->input('purpose') === 'ai') {
+            $query->where('metadata->purpose', 'ai_subscription');
+        } elseif ($request->input('purpose') === 'booking') {
+            $query->where(fn ($w) => $w->whereNull('metadata->purpose')->orWhere('metadata->purpose', '!=', 'ai_subscription'));
+        }
         if ($request->filled('q')) {
             $q = '%'.$request->string('q').'%';
             $query->where(fn ($w) => $w->where('reference', 'ilike', $q)

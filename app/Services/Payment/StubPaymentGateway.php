@@ -10,6 +10,12 @@ class StubPaymentGateway implements PaymentGateway
 {
     public function charge(Payment $payment): Payment
     {
+        // It approves without charging anyone. In production that means a free
+        // Pro or an unpaid job, so a missing provider setting fails loudly.
+        if (app()->isProduction()) {
+            throw new \RuntimeException('StubPaymentGateway used in production: set PAYMENT_PROVIDER=united.');
+        }
+
         // The provider's payout is the authoritative net from the booking
         // (transaction value minus the seller commission). The platform's cut is
         // whatever the buyer paid above that – i.e. the seller commission (the

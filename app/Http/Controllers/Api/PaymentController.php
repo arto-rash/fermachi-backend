@@ -58,7 +58,7 @@ class PaymentController extends Controller
             'amount' => $request->input('amount'),
             'currency' => $request->input('currency', $booking->currency ?? 'AZN'),
             'method' => $method,
-            'provider' => $offline ?? config('app.payment_provider', env('PAYMENT_PROVIDER', 'stub')),
+            'provider' => $offline ?? config('app.payment_provider'),
             'provider_reference' => $request->input('provider_reference'),
             'status' => PaymentStatus::Pending->value,
             'metadata' => $booking->isTractorJob() ? ['purpose' => $booking->status === BookingStatus::Cancelled ? 'cancellation_fee' : 'booking_payment'] : null,
