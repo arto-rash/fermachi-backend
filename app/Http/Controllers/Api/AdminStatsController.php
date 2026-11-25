@@ -87,7 +87,7 @@ class AdminStatsController extends Controller
                     COUNT(DISTINCT visitor_id) FILTER (WHERE type IN (?, ?)) AS visitors,
                     COUNT(*) FILTER (WHERE type = ?) AS listing_views
              FROM metric_events
-             WHERE created_at >= ? AND created_at < ?
+             WHERE created_at >= ? AND created_at < ? AND ".MetricEvent::REAL_SQL."
              GROUP BY 1
              ORDER BY 1",
             [
@@ -126,7 +126,7 @@ class AdminStatsController extends Controller
                         COUNT(DISTINCT visitor_id) FILTER (WHERE type IN (?, ?)) AS visitors,
                         COUNT(*) FILTER (WHERE type = ?) AS listing_views
                  FROM metric_events
-                 WHERE created_at >= ? AND created_at < ?',
+                 WHERE created_at >= ? AND created_at < ? AND '.MetricEvent::REAL_SQL,
                 [
                     MetricEvent::TYPE_VISIT,
                     MetricEvent::TYPE_VISIT,
@@ -147,13 +147,13 @@ class AdminStatsController extends Controller
         // Who is on right now, split by client (unique devices per platform).
         $presence = [MetricEvent::TYPE_VISIT, MetricEvent::TYPE_HEARTBEAT];
         $liveSince = now()->subMinutes(self::LIVE_MINUTES);
-        $liveByPlatform = MetricEvent::query()
+        $liveByPlatform = MetricEvent::query()->real()
             ->whereIn('type', $presence)
             ->where('created_at', '>=', $liveSince)
             ->selectRaw("COALESCE(platform, 'unknown') AS platform, COUNT(DISTINCT visitor_id) AS count")
             ->groupBy('platform')
             ->pluck('count', 'platform');
-        $liveTotal = MetricEvent::query()
+        $liveTotal = MetricEvent::query()->real()
             ->whereIn('type', $presence)
             ->where('created_at', '>=', $liveSince)
             ->distinct('visitor_id')
@@ -177,7 +177,7 @@ class AdminStatsController extends Controller
             'totals' => $totalsBetween($start, $end),
             'prev' => $totalsBetween($prevStart, $start),
             // Where this period's visits came from (the pie).
-            'by_platform' => MetricEvent::query()
+            'by_platform' => MetricEvent::query()->real()
                 ->where('type', MetricEvent::TYPE_VISIT)
                 ->whereBetween('created_at', [$start->utc(), $end->utc()])
                 ->selectRaw("COALESCE(platform, 'unknown') AS platform, COUNT(*) AS count")
@@ -202,7 +202,7 @@ class AdminStatsController extends Controller
         ]);
         $tz = config('marketplace.stats_timezone');
 
-        $query = MetricEvent::query()->where('metric_events.type', MetricEvent::TYPE_VISIT);
+        $query = MetricEvent::query()->real()->where('metric_events.type', MetricEvent::TYPE_VISIT);
         if (isset($data['from'], $data['to'])) {
             $query->whereBetween('metric_events.created_at', [
                 CarbonImmutable::createFromFormat('Y-m-d', $data['from'], $tz)->startOfDay()->utc(),

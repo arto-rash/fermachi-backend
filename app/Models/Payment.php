@@ -65,6 +65,13 @@ class Payment extends Model
         });
     }
 
+    /** Not paid or received by a test account (admin counts and exports). */
+    public function scopeReal(\Illuminate\Database\Eloquent\Builder $q): \Illuminate\Database\Eloquent\Builder
+    {
+        return $q->where(fn ($w) => $w->whereNull($q->qualifyColumn('payer_id'))->orWhereNotIn($q->qualifyColumn('payer_id'), User::testIds()))
+            ->where(fn ($w) => $w->whereNull($q->qualifyColumn('payee_id'))->orWhereNotIn($q->qualifyColumn('payee_id'), User::testIds()));
+    }
+
     public function isOffline(): bool
     {
         return in_array($this->provider, [self::PROVIDER_CASH, self::PROVIDER_BANK], true);

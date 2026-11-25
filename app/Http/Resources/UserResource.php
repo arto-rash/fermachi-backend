@@ -42,6 +42,8 @@ class UserResource extends JsonResource
             'operator_status' => $this->operator_status?->value ?? 'none',
             // Late withdrawals from tractor jobs, for admins.
             'tractor_strikes' => $this->when($request->user()?->isAdmin() ?? false, fn () => (int) $this->tractor_strikes),
+            // Staff/test account: left out of admin counts and exports.
+            'is_test' => $this->when($request->user()?->isAdmin() ?? false, fn () => (bool) $this->is_test),
             'owner_rejection_reason' => $this->when($request->user()?->id === $this->id || $request->user()?->isAdmin(), fn () => $this->owner_rejection_reason),
             'operator_rejection_reason' => $this->when($request->user()?->id === $this->id || $request->user()?->isAdmin(), fn () => $this->operator_rejection_reason),
             'can_sell_goods' => $this->canSellGoods(),

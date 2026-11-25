@@ -47,6 +47,19 @@ class MetricEvent extends Model
     }
 
     /** The signed-in member behind the event, when there was one. */
+    /**
+     * SQL condition on `metric_events` leaving out test accounts' devices: any
+     * device that was ever signed in as one, before or after the sign-in.
+     */
+    public const REAL_SQL = "(metric_events.visitor_id IS NULL OR metric_events.visitor_id NOT IN (
+        SELECT t.visitor_id FROM metric_events t JOIN users u ON u.id = t.user_id
+        WHERE u.is_test AND t.visitor_id IS NOT NULL))";
+
+    public function scopeReal(\Illuminate\Database\Eloquent\Builder $q): \Illuminate\Database\Eloquent\Builder
+    {
+        return $q->whereRaw(self::REAL_SQL);
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

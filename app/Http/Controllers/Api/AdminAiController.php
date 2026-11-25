@@ -29,7 +29,9 @@ class AdminAiController extends Controller
     public function summary(): JsonResponse
     {
         $now = now();
-        $questions = fn ($since) => AiMessage::query()->where('role', 'user')->where('created_at', '>=', $since)->count();
+        $questions = fn ($since) => AiMessage::query()->where('role', 'user')->where('created_at', '>=', $since)
+            ->whereHas('conversation', fn ($c) => $c->whereNotIn('user_id', User::testIds()))->count();
+        $subs = fn () => AiSubscription::query()->whereNotIn('user_id', User::testIds());
         $revenue = fn ($since = null) => (float) $this->proPayments()
             ->where('status', PaymentStatus::Completed->value)
             ->when($since, fn ($q) => $q->where('processed_at', '>=', $since))
@@ -38,15 +40,15 @@ class AdminAiController extends Controller
         return response()->json(['data' => [
             'users' => $this->aiUsers()->count(),
             'trials' => [
-                'started' => User::whereNotNull('ai_trial_started_at')->count(),
-                'last_7_days' => User::where('ai_trial_started_at', '>=', $now->copy()->subDays(7))->count(),
-                'active' => $this->withAccess(User::query(), 'trial')->count(),
+                'started' => User::real()->whereNotNull('ai_trial_started_at')->count(),
+                'last_7_days' => User::real()->where('ai_trial_started_at', '>=', $now->copy()->subDays(7))->count(),
+                'active' => $this->withAccess(User::query()->real(), 'trial')->count(),
             ],
             'pro' => [
-                'active' => $this->withAccess(User::query(), 'pro')->count(),
-                'cancelling' => AiSubscription::where('status', AiSubscription::CANCELED)->where('current_period_end', '>', $now)->count(),
-                'past_due' => AiSubscription::where('status', AiSubscription::PAST_DUE)->count(),
-                'ended' => AiSubscription::where(fn ($q) => $q->where('status', AiSubscription::EXPIRED)
+                'active' => $this->withAccess(User::query()->real(), 'pro')->count(),
+                'cancelling' => $subs()->where('status', AiSubscription::CANCELED)->where('current_period_end', '>', $now)->count(),
+                'past_due' => $subs()->where('status', AiSubscription::PAST_DUE)->count(),
+                'ended' => $subs()->where(fn ($q) => $q->where('status', AiSubscription::EXPIRED)
                     ->orWhere(fn ($w) => $w->where('status', AiSubscription::CANCELED)->where('current_period_end', '<=', $now)))->count(),
             ],
             'revenue' => [
@@ -117,7 +119,7 @@ class AdminAiController extends Controller
 
     private function aiUsers(): Builder
     {
-        return User::query()->withTrashed()->where(fn ($w) => $w
+        return User::query()->withTrashed()->real()->where(fn ($w) => $w
             ->whereNotNull('ai_trial_started_at')
             ->orWhereHas('aiConversations')
             ->orWhereHas('aiSubscription'));
@@ -126,7 +128,7 @@ class AdminAiController extends Controller
     /** Pro payments (first month and renewals), never tractor payments. */
     private function proPayments()
     {
-        return Payment::query()->where('metadata->purpose', 'ai_subscription');
+        return Payment::query()->real()->where('metadata->purpose', 'ai_subscription');
     }
 
     /** Same rule as AiPlan::access(), as a query. */

@@ -78,10 +78,12 @@ class AdminController extends Controller
         $status = $request->string('status')->toString()
             ?: ($request->string('deleted')->toString() === 'only' ? 'inactive' : 'active');
 
+        // Staff and test accounts sit in their own tab, out of every other count.
         match ($status) {
-            'inactive' => $query->where(fn ($w) => $w->whereNotNull('deleted_at')->orWhere('is_active', false)),
-            'all' => null,
-            default => $query->whereNull('deleted_at')->where('is_active', true),
+            'test' => $query->where('is_test', true),
+            'inactive' => $query->real()->where(fn ($w) => $w->whereNotNull('deleted_at')->orWhere('is_active', false)),
+            'all' => $query->real(),
+            default => $query->real()->whereNull('deleted_at')->where('is_active', true),
         };
 
         if ($request->filled('role')) {
@@ -268,6 +270,19 @@ class AdminController extends Controller
         return $out;
     }
 
+    /** Mark or unmark a staff/test account (out of counts, stats and exports). */
+    public function markTest(Request $request, User $user): UserResource
+    {
+        $data = $request->validate(['is_test' => ['required', 'boolean']]);
+        $user->forceFill(['is_test' => $data['is_test']])->save();
+        Cache::forget('admin.stats.v8');
+
+        AdminAudit::record($request->user(), AdminAction::UserUpdated, AdminAudit::USER, $user->id, $user->name,
+            ['changes' => ['is_test' => $data['is_test']]]);
+
+        return UserResource::make($user->load('roles'));
+    }
+
     public function suspendUser(Request $request, User $user): UserResource
     {
         $user->update([
@@ -315,6 +330,8 @@ class AdminController extends Controller
         if ($request->boolean('attention')) {
             $query = AdminInbox::bookingsNeedingAttention()->with(['customer.roles', 'provider.roles', 'listing', 'category']);
         }
+        // Test accounts' jobs stay out of the list, its counts and the exports.
+        $query->real();
         if ($request->filled('status')) {
             $query->where('status', $request->string('status'));
         }
@@ -546,7 +563,8 @@ class AdminController extends Controller
 
     public function payments(Request $request): AnonymousResourceCollection
     {
-        $query = Payment::query()->with(['booking', 'payer', 'payee']);
+        // Test accounts' payments stay out of the list, the totals and the exports.
+        $query = Payment::query()->real()->with(['booking', 'payer', 'payee']);
 
         foreach (['method', 'booking_id'] as $field) {
             if ($request->filled($field)) {
@@ -623,20 +641,22 @@ class AdminController extends Controller
         // refresh-heavy admin page doesn't hammer Postgres on every load.
         // Bump the version whenever a figure below changes meaning, or the old
         // value keeps being served for another five minutes and reads as a bug.
-        $stats = Cache::remember('admin.stats.v7', now()->addMinutes(5), fn () => [
+        $stats = Cache::remember('admin.stats.v8', now()->addMinutes(5), fn () => [
             // Live accounts only. Counting suspended and deleted ones alongside
             // them made "İstifadəçilər" a number nobody could act on.
             'users' => [
-                'total' => User::query()->where('is_active', true)->count(),
-                'members' => User::role(UserRole::Member->value)->where('is_active', true)->count(),
+                'total' => User::query()->real()->where('is_active', true)->count(),
+                'members' => User::role(UserRole::Member->value)->real()->where('is_active', true)->count(),
                 // From the whole table, not from whichever page the admin is
                 // looking at: counting the rows on screen showed 0 admins the
                 // moment you opened the Inactive tab.
-                'admins' => User::role(UserRole::Admin->value)->where('is_active', true)->count(),
+                'admins' => User::role(UserRole::Admin->value)->real()->where('is_active', true)->count(),
+                // Staff and test accounts: their own tab, out of every figure above.
+                'test' => User::query()->withTrashed()->where('is_test', true)->count(),
                 'providers' => Listing::query()->native()->distinct('provider_id')->count('provider_id'),
-                'suspended' => User::whereNotNull('suspended_at')->count(),
+                'suspended' => User::real()->whereNotNull('suspended_at')->count(),
                 // Suspended or deleted, i.e. what the "Inactive" tab holds.
-                'inactive' => User::query()->withTrashed()
+                'inactive' => User::query()->withTrashed()->real()
                     ->where(fn ($w) => $w->whereNotNull('deleted_at')->orWhere('is_active', false))
                     ->count(),
             ],
@@ -655,23 +675,23 @@ class AdminController extends Controller
                 'external' => Listing::query()->external()->available()->count(),
             ],
             'bookings' => [
-                'total' => Booking::count(),
-                'pending' => Booking::where('status', BookingStatus::Pending->value)->count(),
-                'accepted' => Booking::where('status', BookingStatus::Accepted->value)->count(),
-                'in_progress' => Booking::where('status', BookingStatus::InProgress->value)->count(),
-                'completed' => Booking::where('status', BookingStatus::Completed->value)->count(),
-                'cancelled' => Booking::where('status', BookingStatus::Cancelled->value)->count(),
-                'by_kind' => Booking::query()
+                'total' => Booking::real()->count(),
+                'pending' => Booking::real()->where('status', BookingStatus::Pending->value)->count(),
+                'accepted' => Booking::real()->where('status', BookingStatus::Accepted->value)->count(),
+                'in_progress' => Booking::real()->where('status', BookingStatus::InProgress->value)->count(),
+                'completed' => Booking::real()->where('status', BookingStatus::Completed->value)->count(),
+                'cancelled' => Booking::real()->where('status', BookingStatus::Cancelled->value)->count(),
+                'by_kind' => Booking::query()->real()
                     ->selectRaw('kind, COUNT(*) as count')
                     ->groupBy('kind')
                     ->pluck('count', 'kind'),
             ],
             'payments' => [
                 // Released to providers vs currently held in escrow.
-                'completed_total' => (float) Payment::where('status', PaymentStatus::Completed->value)->sum('amount'),
-                'pending_total' => (float) Payment::where('status', PaymentStatus::Held->value)->sum('amount'),
+                'completed_total' => (float) Payment::real()->where('status', PaymentStatus::Completed->value)->sum('amount'),
+                'pending_total' => (float) Payment::real()->where('status', PaymentStatus::Held->value)->sum('amount'),
                 // Cash tractor jobs done: the commission owners owe us.
-                'commission_owed_total' => (float) Payment::where('commission_owed', true)->where('status', PaymentStatus::Completed->value)->sum('commission_amount'),
+                'commission_owed_total' => (float) Payment::real()->where('commission_owed', true)->where('status', PaymentStatus::Completed->value)->sum('commission_amount'),
             ],
             // Farming-sector distribution (which type of farming is most/least
             // used), by number of farms in each sector. Ordered most-used first.

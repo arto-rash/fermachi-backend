@@ -525,6 +525,13 @@ class Booking extends Model
      * Pending open requests not yet tied to a listing or provider. Tractor
      * jobs are never open requests: they take offers instead of a claim.
      */
+    /** Not placed or served by a test account (admin counts and exports). */
+    public function scopeReal(Builder $q): Builder
+    {
+        return $q->whereNotIn($q->qualifyColumn('customer_id'), User::testIds())
+            ->where(fn ($w) => $w->whereNull($q->qualifyColumn('provider_id'))->orWhereNotIn($q->qualifyColumn('provider_id'), User::testIds()));
+    }
+
     public function scopeOpen(Builder $q): Builder
     {
         return $q->where('kind', '!=', BookingKind::TractorJob->value)

@@ -320,6 +320,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('users/{user}', [AdminController::class, 'showUser'])->withTrashed();
         // Correct an account: name, phone, email, rayon, types, owner and operator details.
         Route::patch('users/{user}', [AdminController::class, 'updateUser']);
+        Route::patch('users/{user}/test', [AdminController::class, 'markTest'])->withTrashed();
         Route::patch('users/{user}/suspend', [AdminController::class, 'suspendUser'])->withTrashed();
         Route::patch('users/{user}/reactivate', [AdminController::class, 'reactivateUser'])->withTrashed();
         Route::patch('users/{user}/restore', [AdminController::class, 'restoreUser'])->withTrashed();

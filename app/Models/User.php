@@ -79,6 +79,7 @@ class User extends Authenticatable
             'rating_avg' => 'decimal:2',
             'ai_premium_until' => 'datetime',
             'ai_trial_started_at' => 'datetime',
+            'is_test' => 'boolean',
         ];
     }
 
@@ -290,5 +291,17 @@ class User extends Authenticatable
     public function hasVerifiedPhone(): bool
     {
         return $this->phone_verified_at !== null;
+    }
+
+    /** Real members: not a staff or test account (admin counts and exports). */
+    public function scopeReal(\Illuminate\Database\Eloquent\Builder $q): \Illuminate\Database\Eloquent\Builder
+    {
+        return $q->where($q->qualifyColumn('is_test'), false);
+    }
+
+    /** Ids of the test accounts, as a subquery. */
+    public static function testIds(): \Illuminate\Database\Eloquent\Builder
+    {
+        return static::query()->withTrashed()->select('id')->where('is_test', true);
     }
 }
