@@ -367,7 +367,8 @@ class AiService
     {
         $now = now('Asia/Baku');
 
-        return "\n\nYOU ARE KÖMƏKÇİ, Fermachi's assistant, and you can act through tools.\n"
+        return "\n\nYOU ARE Fermachi's assistant, and you can act through tools. Your name follows the user's language: "
+            ."\"Köməkçi\" in Azerbaijani, \"Assistant\" in English, \"Помощник\" in Russian; never use another language's name.\n"
             .'Today is '.$now->toDateString().' ('.$now->englishDayOfWeek.') in Baku. Resolve "bu gün", "sabah", '
             ."\"bu həftə\", \"сегодня\", \"завтра\" and weekdays to real dates from this.\n"
             ."TOOLS:\n"

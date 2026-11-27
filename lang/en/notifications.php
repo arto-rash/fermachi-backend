@@ -186,10 +186,10 @@ return [
         'body' => '":title" is yours for :price :currency. Pay within :days days.',
     ],
     'ai' => [
-        'ai_trial_ending' => ['title' => 'Your free week ends tomorrow', 'body' => 'Go Pro to keep using Köməkçi. First month :price ₼.'],
-        'ai_trial_ended' => ['title' => 'Your free week has ended', 'body' => 'Continue with Köməkçi Pro. First month :price ₼.'],
-        'ai_pro_renewed' => ['title' => 'Köməkçi Pro renewed', 'body' => ':amount ₼ was charged to your card. Next month is active.'],
+        'ai_trial_ending' => ['title' => 'Your free week ends tomorrow', 'body' => 'Go Pro to keep using the Assistant. First month :price ₼.'],
+        'ai_trial_ended' => ['title' => 'Your free week has ended', 'body' => 'Continue with Assistant Pro. First month :price ₼.'],
+        'ai_pro_renewed' => ['title' => 'Assistant Pro renewed', 'body' => ':amount ₼ was charged to your card. Next month is active.'],
         'ai_pro_payment_failed' => ['title' => 'Payment did not go through', 'body' => 'We could not charge :amount ₼. Pro stays on for a few days; check your card.'],
-        'ai_pro_ended' => ['title' => 'Köməkçi Pro has ended', 'body' => 'Open Köməkçi to join again.'],
+        'ai_pro_ended' => ['title' => 'Assistant Pro has ended', 'body' => 'Open the Assistant to join again.'],
     ],
 ];

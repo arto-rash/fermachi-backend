@@ -72,8 +72,8 @@ return [
     'crew_tractors_required' => 'Pick at least one tractor.',
     'crew_tractor_not_yours' => 'You can only assign your own tractors.',
     'crew_sms' => ':company added you as an operator on Fermachi. Sign in at fermachi.com with "Forgot password?"',
-    'ai_action_expired' => 'This card has expired. Ask Köməkçi for a new one.',
+    'ai_action_expired' => 'This card has expired. Ask the Assistant for a new one.',
     'ai_voice_failed' => 'Could not recognise the voice note. Try again or type it.',
     'ai_trial_used' => 'The free week has already been used.',
-    'ai_pro_required' => 'Köməkçi needs Pro.',
+    'ai_pro_required' => 'The Assistant needs Pro.',
 ];
