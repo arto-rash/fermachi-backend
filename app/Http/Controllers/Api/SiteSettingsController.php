@@ -26,9 +26,9 @@ class SiteSettingsController extends Controller
 
     /** Sensible defaults so the block is never empty before it's edited. */
     private const DEFAULTS = [
-        'phone' => '+994 99 805 55 10',
+        'phone' => '+994 99 302 25 77',
         'email' => 'support@fermachi.com',
-        'whatsapp' => '+994 99 805 55 10',
+        'whatsapp' => '+994 99 302 25 77',
         'address' => 'Bakı, Azərbaycan',
         'socials' => [],
         // Our account for tractor-job bank transfers, shown to farmers.
